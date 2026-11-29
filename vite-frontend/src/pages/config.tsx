@@ -252,7 +252,7 @@ const CONFIG_ITEMS: ConfigItem[] = [
     key: "admin_password_login_disabled",
     label: "禁止密码登录",
     description:
-      "登录页不再显示账号密码，只能用 GitHub 或通行证密钥登录，密码泄露也进不来。需先在个人资料页绑定 GitHub。被锁在外面时，在面板服务器执行 docker compose exec backend /app/paneld enable-password-login 重新开启",
+      "登录页不再显示账号密码，只能用 GitHub 或通行证密钥登录，密码泄露也进不来。需先在个人资料页绑定 GitHub。被锁在外面时，在面板服务器执行 /opt/flyx-panel/bin/paneld enable-password-login 重新开启",
     type: "switch",
     dependsOn: "github_login_enabled",
     dependsValue: "true",
@@ -1980,9 +1980,9 @@ export default function ConfigPage() {
                 <dd className="break-all font-mono text-xs leading-5">
                   {systemUpgradeInfo?.capability.deployDir || "-"}
                 </dd>
-                <dt className="text-default-500">{tr("后端容器")}</dt>
+                <dt className="text-default-500">{tr("systemd 服务")}</dt>
                 <dd className="break-all font-mono text-xs leading-5">
-                  {systemUpgradeInfo?.capability.backendContainer || "-"}
+                  {systemUpgradeInfo?.capability.serviceUnit || "-"}
                 </dd>
               </dl>
             )}
@@ -2277,18 +2277,18 @@ export default function ConfigPage() {
                 <div className="space-y-3 text-sm text-default-700">
                   <p>
                     {tr(
-                      "升级过程需要访问 Docker Socket，并会在短时间内中断当前面板服务。",
+                      "升级过程会替换面板程序与前端文件，并会在短时间内中断当前面板服务。",
                     )}
                   </p>
                   <p>
                     {tr(
-                      "请确认已经允许面板管理容器与宿主机 Docker 交互，并且可以接受升级期间的临时不可用。",
+                      "请确认面板以 systemd 服务运行且拥有部署目录写入权限，并且可以接受升级期间的临时不可用。",
                     )}
                   </p>
                   <div className="space-y-2 rounded-lg border border-warning-200 bg-warning-50 px-4 py-3 text-warning-800 dark:border-warning-900/40 dark:bg-warning-950/30 dark:text-warning-200">
                     <p className="text-xs font-medium">{tr("升级前请确认")}</p>
                     <ul className="list-disc space-y-1 pl-4 text-xs">
-                      <li>{tr("Docker Socket 可用且挂载权限正常。")}</li>
+                      <li>{tr("systemd 服务正常且部署目录可写。")}</li>
                       <li>{tr("当前面板允许短暂停止和重启。")}</li>
                       <li>{tr("已选择正确的更新通道与目标版本。")}</li>
                     </ul>

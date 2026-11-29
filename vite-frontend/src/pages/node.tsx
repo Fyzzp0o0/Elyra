@@ -278,10 +278,6 @@ export default function NodePage({
   const [installCommandModal, setInstallCommandModal] = useState(false);
   const [installCommands, setInstallCommands] = useState<InstallCommands>({
     script: "",
-    docker: "",
-    dockerPrivileged: "",
-    dockerCompose: "",
-    dockerComposePrivileged: "",
   });
   const [currentNodeName, setCurrentNodeName] = useState("");
 

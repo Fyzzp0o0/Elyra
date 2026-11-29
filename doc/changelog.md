@@ -6,10 +6,19 @@
 
 ## 未发布
 
-2026-11-28
+2026-11-30
 
-- **备份导入提示修复**：修复 JSON 备份导入成功后，提示框显示完整响应及导入前备份内容的问题。现在按所选数据类型显示导入数量，支持中英文提示和数量为零的情况；缺少有效数量时仅提示导入成功。
-- **升级**：仅需更新面板，无需升级节点 Agent。
+- **systemd 裸机部署（移除 Docker 依赖）**：
+  - 面板改为 systemd 服务直接部署：后端二进制 `paneld-linux-<架构>` + 前端静态包 `flyx-frontend.tar.gz`，nginx 托管前端并反向代理 `/api`，默认部署目录 `/opt/flyx-panel`，服务名 `flyx-panel`
+  - `panel_install.sh` 重写为 systemd 维护脚本：安装 / 更新 / 卸载 / 迁移 PostgreSQL（本机自动建库或连接已有实例）/ HTTPS（宿主机 Caddy 自动签发或自定义证书）
+  - 面板内自升级重写：下载新二进制与前端包并校验 SHA256，由 systemd 临时单元交换文件并重启服务，健康检查失败自动回滚（日志 `upgrade.log`）
+  - 节点 Agent 统一为 `install.sh` 的 systemd / OpenRC 服务安装，移除 Docker / Docker Compose 安装方式；移除 Compose 文件、Dockerfile 与镜像发布流程
+  - Release 资源变更：新增 `paneld-linux-amd64` / `paneld-linux-arm64` 与 `flyx-frontend.tar.gz`（含 SHA256），不再发布 Docker 镜像
+- **升级**：仅需更新面板；节点 Agent 可继续使用，建议随面板一起升级。
+
+## 3.11.0 之前（Docker 时代的历史记录）
+
+- 历史版本见下方条目；3.11.0 及更早版本以 Docker 方式部署面板。
 
 ## 3.11.0
 

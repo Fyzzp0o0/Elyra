@@ -198,12 +198,12 @@ var reachDial = func(ctx context.Context, addr string) (net.Conn, error) {
 }
 
 // errPanelNoRoute: the panel server has no route to the address at all,
-// typically an IPv6-only node while the panel (or its Docker network) has
-// no IPv6. That says nothing about the node, so it is not reported down.
+// typically an IPv6-only node while the panel server has no IPv6.
+// That says nothing about the node, so it is not reported down.
 var errPanelNoRoute = errors.New("面板服务器没有到该地址的网络（通常是面板没有 IPv6）")
 
-// panelNoRoute: no route to the network (Docker without IPv6), no usable
-// source address, or IPv6 switched off on the panel host.
+// panelNoRoute: no route to the network (panel host without IPv6),
+// no usable source address, or IPv6 switched off on the panel host.
 func panelNoRoute(err error) bool {
 	return errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.EADDRNOTAVAIL) ||
 		errors.Is(err, syscall.EAFNOSUPPORT)

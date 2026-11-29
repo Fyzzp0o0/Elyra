@@ -68,25 +68,30 @@
 | **节点协议** | VLESS (Reality / Vision / WS / gRPC / xHTTP) · VMess · Trojan · Shadowsocks / SS2022 · Hysteria2 (端口跳跃 / Salamander) · TUIC · AnyTLS · NaïveProxy · ShadowTLS · Snell · Mieru |
 | **转发与复用** | GOST（TCP / UDP / TLS / WS / WSS / mTLS 隧道）· realm · nftables · Agent 原生 443 TCP SNI 复用 |
 | **订阅格式** | 自动识别客户端：Clash / Mihomo · sing-box · Surge · Stash · Shadowrocket · Loon · Quantumult X · 通用 Base64（支持自定义模板） |
-| **数据库** | SQLite（开箱即用）· PostgreSQL |
+| **数据库** | SQLite（开箱即用）· PostgreSQL（本机或远程实例） |
 
 ---
 
 ## 🚀 快速部署
 
-### 1. 安装面板（需要 Docker）
+### 1. 安装面板（systemd 裸机部署，无需 Docker）
 
 ```bash
 curl -L https://github.com/kure29/flyx/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
 ```
 
-选择 `1. 安装面板`，安装完成后访问 `http://<服务器IP>:6366`：
+选择 `1. 安装面板`（数据库可选本机 PostgreSQL / 已有 PostgreSQL / SQLite），脚本会：
+- 部署后端二进制到 `/opt/flyx-panel/bin/paneld` 并注册 `flyx-panel.service`
+- 用 nginx 托管前端静态资源并反向代理 `/api`
+- 自动完成数据库建库、`JWT_SECRET` 生成与健康检查
+
+安装完成后访问 `http://<服务器IP>:6366`：
 - 默认账号：`admin_user` / `admin_user`（首次登录会引导修改用户名与密码）
-- 后续可在面板 **设置 → 系统与升级** 中检查更新并一键升级
+- 后续可在面板 **设置 → 系统与升级** 中检查更新并一键升级（下载新二进制与前端包，校验 SHA256，失败自动回滚）
 
 ### 2. 接入服务器（Node Agent）
 
-在面板 **服务器** 页点击「新建服务器」，复制自动生成的安装命令到目标服务器执行即可上线（支持 systemd 与 Docker 容器化部署）。
+在面板 **服务器** 页点击「新建服务器」，复制自动生成的安装命令到目标服务器执行即可上线（以 systemd / OpenRC 服务运行，无需 Docker）。
 
 ### 3. 在线体验
 

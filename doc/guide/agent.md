@@ -10,42 +10,14 @@ agent 装在要搭节点或当中转的服务器上：连接面板，负责转�
 
 ## 用面板生成的命令安装（推荐）
 
-1. **服务器** 页新建服务器，点击 **安装**，在弹出的窗口里选 **一键脚本**、**Docker** 或 **Docker Compose**，点 **复制**
+1. **服务器** 页新建服务器，点击 **安装**，在弹出的窗口点 **复制**
 2. 到服务器上以 root 执行，等服务器状态变为 **在线**
 
-## 用 Docker 安装
+生成的命令会下载 `install.sh` 并把 agent 安装为 **systemd 服务**（Alpine 上为 OpenRC）：配置、下载的内核和 agent 程序都放在 `/etc/flyx-agent`，服务名为 `flyx-agent`。无需 Docker。
 
-服务器已装好 Docker 时，可以用容器运行 agent。在安装窗口切到 **Docker**，使用面板生成的命令可识别旧容器并保留其挂载。以下命令仅用于全新安装：
+**升级**：在 **服务器** 页点 **升级**（可以多选批量升级），agent 下载新版本替换数据目录里的程序后自动重启服务；重新执行安装命令同样可完成升级。
 
-```bash
-docker run -d --name flyx-agent \
-  --restart unless-stopped --network host --cap-add NET_ADMIN \
-  -v /etc/flyx-agent:/etc/flyx-agent \
-  -e FLYX_AGENT_ADDR=<面板地址> -e FLYX_AGENT_SECRET=<密钥> \
-  ghcr.io/kure29/flyx-agent:<版本>
-```
-
-- `--network host`：转发和入站要按需监听任意端口，必须用宿主机网络
-- `--cap-add NET_ADMIN`：入站流量统计和白名单要用 nftables
-- `/etc/flyx-agent`：配置、下载的内核和 agent 程序都在这里，删掉容器重建不会丢
-- `--restart unless-stopped`：不能去掉，面板一键升级靠它把容器拉起来
-- 不要和一键脚本安装的 agent 同时运行，二者会抢端口；换成 Docker 前先在原机器上卸载脚本版
-
-**升级**：和脚本安装一样，在 **服务器** 页点 **升级**，agent 下载新版本替换数据目录里的程序后自动重启容器；也可以拉取新版本镜像后重新执行安装命令，镜像里的版本会覆盖数据目录里的程序。
-
-**调优**：容器默认改不了宿主机内核参数。在安装窗口的 Docker 页打开 **服务器调优** 开关，命令会额外加入 `--privileged`；宿主机重启后需要在面板重新应用一次。
-
-**查看日志**：新安装使用 `docker logs -f flyx-agent`；旧安装继续使用 `docker logs -f flux_agent`。旧目录 `/etc/flux_agent` 和服务名在升级后仍会保留，详见 [命名兼容](./upgrade.md#flyx-命名兼容)。
-
-## 用 Docker Compose 安装
-
-服务器已安装 Docker Compose 时，在安装窗口切到 **Docker Compose**。生成的命令会检查并创建 `/opt/docker/flyx-agent`，把配置写到 `/opt/docker/flyx-agent/docker-compose.yaml` 并设置为 `600` 权限，然后执行 `docker compose` 启动容器。
-
-- 重复执行安装命令会更新 Compose 配置并重建容器
-- 启动前会检查并移除已存在的 `flyx-agent` 容器，避免容器名冲突
-- 检测到 FLYX 旧版 `flux_agent` 容器时会停止，请先通过 Docker 安装方式完成迁移，避免新旧 agent 同时占用 host 网络；flux-panel / FLVX 的 `flux_agent` 容器不受影响
-- 需要服务器调优时，在安装窗口打开 **服务器调优**，Compose 配置会加入 `privileged: true`
-- Docker Compose 使用 `flyx-agent` 容器名和 `/etc/flyx-agent` 数据目录，不要和 Docker 模式或脚本安装的 agent 同时运行
+**查看日志**：`journalctl -u flyx-agent -f`（旧安装为 `flux_agent`，详见 [命名兼容](./upgrade.md#flyx-命名兼容)）。
 
 ## 服务器调优
 
@@ -79,8 +51,6 @@ docker run -d --name flyx-agent \
 深度优化复用 [tcpfit](https://github.com/Kylin010/tcpfit) 0.5.9 的限速器拐点扫描：先检查不限速吞吐和重传，再按带宽推导扫描区间、步长和安全余量。只有取得可靠拐点，才应用 **HTB 全局上限 + fq pacing**，并验证吞吐；验证失败会恢复原队列和原整形启动配置。没有明确拐点、对端过慢、结果不确定或超过扫描范围时，保留原整形配置。
 
 整形配置由 `flyx-tuning-qdisc.service` 在启动时恢复。扫描前保存出口队列及参数；发现外部整形器或自定义流量分类时会停止，避免覆盖现有配置。Agent 意外退出后，下次启动会尝试恢复中断扫描前的队列。
-
-Docker 节点仍需以 `--privileged` 运行。容器没有 systemd，已提交的整形会随 Agent 启动重新下发；宿主机重启后，基础 sysctl 调优仍需重新应用。
 
 FLYX 保留自己的内核参数备份和恢复机制，内置固定版本的 tcpfit 测速与扫描代码，不会下载执行最新版脚本，也不会修改默认路由初始窗口、创建 swap 或启用 tcpfit 遥测。
 
@@ -128,7 +98,6 @@ wget -O install.sh https://github.com/kure29/flyx/releases/latest/download/insta
 安装完成后，服务会自动启动。
 - systemd 查看状态: `systemctl status flyx-agent`
 - Alpine/OpenRC 查看状态: `rc-service flyx-agent status`
-- Docker 查看状态: `docker ps -f name=flyx-agent`
 - 回到面板 **服务器** 页，该服务器状态应显示为 **在线**
 
 服务器离线的排查见 [常见问题](./faq.md#服务器显示离线)。
@@ -147,7 +116,5 @@ wget -O install.sh https://github.com/kure29/flyx/releases/latest/download/insta
 - 脚本安装的 agent：停止并删除 systemd / OpenRC 服务，删除安装目录（`/etc/flyx-agent`，旧安装为 `/etc/flux_agent`）
 
 服务器离线时，面板先删除记录，等这台服务器的 agent 下次连上面板时再自动卸载（180 天内有效）。只想把服务器换到另一个面板时，取消勾选即可，服务器上的 agent 保持原样。
-
-**Docker 安装的 agent** 无法删除自己的容器：卸载后会清空数据目录里的配置和密钥，容器保留但不再连接面板。在服务器上执行 `docker rm -f flyx-agent`（旧安装为 `flux_agent`）删除容器即可；用 Docker Compose 安装的，执行 `docker compose -f /opt/docker/flyx-agent/docker-compose.yaml down` 后删除 `/opt/docker/flyx-agent` 目录（里面的 Compose 文件含有节点密钥）。
 
 自动卸载需要 agent 3.4.2 及以上；更旧的 agent 会提示 **版本过旧**，请在服务器上运行安装脚本选择 **卸载**。

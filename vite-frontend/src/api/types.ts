@@ -430,7 +430,7 @@ export interface SystemUpgradeCapabilityApiData {
   capable: boolean;
   reasons: string[];
   deployDir: string;
-  backendContainer: string;
+  serviceUnit: string;
 }
 
 export interface SystemUpgradeVersionApiData {
@@ -449,9 +449,9 @@ export interface SystemUpgradeCheckApiData extends SystemUpgradeVersionApiData {
 export interface SystemUpgradeRunApiData {
   version: string;
   channel: "stable" | "dev";
-  composeAsset: string;
-  helperContainer: string;
-  backendImageId: string;
+  backendAsset: string;
+  frontendAsset: string;
+  helperUnit: string;
   message: string;
 }
 

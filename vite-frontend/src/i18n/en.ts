@@ -657,14 +657,13 @@ export const EN_DICT: Record<string, string> = {
   服务: "service",
   请复制以下安装命令到服务器上执行:
     "Copy and run the following command on your server",
-  "在已安装 Docker 的服务器上执行，自动拉取镜像并启动容器":
-    "Run on a server with Docker installed to pull the image and start the container",
-  "在已安装 Docker Compose 的服务器上执行，配置写入":
-    "Run on a server with Docker Compose installed; writes config to",
-  服务器调优: "Kernel Tuning",
-  高权限: "Privileged",
-  "开启后可执行内核参数调优，但容器将拥有宿主机高权限。":
-    "Enables sysctl kernel tuning inside the container, granting elevated host privileges.",
+  数据保存在宿主机: "Data is stored on the host at",
+  "（旧安装沿用原目录）；安装为系统服务":
+    "(older installs keep their directory) and the agent runs as the systemd service",
+  "面板一键升级会替换程序并自动重启服务，重新执行安装命令同样可完成升级。":
+    "One-click panel upgrades replace the binary and restart the service; re-running the install command also upgrades.",
+  "无需 Docker；需要 systemd（或 Alpine 的 OpenRC）环境。":
+    "No Docker required; needs systemd (or OpenRC on Alpine).",
   已复制: "Copied",
   复制: "Copy",
   复制命令: "Copy Command",
@@ -1074,13 +1073,14 @@ export const EN_DICT: Record<string, string> = {
   仅可选择本地服务器: "Only local servers can be selected",
   "请输入有效的流量上限，0 表示不限流量":
     "Enter a valid traffic limit (0 for unlimited)",
-  "升级过程需要访问 Docker Socket，并会在短时间内中断当前面板服务。":
-    "The upgrade requires Docker Socket access and will briefly interrupt the panel.",
-  "请确认已经允许面板管理容器与宿主机 Docker 交互，并且可以接受升级期间的临时不可用。":
-    "Confirm that the panel container can communicate with the host Docker daemon and brief downtime is acceptable.",
+  "systemd 服务": "systemd service",
+  "升级过程会替换面板程序与前端文件，并会在短时间内中断当前面板服务。":
+    "The upgrade replaces the panel binary and frontend files and will briefly interrupt the panel service.",
+  "请确认面板以 systemd 服务运行且拥有部署目录写入权限，并且可以接受升级期间的临时不可用。":
+    "Confirm the panel runs as a systemd service with write access to its deploy directory, and brief downtime is acceptable.",
   升级前请确认: "Before upgrading, please confirm",
-  "Docker Socket 可用且挂载权限正常。":
-    "Docker Socket is available and mounted with proper permissions.",
+  "systemd 服务正常且部署目录可写。":
+    "The systemd service is healthy and the deploy directory is writable.",
   "当前面板允许短暂停止和重启。":
     "Brief panel downtime during restart is acceptable.",
   "已选择正确的更新通道与目标版本。":

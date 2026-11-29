@@ -8,44 +8,36 @@
 
 启用登录验证码并配置完整的 Cloudflare Turnstile 密钥后，所有密码登录都必须提交有效的 `captchaId`，包括 WHMCS 等集成。`X-FLVX-API-Client` 是客户端可自行填写的请求头，不再提供验证码豁免。依赖旧豁免的集成需要适配验证码流程；验证码令牌只能使用一次。
 
-### 安装脚本提示 "Docker command not found"？
-请确保您的系统已安装 Docker 和 Docker Compose。
-- Ubuntu/Debian 安装 Docker: `curl -fsSL https://get.docker.com | bash`
+### 安装脚本提示 "systemctl not found"？
+面板以 systemd 服务运行，请确保系统使用 systemd（Debian 10+ / Ubuntu 20.04+ 默认都有），且脚本以 root 执行。
 
 ### 面板无法访问 (Connection Refused)？
 1. 检查防火墙是否放行了前端端口（默认 `6366`）。
-2. 检查容器是否正常运行: `docker ps`。
-3. 查看容器日志: `docker logs flux-panel-backend` 或 `docker logs vite-frontend`。
+2. 检查服务是否正常运行: `systemctl status flyx-panel nginx`。
+3. 查看后端日志: `journalctl -u flyx-panel -n 100`；nginx 日志: `journalctl -u nginx -n 100`。
 
 ### 用 IP 访问时复制失败
 
 浏览器只在 HTTPS 页面里完全开放复制功能。面板会自动改用兼容方式复制，仍失败时会提示；建议通过 HTTPS 域名访问面板，或长按文字手动复制。
 
-### 面板自升级提示“部署docker-compose.yml不可用”
+### 面板自升级提示“当前环境不支持面板自升级”
 
-见 [升级](./upgrade.md#修复面板内升级)。
+面板会列出具体原因（例如部署目录、`flyx-panel.service`、systemd 权限等）。确认是用 `panel_install.sh` 部署、以 root 运行且未改动部署目录结构。见 [升级](./upgrade.md#面板内一键升级)。
 
 ### IPv6 无法使用？
-面板安装脚本会自动尝试配置 Docker 的 IPv6。如果失败，请手动检查 `/etc/docker/daemon.json` 配置，确保 `ipv6: true` 且分配了正确的 `fixed-cidr-v6` 子网。
+面板直接运行在宿主机网络上，IPv6 可用性取决于服务器本身的网络配置，无需面板侧额外设置。
 
 ## agent
 
-### Docker Compose 安装后提示“服务器地址不能为空”？
+### agent 安装后提示“服务器地址不能为空”？
 
-这表示 agent 已读到 `config.json`，但其中的 `addr` 为空。容器启动时会将 `FLYX_AGENT_ADDR` 环境变量写入这个字段；面板生成安装命令时，这个变量来自 **设置 → 基本 → 面板后端地址**。
+这表示 agent 已读到 `/etc/flyx-agent/config.json`，但其中的 `addr` 为空。面板生成安装命令时，这个地址来自 **设置 → 基本 → 面板后端地址**。
 
 1. 在面板填写并保存 **面板后端地址**，格式为节点服务器能访问的 `IP:端口` 或 `域名:端口`（后端默认端口 `6365`）。
-2. 回到 **服务器** 页，对同一个服务器重新点击 **安装 → Docker Compose → 复制**，在节点服务器上完整执行新命令。只修改面板设置或重启原容器，不会更新旧 Compose 文件里的空地址。
-3. 执行 `docker logs --tail 50 flyx-agent`，确认出现“配置加载成功”并检查面板中的服务器是否在线。
+2. 回到 **服务器** 页，对同一个服务器重新点击 **安装 → 复制**，在节点服务器上完整执行新命令。
+3. 执行 `journalctl -u flyx-agent -n 50`，确认出现“配置加载成功”并检查面板中的服务器是否在线。
 
-也可以手动编辑 `/opt/docker/flyx-agent/docker-compose.yaml`，将 `environment` 下的 `FLYX_AGENT_ADDR`、`FLUX_AGENT_ADDR` 都改为正确的面板后端地址，再执行：
-
-```bash
-docker compose -f /opt/docker/flyx-agent/docker-compose.yaml up -d --force-recreate
-docker logs --tail 50 flyx-agent
-```
-
-如果地址已经正确，先确认实际启动的容器使用了这份 Compose 文件。排查时只分享地址字段，不要贴出包含节点密钥的完整配置。
+排查时只分享地址字段，不要贴出包含节点密钥的完整配置。
 
 ### 服务器显示离线？
 1. 检查服务器与面板服务器之间的网络连通性。
@@ -63,7 +55,7 @@ docker logs --tail 50 flyx-agent
 GITHUB_TOKEN=github_pat_xxx
 ```
 
-然后 `docker compose up -d` 重建后端，限额变为每小时 5000 次。旧版 `docker-compose.yml` 需要在 `backend.environment` 里加上 `GITHUB_TOKEN: ${GITHUB_TOKEN:-}`。
+然后 `systemctl restart flyx-panel` 重启后端，限额变为每小时 5000 次。
 
 ### 只有 TCP 能通，UDP 不通？
 请检查服务器防火墙和安全组（AWS/阿里云/腾讯云等）是否同时放行了对应端口的 **TCP 和 UDP** 协议。
@@ -125,7 +117,7 @@ Xray 26.7.11 起，Reality 未设置“最低客户端版本”时默认只接�
 ## 数据库
 
 ### 如何切换到 PostgreSQL？
-在 `.env` 文件中设置 `DB_TYPE=postgres`，并让 `DATABASE_URL` 与 `POSTGRES_*` 保持一致，然后执行 `docker compose up -d` 重启服务即可。使用安装脚本部署时，`POSTGRES_PASSWORD` 会自动随机生成并写入 `.env`。详见 [PostgreSQL](./postgresql.md)。
+最简单的方式是运行 `./panel_install.sh` 选择 `4. 迁移到 PostgreSQL`（自动安装 PostgreSQL、用 pgloader 迁移并切换配置）。手动方式：在 `.env` 文件中设置 `DB_TYPE=postgres` 和 `DATABASE_URL`，然后 `systemctl restart flyx-panel`。详见 [PostgreSQL](./postgresql.md)。
 
 ### 从 SQLite 迁移到 PostgreSQL 后数据丢失？
 1. 确认迁移前已备份 SQLite 文件（`gost.db.bak`）。
@@ -133,7 +125,7 @@ Xray 26.7.11 起，Reality 未设置“最低客户端版本”时默认只接�
 3. 确认 `.env` 中 `DATABASE_URL` 的密码与 `POSTGRES_PASSWORD` 一致。
 4. 详细迁移步骤参考 [PostgreSQL](./postgresql.md)。
 
-### PostgreSQL 容器启动失败？
-1. 检查 `POSTGRES_PASSWORD` 是否已设置（不能为空）。
-2. 查看容器日志：`docker logs flux-panel-postgres`。
-3. 如果是首次启动后修改了密码，需要删除旧的数据卷重新初始化：`docker volume rm postgres_data`。
+### PostgreSQL 服务启动失败？
+1. 检查服务状态：`systemctl status postgresql`。
+2. 查看日志：`journalctl -u postgresql -n 100`（Debian 上服务名可能带版本号，如 `postgresql@15-main`）。
+3. 确认 `.env` 里 `DATABASE_URL` 的账号密码与数据库实际一致：`sudo -u postgres psql -c "\du"`。

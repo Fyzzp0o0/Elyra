@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -424,133 +423,15 @@ func (h *Handler) nodeInstall(w http.ResponseWriter, r *http.Request) {
 		cmd = fmt.Sprintf("curl -L https://github.com/%s/releases/download/%s/install.sh -o ./install.sh && chmod +x ./install.sh && PROXY_ENABLED=false VERSION=%s ./install.sh -a %s -s %s",
 			githubRepo, version, version, address, secret)
 	}
-	switch strings.ToLower(strings.TrimSpace(req.Mode)) {
-	case "docker":
-		response.WriteJSON(w, response.OK(dockerInstallCommand(version, address, secret, req.Privileged)))
-	case "docker-compose":
-		response.WriteJSON(w, response.OK(dockerComposeInstallCommand(version, address, secret, req.Privileged)))
-	case "all":
-		response.WriteJSON(w, response.OK(nodeInstallCommands{
-			Script:                  cmd,
-			Docker:                  dockerInstallCommand(version, address, secret, false),
-			DockerPrivileged:        dockerInstallCommand(version, address, secret, true),
-			DockerCompose:           dockerComposeInstallCommand(version, address, secret, false),
-			DockerComposePrivileged: dockerComposeInstallCommand(version, address, secret, true),
-		}))
-	default:
-		response.WriteJSON(w, response.OK(cmd))
-	}
+	// The script installs the agent as a systemd service (OpenRC on Alpine),
+	// whatever the requested mode was: bare-metal deployment is the only way.
+	response.WriteJSON(w, response.OK(nodeInstallCommands{
+		Script: cmd,
+	}))
 }
 
 type nodeInstallCommands struct {
-	Script                  string `json:"script"`
-	Docker                  string `json:"docker"`
-	DockerPrivileged        string `json:"dockerPrivileged"`
-	DockerCompose           string `json:"dockerCompose"`
-	DockerComposePrivileged string `json:"dockerComposePrivileged"`
-}
-
-// legacyImageOwners are other owners FLYX images were published under (the
-// repository was briefly under seren233 for 3.9.0): agents running one are ours.
-var legacyImageOwners = []string{"seren233"}
-
-// flyxImagePattern is a shell case pattern matching this project's images:
-// "ghcr.io/<owner>/*|ghcr.io/seren233/*".
-func flyxImagePattern(owner string) string {
-	patterns := []string{"ghcr.io/" + owner + "/*"}
-	for _, legacy := range legacyImageOwners {
-		if legacy != owner {
-			patterns = append(patterns, "ghcr.io/"+legacy+"/*")
-		}
-	}
-	return strings.Join(patterns, "|")
-}
-
-// dockerInstallCommand runs the agent image published with the release.
-// Host networking lets forwards listen on any port, NET_ADMIN is for the
-// nftables counters and whitelists, and the restart policy brings the
-// container back after a one-click upgrade. An existing container of the
-// same name is replaced, so the command also reinstalls. flux-panel and FLVX
-// also run a flux_agent container; only one running our image is taken over.
-func dockerInstallCommand(version, panelAddr, secret string, privileged bool) string {
-	owner := strings.ToLower(strings.SplitN(githubRepo, "/", 2)[0])
-	quote := func(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'" }
-	privilegedFlag := ""
-	if privileged {
-		privilegedFlag = " --privileged"
-	}
-	script := fmt.Sprintf(`set -eu
-name=flyx-agent
-data=/etc/flyx-agent
-destination=/etc/flyx-agent
-current=$(docker inspect -f '{{.Name}}' flyx-agent 2>/dev/null || true)
-legacy=$(docker inspect -f '{{.Config.Image}}' flux_agent 2>/dev/null || true)
-case "$legacy" in %s) ;; *) legacy= ;; esac
-if [ -n "$current" ] && [ -n "$legacy" ]; then
-  echo '同时发现新旧节点容器，请先确认要重装的实例' >&2
-  exit 1
-fi
-if [ -n "$legacy" ]; then name=flux_agent; destination=/etc/flux_agent; fi
-if [ -n "$current$legacy" ]; then
-  data=$(docker inspect -f '{{range .Mounts}}{{if or (eq .Destination "/etc/flyx-agent") (eq .Destination "/etc/flux_agent")}}{{if eq .Type "volume"}}{{.Name}}{{else}}{{.Source}}{{end}}{{println}}{{end}}{{end}}' "$name")
-  case "$data" in ''|*'
-'*) echo '无法唯一识别节点数据挂载，重装已停止' >&2; exit 1;; esac
-fi
-image=%s
-if ! docker pull "$image"; then
-  image=%s
-  docker pull "$image"
-  destination=/etc/flux_agent
-fi
-if [ -n "$current$legacy" ]; then docker rm -f "$name"; fi
-docker run -d --name "$name" --restart unless-stopped --network host --cap-add NET_ADMIN%s \
-  -v "$data:$destination" -e FLYX_AGENT_DATA_DIR="$destination" \
-  -e FLYX_AGENT_ADDR=%s -e FLUX_AGENT_ADDR=%s \
-  -e FLYX_AGENT_SECRET=%s -e FLUX_AGENT_SECRET=%s "$image"`,
-		flyxImagePattern(owner), quote("ghcr.io/"+owner+"/flyx-agent:"+version), quote("ghcr.io/"+owner+"/flux-agent:"+version), privilegedFlag, quote(panelAddr), quote(panelAddr), quote(secret), quote(secret))
-	return "sh -c " + quote(script)
-}
-
-// dockerComposeInstallCommand keeps the compose file under a stable directory
-// so reinstalling and changing the privileged switch only rewrites one file.
-func dockerComposeInstallCommand(version, panelAddr, secret string, privileged bool) string {
-	owner := strings.ToLower(strings.SplitN(githubRepo, "/", 2)[0])
-	privilegedLine := ""
-	if privileged {
-		privilegedLine = "    privileged: true\n"
-	}
-	// Compose interpolates "$" in values; doubling it keeps the secret intact.
-	value := func(v string) string { return strconv.Quote(strings.ReplaceAll(v, "$", "$$")) }
-	return fmt.Sprintf(`case "$(docker inspect -f '{{.Config.Image}}' flux_agent 2>/dev/null || true)" in %s)
-  echo '检测到旧版 flux_agent 容器；请先使用 Docker 安装命令升级，或停止并移除旧容器后再执行。' >&2
-  exit 1;;
-esac
-mkdir -p /opt/docker/flyx-agent
-# The file holds the node secret: create it unreadable to other users.
-(umask 077 && cat > /opt/docker/flyx-agent/docker-compose.yaml) <<'EOF'
-services:
-  flyx-agent:
-    image: ghcr.io/%s/flyx-agent:%s
-    container_name: flyx-agent
-    restart: unless-stopped
-    network_mode: host
-    cap_add:
-      - NET_ADMIN
-%s    volumes:
-      - /etc/flyx-agent:/etc/flyx-agent
-    environment:
-      FLYX_AGENT_DATA_DIR: "/etc/flyx-agent"
-      FLYX_AGENT_ADDR: %s
-      FLUX_AGENT_ADDR: %s
-      FLYX_AGENT_SECRET: %s
-      FLUX_AGENT_SECRET: %s
-EOF
-chmod 600 /opt/docker/flyx-agent/docker-compose.yaml
-if docker container inspect flyx-agent >/dev/null 2>&1; then
-  docker rm -f flyx-agent >/dev/null
-fi
-docker compose -f /opt/docker/flyx-agent/docker-compose.yaml up -d`,
-		flyxImagePattern(owner), owner, version, privilegedLine, value(panelAddr), value(panelAddr), value(secret), value(secret))
+	Script string `json:"script"`
 }
 
 func (h *Handler) nodeUpdateOrder(w http.ResponseWriter, r *http.Request) {

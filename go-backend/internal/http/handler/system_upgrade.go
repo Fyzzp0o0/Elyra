@@ -3,14 +3,17 @@ package handler
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
+	osexec "os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -19,87 +22,54 @@ import (
 )
 
 const (
-	panelDeployDirEnv                 = "PANEL_DEPLOY_DIR"
-	panelBackendContainerEnv          = "PANEL_BACKEND_CONTAINER"
-	defaultPanelDeployDir             = "/opt/flyx-panel"
-	defaultPanelBackendName           = "flyx-panel-backend"
-	dockerSocketPath                  = "/var/run/docker.sock"
-	maxSystemUpgradeComposeAssetBytes = 1 << 20
-	systemUpgradeMessage              = "升级 helper 已启动，面板服务将短暂重启"
-	systemUpgradeConflictError        = "已有面板升级任务执行中"
+	panelDeployDirEnv          = "PANEL_DEPLOY_DIR"
+	panelServiceUnitEnv        = "FLYX_PANEL_SERVICE"
+	defaultPanelDeployDir      = "/opt/flyx-panel"
+	defaultPanelServiceUnit    = "flyx-panel"
+	maxSystemUpgradeAssetBytes = 256 << 20 // binaries and frontend tarballs
+	systemUpgradeMessage       = "升级 helper 已启动，面板服务将短暂重启"
+	systemUpgradeConflictError = "已有面板升级任务执行中"
 )
 
-var safeBackendContainerPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
-var enableIPv6ComposePattern = regexp.MustCompile(`(?im)^\s*enable_ipv6\s*:\s*['"]?true['"]?\s*(?:#.*)?$`)
+var safeServiceUnitPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.@-]*$`)
 var systemUpgradeReleaseBaseURL = githubHTMLBase
 var systemUpgradeAPIBaseURL = githubAPIBase
 var systemUpgradeHTTPGet = func(client *http.Client, url string) (*http.Response, error) {
 	return client.Get(url)
 }
 
+// systemUpgradeCommandOK runs a capability probe command; tests replace it.
+var systemUpgradeCommandOK = func(ctx context.Context, name string, args ...string) error {
+	return osexec.CommandContext(ctx, name, args...).Run()
+}
+
+// systemUpgradeIsRoot reports whether the panel runs as root, which the
+// systemd-based self-upgrade needs to manage services; tests replace it.
+var systemUpgradeIsRoot = func() bool { return os.Geteuid() == 0 }
+
+// systemUpgradeStartHelper starts the detached upgrade helper; tests replace it.
+var systemUpgradeStartHelper = func(ctx context.Context, helperUnit, scriptPath string) (string, error) {
+	out, err := osexec.CommandContext(ctx, "systemd-run",
+		"--on-active=3",
+		"--unit="+helperUnit,
+		"--description=FLYX panel upgrade",
+		scriptPath).CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("启动升级 helper 失败: %v: %s", err, strings.TrimSpace(string(out)))
+	}
+	return helperUnit, nil
+}
+
 type systemUpgradeExecutor struct {
-	deployDir        string
-	backendContainer string
-	// composeProject is the Compose project the running containers belong
-	// to. It need not match the deploy directory's name (e.g. installed
-	// from /root, deployed in /opt/flvx-panel); without it Compose would
-	// try to create a second flux-panel-backend and hit a name conflict.
-	composeProject string
-	// hostDeployDir is the host directory mounted at deployDir. Compose
-	// resolves relative bind mounts (./) against the directory it runs in
-	// as a host path, so the helper must run in the host path itself;
-	// running in deployDir would remount an empty /opt/flvx-panel.
-	hostDeployDir string
-	// registryToken, when set, logs the helper in to ghcr.io before it
-	// pulls: the images of a private repository are private too.
-	registryUser, registryToken string
-}
-
-var hostPathPattern = regexp.MustCompile(`^/[A-Za-z0-9._/@+-]*$`)
-
-// detectHostDeployDir returns the host source of the backend container's
-// deploy directory mount, or "" when it cannot be determined.
-func (e *systemUpgradeExecutor) detectHostDeployDir(ctx context.Context) string {
-	if validateBackendContainerName(e.backendContainer) != nil || !hostPathPattern.MatchString(e.deployDir) {
-		return ""
-	}
-	tmpl := fmt.Sprintf(`{{range .Mounts}}{{if eq .Destination %q}}{{.Source}}{{end}}{{end}}`, e.deployDir)
-	out, err := exec.CommandContext(ctx, "docker", "inspect", "-f", tmpl, e.backendContainer).Output()
-	if err != nil {
-		return ""
-	}
-	src := strings.TrimSpace(string(out))
-	if !hostPathPattern.MatchString(src) {
-		return ""
-	}
-	return src
-}
-
-var composeProjectPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
-
-// detectComposeProject reads the Compose project label of the backend
-// container, the same way panel_install.sh does.
-func (e *systemUpgradeExecutor) detectComposeProject(ctx context.Context) string {
-	if validateBackendContainerName(e.backendContainer) != nil {
-		return ""
-	}
-	out, err := exec.CommandContext(ctx, "docker", "inspect", "-f",
-		`{{index .Config.Labels "com.docker.compose.project"}}`, e.backendContainer).Output()
-	if err != nil {
-		return ""
-	}
-	project := strings.TrimSpace(string(out))
-	if !composeProjectPattern.MatchString(project) {
-		return ""
-	}
-	return project
+	deployDir   string
+	serviceUnit string
 }
 
 type systemUpgradeCapabilityData struct {
-	Capable          bool     `json:"capable"`
-	Reasons          []string `json:"reasons"`
-	DeployDir        string   `json:"deployDir"`
-	BackendContainer string   `json:"backendContainer"`
+	Capable     bool     `json:"capable"`
+	Reasons     []string `json:"reasons"`
+	DeployDir   string   `json:"deployDir"`
+	ServiceUnit string   `json:"serviceUnit"`
 }
 
 type systemUpgradeReleaseData struct {
@@ -129,12 +99,12 @@ type systemUpgradeCheckData struct {
 }
 
 type systemUpgradeRunData struct {
-	Version         string `json:"version"`
-	Channel         string `json:"channel"`
-	ComposeAsset    string `json:"composeAsset"`
-	HelperContainer string `json:"helperContainer"`
-	BackendImageID  string `json:"backendImageId"`
-	Message         string `json:"message"`
+	Version       string `json:"version"`
+	Channel       string `json:"channel"`
+	BackendAsset  string `json:"backendAsset"`
+	FrontendAsset string `json:"frontendAsset"`
+	HelperUnit    string `json:"helperUnit"`
+	Message       string `json:"message"`
 }
 
 type systemUpgradeRequest struct {
@@ -147,11 +117,11 @@ func newSystemUpgradeExecutor() *systemUpgradeExecutor {
 	if deployDir == "" {
 		deployDir = defaultPanelDeployDir
 	}
-	backendContainer := strings.TrimSpace(os.Getenv(panelBackendContainerEnv))
-	if backendContainer == "" {
-		backendContainer = defaultPanelBackendName
+	serviceUnit := strings.TrimSpace(config.IdentityEnv(panelServiceUnitEnv, ""))
+	if serviceUnit == "" {
+		serviceUnit = defaultPanelServiceUnit
 	}
-	return &systemUpgradeExecutor{deployDir: deployDir, backendContainer: backendContainer}
+	return &systemUpgradeExecutor{deployDir: deployDir, serviceUnit: serviceUnit}
 }
 
 func currentPanelVersion() string {
@@ -162,12 +132,12 @@ func currentPanelVersion() string {
 	return version
 }
 
-func validateBackendContainerName(value string) error {
+func validateServiceUnitName(value string) error {
 	if value == "" {
-		return fmt.Errorf("backend container name is empty")
+		return fmt.Errorf("systemd 服务名不能为空")
 	}
-	if !safeBackendContainerPattern.MatchString(value) {
-		return fmt.Errorf("unsafe backend container name: %s", value)
+	if !safeServiceUnitPattern.MatchString(value) {
+		return fmt.Errorf("systemd 服务名不安全: %s", value)
 	}
 	return nil
 }
@@ -184,154 +154,218 @@ func validateUpgradeVersion(value string) error {
 	return nil
 }
 
-func (e *systemUpgradeExecutor) composePath() string {
-	return filepath.Join(e.deployDir, "docker-compose.yml")
+// deployDirPathPattern guards values embedded into the helper script.
+var deployDirPathPattern = regexp.MustCompile(`^/[A-Za-z0-9._/@+-]*$`)
+
+func validateDeployDir(value string) error {
+	if !filepath.IsAbs(value) {
+		return fmt.Errorf("部署目录必须是绝对路径")
+	}
+	if !deployDirPathPattern.MatchString(value) {
+		return fmt.Errorf("部署目录包含不支持的字符: %s", value)
+	}
+	return nil
+}
+
+func (e *systemUpgradeExecutor) binDir() string     { return filepath.Join(e.deployDir, "bin") }
+func (e *systemUpgradeExecutor) binaryPath() string { return filepath.Join(e.binDir(), "paneld") }
+func (e *systemUpgradeExecutor) newBinaryPath() string {
+	return e.binaryPath() + ".new"
+}
+func (e *systemUpgradeExecutor) webDir() string { return filepath.Join(e.deployDir, "web") }
+func (e *systemUpgradeExecutor) newWebDir() string {
+	return e.webDir() + ".new"
 }
 func (e *systemUpgradeExecutor) envPath() string { return filepath.Join(e.deployDir, ".env") }
+func (e *systemUpgradeExecutor) upgradeScriptPath() string {
+	return filepath.Join(e.deployDir, "upgrade.sh")
+}
+
+// backendAssetName is the release asset holding the panel binary for the
+// architecture this binary runs on.
+func (e *systemUpgradeExecutor) backendAssetName() string {
+	switch runtime.GOARCH {
+	case "arm64":
+		return "paneld-linux-arm64"
+	default:
+		return "paneld-linux-amd64"
+	}
+}
+
+const frontendAssetName = "flyx-frontend.tar.gz"
+
+// healthURL derives the backend health endpoint the helper probes from the
+// BACKEND_PORT entry of .env (a bare port, or a host:port listen address).
+func (e *systemUpgradeExecutor) healthURL() string {
+	port := strings.Trim(strings.TrimSpace(readEnvValue(e.envPath(), "BACKEND_PORT")), `"'`)
+	if port == "" {
+		port = "6365"
+	}
+	if strings.Contains(port, ":") {
+		return "http://" + port + "/flow/test"
+	}
+	return "http://127.0.0.1:" + port + "/flow/test"
+}
+
+// readEnvValue reads KEY=VALUE from an env file, keeping the last match.
+func readEnvValue(path, key string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	value := ""
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if k, v, ok := strings.Cut(line, "="); ok && strings.TrimSpace(k) == key {
+			value = strings.TrimSpace(v)
+		}
+	}
+	return value
+}
 
 func (e *systemUpgradeExecutor) capability(ctx context.Context) systemUpgradeCapabilityData {
 	reasons := make([]string, 0)
-	if !filepath.IsAbs(e.deployDir) {
-		reasons = append(reasons, "部署目录必须是绝对路径")
-	}
-	if err := validateBackendContainerName(e.backendContainer); err != nil {
+	if err := validateDeployDir(e.deployDir); err != nil {
 		reasons = append(reasons, err.Error())
 	}
-	if out, err := exec.CommandContext(ctx, "docker", "--version").CombinedOutput(); err != nil {
-		reasons = append(reasons, fmt.Sprintf("docker CLI不可用: %v: %s", err, strings.TrimSpace(string(out))))
+	if err := validateServiceUnitName(e.serviceUnit); err != nil {
+		reasons = append(reasons, err.Error())
 	}
-	if info, err := os.Stat(dockerSocketPath); err != nil {
-		reasons = append(reasons, "docker socket不可用: "+err.Error())
-	} else if info.IsDir() {
-		reasons = append(reasons, "docker socket路径不是文件")
+	if info, err := os.Stat(e.deployDir); err != nil {
+		reasons = append(reasons, "部署目录不可用: "+err.Error())
+	} else if !info.IsDir() {
+		reasons = append(reasons, "部署目录不是文件夹")
 	}
-	if info, err := os.Stat(e.composePath()); err != nil {
-		reasons = append(reasons, "部署docker-compose.yml不可用: "+err.Error())
-		hint := "后端容器挂载的部署目录里没有 docker-compose.yml（通常是旧版面板内升级把挂载弄丢了）。请在服务器上进入存放 docker-compose.yml 和 .env 的目录（常见为 /root 或安装脚本所在目录），执行 docker compose up -d --force-recreate backend frontend，或在该目录重新运行安装脚本选择“更新面板”"
-		if src := e.detectHostDeployDir(ctx); src != "" {
-			hint += "。当前挂载的宿主机目录：" + src
-		}
-		reasons = append(reasons, hint)
+	if info, err := os.Stat(e.binaryPath()); err != nil {
+		reasons = append(reasons, "面板二进制不可用: "+err.Error()+"（是否用 panel_install.sh 部署？）")
 	} else if info.IsDir() {
-		reasons = append(reasons, "部署docker-compose.yml不是文件")
+		reasons = append(reasons, "面板二进制路径不是文件")
 	}
 	if info, err := os.Stat(e.envPath()); err != nil {
 		reasons = append(reasons, "部署.env不可用: "+err.Error())
 	} else if info.IsDir() {
 		reasons = append(reasons, "部署.env不是文件")
 	}
-	if out, err := exec.CommandContext(ctx, "docker", "compose", "version").CombinedOutput(); err != nil {
-		reasons = append(reasons, fmt.Sprintf("docker compose不可用: %v: %s", err, strings.TrimSpace(string(out))))
+	if info, err := os.Stat(e.webDir()); err != nil {
+		reasons = append(reasons, "前端目录不可用: "+err.Error())
+	} else if !info.IsDir() {
+		reasons = append(reasons, "前端目录不是文件夹")
 	}
-	if _, err := e.currentBackendImage(ctx); err != nil {
-		reasons = append(reasons, err.Error())
+	if !systemUpgradeIsRoot() {
+		reasons = append(reasons, "面板未以 root 运行，无法管理系统服务")
+	}
+	if err := systemUpgradeCommandOK(ctx, "systemctl", "--version"); err != nil {
+		reasons = append(reasons, fmt.Sprintf("systemctl 不可用: %v", err))
+	}
+	if err := systemUpgradeCommandOK(ctx, "systemd-run", "--version"); err != nil {
+		reasons = append(reasons, fmt.Sprintf("systemd-run 不可用: %v", err))
+	}
+	if validateServiceUnitName(e.serviceUnit) == nil {
+		if err := systemUpgradeCommandOK(ctx, "systemctl", "cat", e.serviceUnit); err != nil {
+			reasons = append(reasons, fmt.Sprintf("systemd 服务 %s 不存在: %v", e.serviceUnit, err))
+		}
 	}
 
 	return systemUpgradeCapabilityData{
-		Capable:          len(reasons) == 0,
-		Reasons:          reasons,
-		DeployDir:        e.deployDir,
-		BackendContainer: e.backendContainer,
+		Capable:     len(reasons) == 0,
+		Reasons:     reasons,
+		DeployDir:   e.deployDir,
+		ServiceUnit: e.serviceUnit,
 	}
 }
 
-func (e *systemUpgradeExecutor) selectComposeAsset(current []byte) string {
-	if enableIPv6ComposePattern.Match(current) {
-		return "docker-compose-v6.yml"
+func (e *systemUpgradeExecutor) helperScript() (string, error) {
+	if err := validateDeployDir(e.deployDir); err != nil {
+		return "", err
 	}
-	return "docker-compose-v4.yml"
-}
+	if err := validateServiceUnitName(e.serviceUnit); err != nil {
+		return "", err
+	}
+	script := `#!/usr/bin/env bash
+set -eu
 
-func (e *systemUpgradeExecutor) helperScript() string {
-	return `set -eu
-LOGFILE="$PANEL_DEPLOY_DIR/upgrade.log"
-log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOGFILE"; }
+DEPLOY_DIR="__DEPLOY_DIR__"
+SERVICE="__SERVICE__"
+HEALTH_URL="__HEALTH_URL__"
+LOG="$DEPLOY_DIR/upgrade.log"
 
-cd "$PANEL_DEPLOY_DIR"
-echo "" > "$LOGFILE"
-log "开始面板升级"
-log "工作目录: $(pwd)"
-log "Compose 项目: ${COMPOSE_PROJECT_NAME:-（按目录名）}"
+log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
 
-if [ ! -f docker-compose.yml ]; then
-  log "错误: docker-compose.yml 不存在"
-  exit 1
-fi
-if [ ! -f .env ]; then
-  log "错误: .env 不存在"
-  exit 1
-fi
+BIN_DIR="$DEPLOY_DIR/bin"
+WEB_DIR="$DEPLOY_DIR/web"
+NEW_BIN="$BIN_DIR/paneld.new"
+NEW_WEB="$WEB_DIR.new"
 
-if [ -n "${FLYX_REGISTRY_TOKEN:-}" ]; then
-  log "登录 ghcr.io..."
-  if ! printf '%s' "$FLYX_REGISTRY_TOKEN" | docker login ghcr.io -u "$FLYX_REGISTRY_USER" --password-stdin >> "$LOGFILE" 2>&1; then
-    log "警告: 登录 ghcr.io 失败，继续尝试拉取（令牌需要 read:packages 权限）"
-  fi
-fi
+echo "" > "$LOG"
+log "开始面板升级 (systemd)"
+log "部署目录: $DEPLOY_DIR"
 
-log "拉取新镜像..."
-if ! docker compose pull backend frontend >> "$LOGFILE" 2>&1; then
-  log "错误: 拉取镜像失败"
+# 等待面板响应完本次升级请求
+sleep 2
+
+log "停止面板服务..."
+if ! systemctl stop "$SERVICE"; then
+  log "错误: 停止服务失败"
   exit 1
 fi
 
-log "等待旧容器释放资源..."
-sleep 3
+if [ -f "$NEW_BIN" ]; then
+  rm -f "$BIN_DIR/paneld.upgrade.old"
+  mv "$BIN_DIR/paneld" "$BIN_DIR/paneld.upgrade.old"
+  mv "$NEW_BIN" "$BIN_DIR/paneld"
+  chmod 0755 "$BIN_DIR/paneld"
+fi
+if [ -d "$NEW_WEB" ]; then
+  rm -rf "$WEB_DIR.upgrade.old"
+  mv "$WEB_DIR" "$WEB_DIR.upgrade.old"
+  mv "$NEW_WEB" "$WEB_DIR"
+fi
 
-log "重启服务（force-recreate）..."
-UPOUT="$PANEL_DEPLOY_DIR/.upgrade-compose.out"
-if ! docker compose up -d --force-recreate --remove-orphans backend frontend > "$UPOUT" 2>&1; then
-  cat "$UPOUT" >> "$LOGFILE"
-  # 3.4.0 renamed the network's Compose key; the existing network keeps the
-  # other key in its label and Compose refuses it. Recreate the network.
-  NETWORK=$(sed -n 's/.*network \([^ ]*\) was found but has incorrect label com\.docker\.compose\.network.*/\1/p' "$UPOUT" | head -n 1)
-  rm -f "$UPOUT"
-  if [ -z "$NETWORK" ]; then
-    log "错误: 重启服务失败"
-    exit 1
+log "启动面板服务..."
+if ! systemctl start "$SERVICE"; then
+  log "错误: 启动服务失败"
+  exit 1
+fi
+
+healthy=false
+for _ in $(seq 1 60); do
+  if curl -fsS "$HEALTH_URL" >/dev/null 2>&1 || wget -q -O /dev/null "$HEALTH_URL" 2>/dev/null; then
+    healthy=true
+    break
   fi
-  log "网络 $NETWORK 的标签与 Compose 配置不一致，停止服务并重建网络（数据卷保留）..."
-  docker compose down --remove-orphans >> "$LOGFILE" 2>&1 || true
-  if ! docker network rm "$NETWORK" >> "$LOGFILE" 2>&1 || ! docker compose up -d >> "$LOGFILE" 2>&1; then
-    log "错误: 重启服务失败"
-    exit 1
-  fi
+  sleep 1
+done
+
+if [ "$healthy" = "true" ]; then
+  log "面板已恢复，清理旧版本..."
+  rm -f "$BIN_DIR/paneld.upgrade.old" "$BIN_DIR/paneld.upgrade.bak"
+  rm -rf "$WEB_DIR.upgrade.old" "$WEB_DIR.upgrade.bak"
   log "升级完成"
   exit 0
 fi
-cat "$UPOUT" >> "$LOGFILE"
-rm -f "$UPOUT"
 
-log "升级完成"
+log "错误: 面板启动后健康检查失败，回滚到旧版本..."
+systemctl stop "$SERVICE" 2>/dev/null || true
+if [ -f "$BIN_DIR/paneld.upgrade.old" ]; then
+  mv "$BIN_DIR/paneld" "$BIN_DIR/paneld.failed"
+  mv "$BIN_DIR/paneld.upgrade.old" "$BIN_DIR/paneld"
+fi
+if [ -d "$WEB_DIR.upgrade.old" ]; then
+  rm -rf "$WEB_DIR.failed"
+  mv "$WEB_DIR" "$WEB_DIR.failed"
+  mv "$WEB_DIR.upgrade.old" "$WEB_DIR"
+fi
+systemctl start "$SERVICE" 2>/dev/null || true
+log "回滚完成，请检查面板日志"
+exit 1
 `
-}
-
-func (e *systemUpgradeExecutor) buildHelperRunArgs(imageID, helperName string) ([]string, error) {
-	if err := validateBackendContainerName(e.backendContainer); err != nil {
-		return nil, err
-	}
-	args := []string{
-		"run", "-d", "--rm", "--name", helperName,
-		"--volumes-from", e.backendContainer,
-		"-v", dockerSocketPath + ":" + dockerSocketPath,
-	}
-	if hostPathPattern.MatchString(e.hostDeployDir) && e.hostDeployDir != e.deployDir {
-		args = append(args,
-			"-v", e.hostDeployDir+":"+e.hostDeployDir,
-			"-e", panelDeployDirEnv+"="+e.hostDeployDir)
-	} else {
-		args = append(args, "-e", panelDeployDirEnv+"="+e.deployDir)
-	}
-	if composeProjectPattern.MatchString(e.composeProject) {
-		args = append(args, "-e", "COMPOSE_PROJECT_NAME="+e.composeProject)
-	}
-	if e.registryToken != "" && e.registryUser != "" {
-		args = append(args, "-e", "FLYX_REGISTRY_USER="+e.registryUser, "-e", "FLYX_REGISTRY_TOKEN="+e.registryToken)
-	}
-	return append(args,
-		"--entrypoint", "/bin/sh", imageID,
-		"-c", e.helperScript(),
-	), nil
+	script = strings.ReplaceAll(script, "__DEPLOY_DIR__", e.deployDir)
+	script = strings.ReplaceAll(script, "__SERVICE__", e.serviceUnit)
+	script = strings.ReplaceAll(script, "__HEALTH_URL__", e.healthURL())
+	return script, nil
 }
 
 func (e *systemUpgradeExecutor) updateEnvVersion(envPath, version string) error {
@@ -404,15 +438,9 @@ func (e *systemUpgradeExecutor) restoreUpgradeBackups(paths ...string) error {
 	return nil
 }
 
-func (e *systemUpgradeExecutor) replaceCompose(path string, data []byte) error {
-	if len(bytes.TrimSpace(data)) == 0 {
-		return fmt.Errorf("compose asset is empty")
-	}
-	mode, err := fileModeOrDefault(path, 0o644)
-	if err != nil {
-		return err
-	}
-	return writeFileWithMode(path, data, mode)
+func (e *systemUpgradeExecutor) cleanupNewFiles() {
+	_ = os.Remove(e.newBinaryPath())
+	_ = os.RemoveAll(e.newWebDir())
 }
 
 func (h *Handler) buildSystemUpgradeDownloadURL(version, filename string) string {
@@ -491,37 +519,6 @@ func writeFileWithMode(path string, data []byte, mode os.FileMode) error {
 	return os.Chmod(path, mode)
 }
 
-func (e *systemUpgradeExecutor) currentBackendImage(ctx context.Context) (string, error) {
-	if err := validateBackendContainerName(e.backendContainer); err != nil {
-		return "", err
-	}
-	out, err := exec.CommandContext(ctx, "docker", "inspect", "-f", "{{.Image}}", e.backendContainer).CombinedOutput()
-	if err != nil {
-		return "", fmt.Errorf("inspect backend image failed: %v: %s", err, strings.TrimSpace(string(out)))
-	}
-	imageID := strings.TrimSpace(string(out))
-	if imageID == "" {
-		return "", fmt.Errorf("backend image id is empty")
-	}
-	return imageID, nil
-}
-
-func (e *systemUpgradeExecutor) startHelper(ctx context.Context, imageID, helperName string) (string, error) {
-	args, err := e.buildHelperRunArgs(imageID, helperName)
-	if err != nil {
-		return "", err
-	}
-	out, err := exec.CommandContext(ctx, "docker", args...).CombinedOutput()
-	if err != nil {
-		return "", fmt.Errorf("start helper failed: %v: %s", err, strings.TrimSpace(string(out)))
-	}
-	containerID := strings.TrimSpace(string(out))
-	if containerID == "" {
-		containerID = helperName
-	}
-	return containerID, nil
-}
-
 func (h *Handler) downloadReleaseAsset(version, filename string) ([]byte, error) {
 	if githubToken() != "" {
 		// Private repository: fetch with the token, as the mirror does.
@@ -533,13 +530,13 @@ func (h *Handler) downloadReleaseAsset(version, filename string) ([]byte, error)
 		if err != nil {
 			return nil, fmt.Errorf("读取%s失败: %v", filename, err)
 		}
-		if len(body) > maxSystemUpgradeComposeAssetBytes || len(bytes.TrimSpace(body)) == 0 {
+		if len(body) > maxSystemUpgradeAssetBytes || len(bytes.TrimSpace(body)) == 0 {
 			return nil, fmt.Errorf("下载%s内容无效", filename)
 		}
 		return body, nil
 	}
 	url := h.buildSystemUpgradeDownloadURL(version, filename)
-	client := &http.Client{Timeout: 60 * time.Second}
+	client := &http.Client{Timeout: 5 * time.Minute}
 	resp, err := systemUpgradeHTTPGet(client, url)
 	if err != nil {
 		return nil, fmt.Errorf("下载%s失败: %v", filename, err)
@@ -549,17 +546,48 @@ func (h *Handler) downloadReleaseAsset(version, filename string) ([]byte, error)
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
 		return nil, fmt.Errorf("下载%s返回 %d: %s", filename, resp.StatusCode, strings.TrimSpace(string(body)))
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxSystemUpgradeComposeAssetBytes+1))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxSystemUpgradeAssetBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("读取%s失败: %v", filename, err)
 	}
-	if len(body) > maxSystemUpgradeComposeAssetBytes {
+	if len(body) > maxSystemUpgradeAssetBytes {
 		return nil, fmt.Errorf("下载%s过大", filename)
 	}
 	if len(bytes.TrimSpace(body)) == 0 {
 		return nil, fmt.Errorf("下载%s内容为空", filename)
 	}
 	return body, nil
+}
+
+// verifyReleaseChecksum checks that data matches the hex digest published in
+// the "<asset>.sha256" file (the format sha256sum writes).
+func (h *Handler) verifyReleaseChecksum(version, filename string, data []byte) error {
+	sum, err := h.downloadReleaseAsset(version, filename+".sha256")
+	if err != nil {
+		return err
+	}
+	fields := strings.Fields(string(sum))
+	if len(fields) == 0 || len(fields[0]) != 64 {
+		return fmt.Errorf("%s.sha256 格式无效", filename)
+	}
+	digest := sha256.Sum256(data)
+	if !strings.EqualFold(fields[0], hex.EncodeToString(digest[:])) {
+		return fmt.Errorf("%s 校验和不匹配", filename)
+	}
+	return nil
+}
+
+// downloadAndVerifyAsset downloads an asset and its published checksum, and
+// verifies the two match.
+func (h *Handler) downloadAndVerifyAsset(version, filename string) ([]byte, error) {
+	data, err := h.downloadReleaseAsset(version, filename)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.verifyReleaseChecksum(version, filename, data); err != nil {
+		return nil, err
+	}
+	return data, nil
 }
 
 func releasesForChannel(releases []githubRelease, channel string) []systemUpgradeReleaseData {
@@ -702,69 +730,116 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	imageID, err := exec.currentBackendImage(r.Context())
+
+	// Download everything first: a broken release fails fast, before any
+	// file on the panel server is touched.
+	backendAsset := exec.backendAssetName()
+	backendData, err := h.downloadAndVerifyAsset(version, backendAsset)
+	if err != nil {
+		response.WriteJSON(w, response.Err(-2, err.Error()))
+		return
+	}
+	frontendData, err := h.downloadAndVerifyAsset(version, frontendAssetName)
 	if err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}
 
-	composePath := exec.composePath()
+	binaryPath := exec.binaryPath()
 	envPath := exec.envPath()
-	composeData, err := os.ReadFile(composePath)
-	if err != nil {
-		response.WriteJSON(w, response.Err(-2, "读取compose失败: "+err.Error()))
+	newWebDir := exec.newWebDir()
+
+	backedUp := make([]string, 0, 2)
+	if _, err := exec.backupFile(binaryPath); err != nil {
+		response.WriteJSON(w, response.Err(-2, "备份面板二进制失败: "+err.Error()))
 		return
 	}
-	composeAsset := exec.selectComposeAsset(composeData)
-	newCompose, err := h.downloadReleaseAsset(version, composeAsset)
-	if err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	if _, err := exec.backupFile(composePath); err != nil {
-		response.WriteJSON(w, response.Err(-2, "备份compose失败: "+err.Error()))
-		return
-	}
+	backedUp = append(backedUp, binaryPath)
 	if _, err := exec.backupFile(envPath); err != nil {
 		response.WriteJSON(w, response.Err(-2, "备份.env失败: "+err.Error()))
 		return
 	}
-	if err := exec.replaceCompose(composePath, newCompose); err != nil {
-		if restoreErr := exec.restoreUpgradeBackups(composePath, envPath); restoreErr != nil {
-			err = fmt.Errorf("%v; 回滚失败: %v", err, restoreErr)
+	backedUp = append(backedUp, envPath)
+
+	rollback := func() {
+		if restoreErr := exec.restoreUpgradeBackups(backedUp...); restoreErr != nil {
+			fmt.Fprintf(os.Stderr, "system upgrade rollback failed: %v\n", restoreErr)
 		}
-		response.WriteJSON(w, response.Err(-2, "替换compose失败: "+err.Error()))
+		exec.cleanupNewFiles()
+	}
+
+	if err := os.MkdirAll(exec.binDir(), 0o755); err != nil {
+		response.WriteJSON(w, response.Err(-2, "创建bin目录失败: "+err.Error()))
 		return
 	}
+	if err := writeFileWithMode(exec.newBinaryPath(), backendData, 0o755); err != nil {
+		rollback()
+		response.WriteJSON(w, response.Err(-2, "写入新二进制失败: "+err.Error()))
+		return
+	}
+
+	// Extract the frontend tarball (which holds the dist files directly)
+	// into web.new; the helper swaps the directories after the panel stops.
+	if err := os.RemoveAll(newWebDir); err != nil {
+		rollback()
+		response.WriteJSON(w, response.Err(-2, "清理临时前端目录失败: "+err.Error()))
+		return
+	}
+	if err := os.MkdirAll(newWebDir, 0o755); err != nil {
+		rollback()
+		response.WriteJSON(w, response.Err(-2, "创建临时前端目录失败: "+err.Error()))
+		return
+	}
+	tarballPath := newWebDir + ".tar.gz"
+	if err := writeFileWithMode(tarballPath, frontendData, 0o600); err != nil {
+		rollback()
+		response.WriteJSON(w, response.Err(-2, "写入前端包失败: "+err.Error()))
+		return
+	}
+	defer os.Remove(tarballPath)
+	if out, err := osexec.CommandContext(r.Context(), "tar", "-xzf", tarballPath, "-C", newWebDir).CombinedOutput(); err != nil {
+		rollback()
+		response.WriteJSON(w, response.Err(-2, fmt.Sprintf("解压前端包失败: %v: %s", err, strings.TrimSpace(string(out)))))
+		return
+	}
+	if info, err := os.Stat(filepath.Join(newWebDir, "index.html")); err != nil || info.IsDir() {
+		rollback()
+		response.WriteJSON(w, response.Err(-2, "前端包内容无效（缺少 index.html）"))
+		return
+	}
+
 	if err := exec.updateEnvVersion(envPath, version); err != nil {
-		if restoreErr := exec.restoreUpgradeBackups(composePath, envPath); restoreErr != nil {
-			err = fmt.Errorf("%v; 回滚失败: %v", err, restoreErr)
-		}
+		rollback()
 		response.WriteJSON(w, response.Err(-2, "更新版本配置失败: "+err.Error()))
 		return
 	}
-	exec.composeProject = exec.detectComposeProject(r.Context())
-	if token := githubToken(); token != "" {
-		owner, _, _ := strings.Cut(githubRepo, "/")
-		exec.registryUser, exec.registryToken = owner, token
-	}
-	exec.hostDeployDir = exec.detectHostDeployDir(r.Context())
-	helperName := fmt.Sprintf("flyx-upgrade-helper-%d", time.Now().Unix())
-	helperContainer, err := exec.startHelper(r.Context(), imageID, helperName)
+
+	script, err := exec.helperScript()
 	if err != nil {
-		if restoreErr := exec.restoreUpgradeBackups(composePath, envPath); restoreErr != nil {
-			err = fmt.Errorf("%v; 回滚失败: %v", err, restoreErr)
-		}
+		rollback()
+		response.WriteJSON(w, response.Err(-2, "生成升级脚本失败: "+err.Error()))
+		return
+	}
+	if err := writeFileWithMode(exec.upgradeScriptPath(), []byte(script), 0o755); err != nil {
+		rollback()
+		response.WriteJSON(w, response.Err(-2, "写入升级脚本失败: "+err.Error()))
+		return
+	}
+
+	helperUnit := fmt.Sprintf("flyx-panel-upgrade-%d", time.Now().Unix())
+	startedUnit, err := systemUpgradeStartHelper(r.Context(), helperUnit, exec.upgradeScriptPath())
+	if err != nil {
+		rollback()
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}
 
 	response.WriteJSON(w, response.OK(systemUpgradeRunData{
-		Version:         version,
-		Channel:         channel,
-		ComposeAsset:    composeAsset,
-		HelperContainer: helperContainer,
-		BackendImageID:  imageID,
-		Message:         systemUpgradeMessage,
+		Version:       version,
+		Channel:       channel,
+		BackendAsset:  backendAsset,
+		FrontendAsset: frontendAssetName,
+		HelperUnit:    startedUnit,
+		Message:       systemUpgradeMessage,
 	}))
 }

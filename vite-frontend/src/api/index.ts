@@ -191,10 +191,6 @@ export const deleteNode = (id: number, uninstall = false) =>
   Network.post<NodeDeleteResult>("/node/delete", { id, uninstall });
 export interface NodeInstallCommands {
   script: string;
-  docker: string;
-  dockerPrivileged: string;
-  dockerCompose: string;
-  dockerComposePrivileged: string;
 }
 export const getNodeInstallCommands = (
   id: number,
@@ -203,7 +199,7 @@ export const getNodeInstallCommands = (
   Network.post<NodeInstallCommands>("/node/install", {
     id,
     channel,
-    mode: "all",
+    mode: "script",
   });
 export const updateNodeOrder = (data: {
   nodes: Array<{ id: number; inx: number }>;
