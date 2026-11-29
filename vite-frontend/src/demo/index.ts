@@ -179,7 +179,7 @@ async function answer(config: InternalAxiosRequestConfig) {
       code: 0,
       msg: "操作成功",
       data: {
-        script: `curl -L https://github.com/kure29/flyx/releases/download/${version}/install.sh -o ./install.sh && chmod +x ./install.sh && VERSION=${version} ./install.sh -a ${addr} -s ${secret}`,
+        script: `curl -L https://github.com/Fyzzp0o0/FLYX/releases/download/${version}/install.sh -o ./install.sh && chmod +x ./install.sh && VERSION=${version} ./install.sh -a ${addr} -s ${secret}`,
       },
       ts: Date.now(),
     };

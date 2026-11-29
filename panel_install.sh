@@ -5,7 +5,7 @@ set -e
 export LANG=en_US.UTF-8
 
 # GitHub repo used for release downloads
-REPO="kure29/flyx"
+REPO="Fyzzp0o0/FLYX"
 
 # 固定版本号（Release 构建时自动填充，留空则获取最新版）
 PINNED_VERSION=""
