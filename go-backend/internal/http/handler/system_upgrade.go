@@ -322,6 +322,7 @@ if [ -d "$NEW_WEB" ]; then
   rm -rf "$WEB_DIR.upgrade.old"
   mv "$WEB_DIR" "$WEB_DIR.upgrade.old"
   mv "$NEW_WEB" "$WEB_DIR"
+  chown -R root:root "$WEB_DIR" 2>/dev/null || true
 fi
 
 log "启动面板服务..."

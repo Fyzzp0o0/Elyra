@@ -467,10 +467,12 @@ stage_panel_files() {
 
   mv "$tmp/paneld" "$DEPLOY_DIR/bin/paneld"
   chmod 0755 "$DEPLOY_DIR/bin/paneld"
+  chown root:root "$DEPLOY_DIR/bin/paneld"
 
-  # 切换前端目录
+  # 切换前端目录（tar 解压出的文件属主来自打包机，统一归 root）
   rm -rf "$DEPLOY_DIR/web"
   mv "$DEPLOY_DIR/web.new" "$DEPLOY_DIR/web"
+  chown -R root:root "$DEPLOY_DIR/web"
 
   rm -rf "$tmp"
 }
