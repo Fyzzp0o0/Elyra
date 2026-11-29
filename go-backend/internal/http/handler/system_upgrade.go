@@ -347,12 +347,17 @@ if [ "$healthy" = "true" ]; then
   log "面板已恢复，清理旧版本..."
   rm -f "$BIN_DIR/paneld.upgrade.old" "$BIN_DIR/paneld.upgrade.bak"
   rm -rf "$WEB_DIR.upgrade.old" "$WEB_DIR.upgrade.bak"
+  rm -f "$DEPLOY_DIR/.env.upgrade.bak"
   log "升级完成"
   exit 0
 fi
 
 log "错误: 面板启动后健康检查失败，回滚到旧版本..."
 systemctl stop "$SERVICE" 2>/dev/null || true
+if [ -f "$DEPLOY_DIR/.env.upgrade.bak" ]; then
+  # 恢复升级前的 .env，避免面板显示新版本号而实际运行旧二进制
+  mv "$DEPLOY_DIR/.env.upgrade.bak" "$DEPLOY_DIR/.env"
+fi
 if [ -f "$BIN_DIR/paneld.upgrade.old" ]; then
   mv "$BIN_DIR/paneld" "$BIN_DIR/paneld.failed"
   mv "$BIN_DIR/paneld.upgrade.old" "$BIN_DIR/paneld"

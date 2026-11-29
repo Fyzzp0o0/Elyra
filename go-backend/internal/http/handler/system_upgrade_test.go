@@ -180,6 +180,9 @@ func TestHelperScriptEmbedsValidatedValues(t *testing.T) {
 		`HEALTH_URL="http://127.0.0.1:7001/flow/test"`,
 		"systemctl stop",
 		"paneld.upgrade.old",
+		// 成功后清理 .env 备份，失败回滚时恢复 .env
+		`rm -f "$DEPLOY_DIR/.env.upgrade.bak"`,
+		`mv "$DEPLOY_DIR/.env.upgrade.bak" "$DEPLOY_DIR/.env"`,
 	} {
 		if !strings.Contains(script, want) {
 			t.Fatalf("helper script missing %q:\n%s", want, script)
