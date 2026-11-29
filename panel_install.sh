@@ -240,19 +240,20 @@ wait_for_frontend_healthy() {
   return 1
 }
 
-# 依赖安装
+# 依赖安装（只检查实际命令；ca-certificates 是软件包而非命令，
+# 由 curl 作为依赖自动带入，不能放进 command -v 检查）
 ensure_apt_packages() {
   local missing=()
-  for pkg in curl ca-certificates tar gzip; do
-    command -v "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+  for cmd in curl tar gzip; do
+    command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
   done
   if [[ ${#missing[@]} -gt 0 ]] && command -v apt-get >/dev/null 2>&1; then
     echo "📦 安装依赖: ${missing[*]} ..."
     DEBIAN_FRONTEND=noninteractive apt-get update -qq
     DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing[@]}"
   fi
-  for pkg in "${missing[@]}"; do
-    command -v "$pkg" >/dev/null 2>&1 || { echo "❌ 缺少命令 ${pkg}，请手动安装" >&2; exit 1; }
+  for cmd in "${missing[@]}"; do
+    command -v "$cmd" >/dev/null 2>&1 || { echo "❌ 缺少命令 ${cmd}，请手动安装" >&2; exit 1; }
   done
 }
 
