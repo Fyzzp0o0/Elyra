@@ -5,7 +5,7 @@
 ## 1. 安装面板
 
 ```bash
-curl -L https://github.com/kure29/flyx/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
+curl -L https://github.com/Fyzzp0o0/FLYX/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
 ```
 
 选 `1. 安装面板`，按提示选择数据库（推荐 PostgreSQL），脚本会以 **systemd 服务** 部署面板后端并用 nginx 托管前端，完成后访问 `http://服务器IP:6366`，默认账号 `admin_user` / `admin_user`，**登录后立即修改密码**。

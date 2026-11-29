@@ -28,8 +28,8 @@ tar czf theme.tar.gz theme.json preview.png dist
   "short": "luminaplus",
   "description": "高信息密度状态主题",
   "version": "1.0.0",
-  "author": "kure29",
-  "url": "https://github.com/kure29/Flyx-Theme-LuminaPlus",
+  "author": "your-name",
+  "url": "https://github.com/your-name/your-theme",
   "flyxApi": 1
 }
 ```

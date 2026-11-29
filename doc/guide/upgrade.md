@@ -33,17 +33,17 @@ FLYX 3.4.0 之前和 flux-panel、FLVX 用的是同一套名字，所以安装�
 重新运行安装脚本，选 `2. 更新面板`。脚本会读取部署目录（新安装默认为 `/opt/flyx-panel`，存放 `.env` 等文件）：
 
 ```bash
-curl -L https://github.com/kure29/flyx/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
+curl -L https://github.com/Fyzzp0o0/FLYX/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
 ```
 
 数据会保留，更新前会自动备份到部署目录的 `backups/`。
 
 ## 指定版本
 
-到 [Releases](https://github.com/kure29/flyx/releases) 复制对应版本的命令，例如：
+到 [Releases](https://github.com/Fyzzp0o0/FLYX/releases) 复制对应版本的命令，例如：
 
 ```bash
-curl -L https://github.com/kure29/flyx/releases/download/3.0.7/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
+curl -L https://github.com/Fyzzp0o0/FLYX/releases/download/3.0.7/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
 ```
 
 ## agent 升级
@@ -68,7 +68,7 @@ curl -L https://github.com/kure29/flyx/releases/download/3.0.7/panel_install.sh 
 
 ## 发布仓库是私有仓库
 
-自己 fork 后把仓库设为私有时，GitHub 不再对外提供 Release 文件，面板内升级、服务器安装和 agent 升级都会失败。给面板配置一个令牌即可恢复（官方仓库 kure29/flyx 是公开的，不需要这一步）：
+自己 fork 后把仓库设为私有时，GitHub 不再对外提供 Release 文件，面板内升级、服务器安装和 agent 升级都会失败。给面板配置一个令牌即可恢复（官方仓库 Fyzzp0o0/FLYX 是公开的，不需要这一步）：
 
 1. 在 GitHub **Settings** → **Developer settings** → **Personal access tokens (classic)** 新建令牌，勾选 `repo`。
 2. 在面板部署目录的 `.env` 里加一行 `GITHUB_TOKEN=令牌`，然后 `systemctl restart flyx-panel` 重启后端。令牌只在面板服务器上，不会显示在网页里，也不会进入备份。

@@ -21,7 +21,7 @@ mkdir -p ~/.agents/skills
 ln -sf $(pwd)/skills/flyx-api ~/.agents/skills/
 
 # 或从 GitHub
-git clone https://github.com/kure29/flyx.git
+git clone https://github.com/Fyzzp0o0/FLYX.git
 cd flyx
 ln -sf $(pwd)/skills/flyx-api ~/.agents/skills/
 ```

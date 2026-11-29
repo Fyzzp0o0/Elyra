@@ -8,8 +8,8 @@
 
 在一个面板里统一管理服务器、多内核节点、中转线路、订阅分发与轻量多用户。
 
-[![Release](https://img.shields.io/github/v/release/kure29/flyx?style=flat-square&color=111827)](https://github.com/kure29/flyx/releases)
-[![License](https://img.shields.io/github/license/kure29/flyx?style=flat-square&color=2563eb)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Fyzzp0o0/FLYX?style=flat-square&color=111827)](https://github.com/Fyzzp0o0/FLYX/releases)
+[![License](https://img.shields.io/github/license/Fyzzp0o0/FLYX?style=flat-square&color=2563eb)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.25-00ADD8?style=flat-square&logo=go&logoColor=white)](go-backend/go.mod)
 [![React](https://img.shields.io/badge/React-Vite%20%2B%20Tailwind-61DAFB?style=flat-square&logo=react&logoColor=111827)](vite-frontend/package.json)
 [![Telegram 频道](https://img.shields.io/badge/Telegram-更新频道-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/flyx_notify)
@@ -17,7 +17,7 @@
 
 **简体中文** · [English](README_EN.md)
 
-[🚀 在线演示（支持管理员/用户双视角）](https://kure29.github.io/flyx/demo/) · [📖 使用文档](https://kure29.github.io/flyx/) · [⚡ 快速上手](https://kure29.github.io/flyx/guide/getting-started) · [📦 下载发布](https://github.com/kure29/flyx/releases)
+[🚀 在线演示（支持管理员/用户双视角）](https://Fyzzp0o0.github.io/FLYX/demo/) · [📖 使用文档](https://Fyzzp0o0.github.io/FLYX/) · [⚡ 快速上手](https://Fyzzp0o0.github.io/FLYX/guide/getting-started) · [📦 下载发布](https://github.com/Fyzzp0o0/FLYX/releases)
 
 <br />
 
@@ -77,7 +77,7 @@
 ### 1. 安装面板（systemd 裸机部署，无需 Docker）
 
 ```bash
-curl -L https://github.com/kure29/flyx/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
+curl -L https://github.com/Fyzzp0o0/FLYX/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
 ```
 
 选择 `1. 安装面板`（数据库可选本机 PostgreSQL / 已有 PostgreSQL / SQLite），脚本会：
@@ -95,17 +95,17 @@ curl -L https://github.com/kure29/flyx/releases/latest/download/panel_install.sh
 
 ### 3. 在线体验
 
-无需安装，直接打开 **[FLYX 在线演示](https://kure29.github.io/flyx/demo/)** —— 演示站支持右下角一键切换 **管理员 / 普通用户** 视角与 **中英文界面**（数据为浏览器端示例，刷新即还原）。
+无需安装，直接打开 **[FLYX 在线演示](https://Fyzzp0o0.github.io/FLYX/demo/)** —— 演示站支持右下角一键切换 **管理员 / 普通用户** 视角与 **中英文界面**（数据为浏览器端示例，刷新即还原）。
 
 ---
 
 ## 📚 文档导航
 
-完整文档见 **[使用文档](https://kure29.github.io/flyx/)**：
+完整文档见 **[使用文档](https://Fyzzp0o0.github.io/FLYX/)**：
 
-- 入门：[基本概念](https://kure29.github.io/flyx/guide/concepts) · [快速上手](https://kure29.github.io/flyx/guide/getting-started) · [安装面板](https://kure29.github.io/flyx/guide/install) · [安装 Agent](https://kure29.github.io/flyx/guide/agent) · [服务器设置](https://kure29.github.io/flyx/guide/servers) · [升级指南](https://kure29.github.io/flyx/guide/upgrade)
-- 节点与中转：[内核与协议](https://kure29.github.io/flyx/guide/kernels) · [新建入站](https://kure29.github.io/flyx/guide/nodes) · [导入节点](https://kure29.github.io/flyx/guide/import) · [对接中转](https://kure29.github.io/flyx/guide/relay) · [延迟与回程](https://kure29.github.io/flyx/guide/latency)
-- 订阅与运维：[订阅与节点组](https://kure29.github.io/flyx/guide/subscription) · [凭据与流量限额](https://kure29.github.io/flyx/guide/subscription-users) · [公开状态页](https://kure29.github.io/flyx/guide/status-page) · [通知与备份](https://kure29.github.io/flyx/guide/backup) · [常见问题](https://kure29.github.io/flyx/guide/faq)
+- 入门：[基本概念](https://Fyzzp0o0.github.io/FLYX/guide/concepts) · [快速上手](https://Fyzzp0o0.github.io/FLYX/guide/getting-started) · [安装面板](https://Fyzzp0o0.github.io/FLYX/guide/install) · [安装 Agent](https://Fyzzp0o0.github.io/FLYX/guide/agent) · [服务器设置](https://Fyzzp0o0.github.io/FLYX/guide/servers) · [升级指南](https://Fyzzp0o0.github.io/FLYX/guide/upgrade)
+- 节点与中转：[内核与协议](https://Fyzzp0o0.github.io/FLYX/guide/kernels) · [新建入站](https://Fyzzp0o0.github.io/FLYX/guide/nodes) · [导入节点](https://Fyzzp0o0.github.io/FLYX/guide/import) · [对接中转](https://Fyzzp0o0.github.io/FLYX/guide/relay) · [延迟与回程](https://Fyzzp0o0.github.io/FLYX/guide/latency)
+- 订阅与运维：[订阅与节点组](https://Fyzzp0o0.github.io/FLYX/guide/subscription) · [凭据与流量限额](https://Fyzzp0o0.github.io/FLYX/guide/subscription-users) · [公开状态页](https://Fyzzp0o0.github.io/FLYX/guide/status-page) · [通知与备份](https://Fyzzp0o0.github.io/FLYX/guide/backup) · [常见问题](https://Fyzzp0o0.github.io/FLYX/guide/faq)
 
 ---
 
