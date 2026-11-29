@@ -48,9 +48,12 @@ var systemUpgradeCommandOK = func(ctx context.Context, name string, args ...stri
 var systemUpgradeIsRoot = func() bool { return os.Geteuid() == 0 }
 
 // systemUpgradeStartHelper starts the detached upgrade helper; tests replace it.
+// A plain transient service (no timer) runs the helper immediately: systemd
+// timers default to AccuracySec=1min, which delays the file swap by up to a
+// minute. The helper script sleeps 2s first, giving the HTTP response time
+// to flush before the panel stops.
 var systemUpgradeStartHelper = func(ctx context.Context, helperUnit, scriptPath string) (string, error) {
 	out, err := osexec.CommandContext(ctx, "systemd-run",
-		"--on-active=3",
 		"--unit="+helperUnit,
 		"--description=FLYX panel upgrade",
 		scriptPath).CombinedOutput()
