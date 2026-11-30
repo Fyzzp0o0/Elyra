@@ -110,6 +110,9 @@ type tunnelCreateState struct {
 	OutNodes     []tunnelRuntimeNode
 	Nodes        map[int64]*nodeRecord
 	NodeIDList   []int64
+	// Secret is the tunnel key material for secure/securex tunnels,
+	// generated at creation and preserved on updates.
+	Secret string
 }
 
 func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface{}, tunnelType int, excludeTunnelID int64) (*tunnelCreateState, error) {
@@ -137,6 +140,18 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 	}
 	if len(state.InNodes) == 0 {
 		return nil, errors.New("入口不能为空")
+	}
+	for _, item := range append(append([]tunnelRuntimeNode(nil), state.InNodes...), state.OutNodes...) {
+		if err := validateTunnelProtocol(item.Protocol); err != nil {
+			return nil, err
+		}
+	}
+	for _, hop := range state.ChainHops {
+		for _, item := range hop {
+			if err := validateTunnelProtocol(item.Protocol); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	if tunnelType == 2 {

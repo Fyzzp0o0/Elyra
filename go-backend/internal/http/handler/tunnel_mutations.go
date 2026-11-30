@@ -169,6 +169,7 @@ func (h *Handler) tunnelCreate(w http.ResponseWriter, r *http.Request) {
 	if len(runtimeState.InNodes) > 0 && strings.TrimSpace(runtimeState.InNodes[0].Protocol) != "" {
 		tunnelProtocol = strings.TrimSpace(runtimeState.InNodes[0].Protocol)
 	}
+	tunnelSecret := newTunnelSecret()
 	tunnel := model.Tunnel{
 		Name:            name,
 		TrafficRatio:    trafficRatio,
@@ -184,6 +185,7 @@ func (h *Handler) tunnelCreate(w http.ResponseWriter, r *http.Request) {
 		ProbeTargetHost: probeTargetHost,
 		ProbeTargetPort: probeTargetPort,
 		Engine:          engine,
+		Secret:          tunnelSecret,
 	}
 	if err := tx.Create(&tunnel).Error; err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
@@ -191,6 +193,7 @@ func (h *Handler) tunnelCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	tunnelID := tunnel.ID
 	runtimeState.TunnelID = tunnelID
+	runtimeState.Secret = tunnelSecret
 	var federationBindings []repo.FederationTunnelBinding
 	var federationReleaseRefs []federationRuntimeReleaseRef
 	federationBindings, federationReleaseRefs, err = h.applyFederationRuntime(runtimeState, localDomain)
@@ -466,9 +469,17 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 	} else if len(runtimeState.InNodes) > 0 && strings.TrimSpace(runtimeState.InNodes[0].Protocol) != "" {
 		updateProtocol = strings.TrimSpace(runtimeState.InNodes[0].Protocol)
 	}
+	updateSecret := ""
+	if oldTunnel != nil {
+		updateSecret = oldTunnel.Secret
+	}
+	if updateSecret == "" {
+		updateSecret = newTunnelSecret()
+	}
+	runtimeState.Secret = updateSecret
 	if err := h.repo.UpdateTunnelTx(validationTx, id, asString(req["name"]), typeVal,
 		flow, trafficRatio, asInt(req["status"], 1),
-		inIp, ipPreference, updateProtocol, probeTargetHost, probeTargetPort, now); err != nil {
+		inIp, ipPreference, updateProtocol, probeTargetHost, probeTargetPort, now, updateSecret); err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}
@@ -521,6 +532,7 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		probeTargetHost,
 		probeTargetPort,
 		now,
+		updateSecret,
 	); err != nil {
 		tx.Rollback()
 		err = errors.Join(err, h.releaseFederationRuntimeRefs(federationReleaseRefs))

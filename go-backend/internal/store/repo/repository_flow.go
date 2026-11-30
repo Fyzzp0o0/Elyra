@@ -192,6 +192,7 @@ func (r *Repository) GetTunnelRecord(tunnelID int64) (*model.TunnelRecord, error
 	}
 	tr := model.TunnelRecord{
 		ID:              t.ID,
+		Secret:          t.Secret,
 		Type:            t.Type,
 		Status:          t.Status,
 		Flow:            t.Flow,

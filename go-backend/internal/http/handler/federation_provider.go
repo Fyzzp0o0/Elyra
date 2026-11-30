@@ -85,7 +85,7 @@ func buildFederationMiddleChainConfig(chainName string, runtimeID int64, protoco
 			"name":      fmt.Sprintf("node_%d", i+1),
 			"addr":      processServerAddress(fmt.Sprintf("%s:%d", host, target.Port)),
 			"connector": connector,
-			"dialer":    buildTunnelDialerConfig(targetProtocol),
+			"dialer":    buildTunnelDialerConfig(targetProtocol, ""),
 		})
 	}
 
@@ -137,7 +137,7 @@ func buildFederationServiceConfig(serviceName, addr, protocol, role, chainName s
 		"handler": map[string]interface{}{
 			"type": "relay",
 		},
-		"listener": buildTunnelListenerConfig(protocol),
+		"listener": buildTunnelListenerConfig(protocol, ""),
 	}
 	if isTCPTunnelProtocol(protocol) {
 		service["handler"].(map[string]interface{})["metadata"] = map[string]interface{}{

@@ -326,6 +326,10 @@ type Tunnel struct {
 	// Engine runs the tunnel's forwards: "" = the agent's forwarder,
 	// "realm" = realm on the entry nodes (port forward tunnels only).
 	Engine string `gorm:"column:engine;type:varchar(20);not null;default:''"`
+	// Secret is the tunnel key material pushed to agents for secure /
+	// securex tunnels: hex encoding of 32 random bytes. Empty for other
+	// protocols.
+	Secret string `gorm:"type:varchar(64);not null;default:''"`
 }
 
 func (Tunnel) TableName() string { return "tunnel" }
@@ -972,6 +976,7 @@ type TunnelRecord struct {
 	ProbeTargetHost string
 	ProbeTargetPort int
 	Engine          string
+	Secret          string
 }
 
 type UserQuotaView struct {
