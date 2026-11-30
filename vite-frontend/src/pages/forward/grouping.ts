@@ -382,6 +382,20 @@ export const mapForwardApiItems = (items: ForwardApiItem[]): Forward[] => {
         : typeof forward.proxyProtocol === "number"
           ? forward.proxyProtocol
           : 0,
+    secureAccess:
+      typeof forward.secureAccess === "number" ? forward.secureAccess : 0,
+    tunnelProtocol:
+      typeof forward.tunnelProtocol === "string"
+        ? forward.tunnelProtocol
+        : undefined,
+    secureRuleId:
+      typeof forward.secureRuleId === "string"
+        ? forward.secureRuleId
+        : undefined,
+    secureSecret:
+      typeof forward.secureSecret === "string"
+        ? forward.secureSecret
+        : undefined,
     serviceRunning: forward.status === 1,
   }));
 };
