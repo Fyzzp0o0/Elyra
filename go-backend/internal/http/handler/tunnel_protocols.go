@@ -3,6 +3,7 @@ package handler
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -80,4 +81,37 @@ func newTunnelSecret() string {
 // (verified format: "rule-<id>").
 func tunnelRuleID(tunnelID int64) string {
 	return fmt.Sprintf("rule-%d", tunnelID)
+}
+
+// validateTunnelSecretForRuntime rejects secure/securex tunnel runtimes
+// whose key material is missing: a redeploy with an empty secret would be
+// rejected by the agent after wiping the previous runtime.
+func validateTunnelSecretForRuntime(state *tunnelCreateState) error {
+	if state == nil {
+		return nil
+	}
+	needsSecret := false
+	for _, n := range append(append([]tunnelRuntimeNode(nil), state.InNodes...), state.OutNodes...) {
+		if isSecureTunnelProtocol(n.Protocol) {
+			needsSecret = true
+			break
+		}
+	}
+	if !needsSecret {
+		for _, hop := range state.ChainHops {
+			for _, n := range hop {
+				if isSecureTunnelProtocol(n.Protocol) {
+					needsSecret = true
+					break
+				}
+			}
+			if needsSecret {
+				break
+			}
+		}
+	}
+	if needsSecret && strings.TrimSpace(state.Secret) == "" {
+		return errors.New("secure/securex 隧道缺少密钥: 请重新保存隧道以生成 Secret")
+	}
+	return nil
 }

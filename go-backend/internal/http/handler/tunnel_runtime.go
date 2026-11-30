@@ -23,6 +23,9 @@ func (h *Handler) applyTunnelRuntimeUpsert(state *tunnelCreateState) ([]int64, [
 }
 
 func (h *Handler) applyTunnelRuntimeWithMode(state *tunnelCreateState, upsert bool) ([]int64, []int64, error) {
+	if err := validateTunnelSecretForRuntime(state); err != nil {
+		return nil, nil, err
+	}
 	if h == nil || state == nil {
 		return nil, nil, errors.New("invalid tunnel runtime state")
 	}
