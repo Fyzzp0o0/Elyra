@@ -666,9 +666,23 @@ func (h *Handler) systemVersion(w http.ResponseWriter, r *http.Request) {
 	current := currentPanelVersion()
 	exec := newSystemUpgradeExecutor()
 	capability := exec.capability(r.Context())
-	latest, err := h.resolveSystemUpgradeLatestReleaseByChannel(channel)
+	latest, err := resolveLatestReleaseFreshFirst(channel, h)
 	data := systemUpgradeVersionResponse(current, channel, latest, err, capability)
 	response.WriteJSON(w, response.OK(data))
+}
+
+// resolveLatestReleaseFreshFirst resolves the latest release with the
+// github.com /releases/latest redirect as the preferred source: it is not
+// subject to the API rate limit and never serves a stale cached list,
+// unlike API proxies. The releases list stays the fallback.
+func resolveLatestReleaseFreshFirst(channel string, h *Handler) (string, error) {
+	normalizedChannel := normalizeReleaseChannel(channel)
+	if normalizedChannel == releaseChannelStable {
+		if tag, err := latestStableFromRedirect(); err == nil {
+			return tag, nil
+		}
+	}
+	return h.resolveSystemUpgradeLatestReleaseByChannel(normalizedChannel)
 }
 
 func (h *Handler) systemCheckUpdates(w http.ResponseWriter, r *http.Request) {
@@ -687,15 +701,24 @@ func (h *Handler) systemCheckUpdates(w http.ResponseWriter, r *http.Request) {
 	exec := newSystemUpgradeExecutor()
 	capability := exec.capability(r.Context())
 
-	githubReleases, err := h.fetchSystemUpgradeReleases()
-	if err != nil {
-		response.WriteJSON(w, response.Err(-2, fmt.Sprintf("获取版本列表失败: %v", err)))
-		return
-	}
+	githubReleases, listErr := h.fetchSystemUpgradeReleases()
 	releases := releasesForChannel(githubReleases, channel)
 	latest := ""
 	if len(releases) > 0 {
 		latest = releases[0].Version
+	}
+	// The github.com /releases/latest redirect is authoritative and immune
+	// to API rate limits and stale proxy caches: prefer it for the stable
+	// channel, and use it as a fallback when the list cannot be fetched.
+	if channel == releaseChannelStable {
+		if tag, redirectErr := latestStableFromRedirect(); redirectErr == nil &&
+			releaseIsNewer(latest, tag) {
+			latest = tag
+		}
+	}
+	if listErr != nil && latest == "" {
+		response.WriteJSON(w, response.Err(-2, fmt.Sprintf("获取版本列表失败: %v", listErr)))
+		return
 	}
 	response.WriteJSON(w, response.OK(systemUpgradeCheckData{
 		CurrentVersion: current,
