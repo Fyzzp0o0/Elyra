@@ -390,6 +390,7 @@ export default function ForwardPage({
     proxyProtocol: 0,
     proxyProtocolReceive: 0,
     proxyProtocolSend: 0,
+    secureAccess: 0,
   });
   const [inIpTouched, setInIpTouched] = useState(false);
 
@@ -1135,6 +1136,7 @@ export default function ForwardPage({
       proxyProtocol: 0,
       proxyProtocolReceive: 0,
       proxyProtocolSend: 0,
+      secureAccess: 0,
     });
     setErrors({});
     setModalOpen(true);
@@ -1158,6 +1160,7 @@ export default function ForwardPage({
       proxyProtocolReceive: forward.proxyProtocolReceive ?? 0,
       proxyProtocolSend:
         forward.proxyProtocolSend ?? forward.proxyProtocol ?? 0,
+      secureAccess: forward.secureAccess ?? 0,
     });
     setErrors({});
     setModalOpen(true);
@@ -1335,6 +1338,7 @@ export default function ForwardPage({
           proxyProtocol: form.proxyProtocolSend,
           proxyProtocolReceive: form.proxyProtocolReceive,
           proxyProtocolSend: form.proxyProtocolSend,
+          secureAccess: form.secureAccess,
         };
 
         res = await updateForward(updateData);
@@ -1349,6 +1353,7 @@ export default function ForwardPage({
           proxyProtocol: form.proxyProtocolSend,
           proxyProtocolReceive: form.proxyProtocolReceive,
           proxyProtocolSend: form.proxyProtocolSend,
+          secureAccess: form.secureAccess,
         };
 
         res = await createForward(createData);
@@ -3102,6 +3107,16 @@ export default function ForwardPage({
                     <td className="max-w-[18rem] truncate px-3 py-2.5 font-mono text-default-500">
                       {formatInAddress(forward.inIp, forward.inPort) || "-"} →{" "}
                       {formatRemoteAddress(forward.remoteAddr) || "-"}
+                      {forward.secureAccess ? (
+                        <Chip
+                          className="ml-2 align-middle"
+                          size="sm"
+                          color="success"
+                          title={`Secure 接入 · ${forward.secureRuleId || ""} · ${forward.secureSecret || ""}`}
+                        >
+                          🔒 Secure
+                        </Chip>
+                      ) : null}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-foreground">
                       {formatFlow(getForwardDisplayFlow(forward))}

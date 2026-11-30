@@ -132,6 +132,7 @@ func (r *Repository) ListActiveForwardsByUserTunnel(userID, tunnelID int64) ([]m
 			ProxyProtocol:        f.ProxyProtocol,
 			ProxyProtocolReceive: proxyProtocolReceive,
 			ProxyProtocolSend:    proxyProtocolSend,
+			SecureAccess:         f.SecureAccess,
 		})
 	}
 	for i := range rows {
@@ -171,6 +172,7 @@ func (r *Repository) GetForwardRecord(forwardID int64) (*model.ForwardRecord, er
 		ProxyProtocol:        f.ProxyProtocol,
 		ProxyProtocolReceive: proxyProtocolReceive,
 		ProxyProtocolSend:    proxyProtocolSend,
+		SecureAccess:         f.SecureAccess,
 	}
 	if strings.TrimSpace(fr.Strategy) == "" {
 		fr.Strategy = "fifo"

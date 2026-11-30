@@ -160,7 +160,7 @@ func TestForwardRepositoryPersistsProxyProtocolReceiveAndSend(t *testing.T) {
 	defer r.Close()
 
 	now := time.Now().UnixMilli()
-	forwardID, err := r.CreateForwardTx(1, "admin", "proxy-protocol-forward", 2, "1.1.1.1:443", "fifo", now, 1, []int64{3}, 24000, "", 0, 1, 2)
+	forwardID, err := r.CreateForwardTx(1, "admin", "proxy-protocol-forward", 2, "1.1.1.1:443", "fifo", now, 1, []int64{3}, 24000, "", 0, 1, 2, 0)
 	if err != nil {
 		t.Fatalf("CreateForwardTx: %v", err)
 	}
@@ -173,7 +173,7 @@ func TestForwardRepositoryPersistsProxyProtocolReceiveAndSend(t *testing.T) {
 		t.Fatalf("expected proxyProtocol receive/send 1/2 after create, got %d/%d", record.ProxyProtocolReceive, record.ProxyProtocolSend)
 	}
 
-	if err := r.UpdateForward(forwardID, "proxy-protocol-forward", 2, "2.2.2.2:443", "fifo", now+1, 0, 2, 1); err != nil {
+	if err := r.UpdateForward(forwardID, "proxy-protocol-forward", 2, "2.2.2.2:443", "fifo", now+1, 0, 2, 1, 0); err != nil {
 		t.Fatalf("UpdateForward: %v", err)
 	}
 	record, err = r.GetForwardRecord(forwardID)
@@ -258,7 +258,7 @@ func TestUpdateForwardClearsLegacyLimits(t *testing.T) {
 	if err := r.DB().Create(&legacy).Error; err != nil {
 		t.Fatalf("seed forward: %v", err)
 	}
-	if err := r.UpdateForward(legacy.ID, "legacy-limits", 2, "2.2.2.2:443", "fifo", now+1, 0, 0, 0); err != nil {
+	if err := r.UpdateForward(legacy.ID, "legacy-limits", 2, "2.2.2.2:443", "fifo", now+1, 0, 0, 0, 0); err != nil {
 		t.Fatalf("UpdateForward: %v", err)
 	}
 	record, err := r.GetForwardRecord(legacy.ID)

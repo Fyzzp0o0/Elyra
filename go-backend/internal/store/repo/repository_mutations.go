@@ -541,7 +541,7 @@ func (r *Repository) GetMinForwardPort(forwardID int64) sql.NullInt64 {
 
 // UpdateForward saves a forward. Speed and connection limits are gone: any an
 // older version stored are cleared.
-func (r *Repository) UpdateForward(id int64, name string, tunnelID int64, remoteAddr, strategy string, now int64, proxyProtocol int, proxyProtocolReceive int, proxyProtocolSend int) error {
+func (r *Repository) UpdateForward(id int64, name string, tunnelID int64, remoteAddr, strategy string, now int64, proxyProtocol int, proxyProtocolReceive int, proxyProtocolSend int, secureAccess int) error {
 	if r == nil || r.db == nil {
 		return errors.New("repository not initialized")
 	}
@@ -560,6 +560,7 @@ func (r *Repository) UpdateForward(id int64, name string, tunnelID int64, remote
 			"proxy_protocol":         proxyProtocol,
 			"proxy_protocol_receive": proxyProtocolReceive,
 			"proxy_protocol_send":    proxyProtocolSend,
+			"secure_access":          secureAccess,
 			"updated_time":           now,
 		}).Error
 }
@@ -640,7 +641,7 @@ func (r *Repository) UpdateForwardPortBindIP(forwardID, nodeID int64, port int, 
 		Update("in_ip", sql.NullString{String: inIP, Valid: strings.TrimSpace(inIP) != ""}).Error
 }
 
-func (r *Repository) RollbackForwardFields(id, userID int64, userName, name string, tunnelID int64, remoteAddr, strategy string, status int, speedID interface{}, maxConn int, ipMaxConn int, ipSpeedID interface{}, proxyProtocol int, proxyProtocolReceive int, proxyProtocolSend int, now int64) {
+func (r *Repository) RollbackForwardFields(id, userID int64, userName, name string, tunnelID int64, remoteAddr, strategy string, status int, speedID interface{}, maxConn int, ipMaxConn int, ipSpeedID interface{}, proxyProtocol int, proxyProtocolReceive int, proxyProtocolSend int, secureAccess int, now int64) {
 	if r == nil || r.db == nil {
 		return
 	}
@@ -662,6 +663,7 @@ func (r *Repository) RollbackForwardFields(id, userID int64, userName, name stri
 			"proxy_protocol":         proxyProtocol,
 			"proxy_protocol_receive": proxyProtocolReceive,
 			"proxy_protocol_send":    proxyProtocolSend,
+			"secure_access":          secureAccess,
 			"updated_time":           now,
 		}).Error
 }
@@ -781,7 +783,7 @@ func (r *Repository) EnsureUserTunnelGrant(userID, tunnelID int64) (int64, bool,
 	return ut.ID, true, nil
 }
 
-func (r *Repository) CreateForwardTx(userID int64, userName, name string, tunnelID int64, remoteAddr, strategy string, now int64, inx int, entryNodeIDs []int64, port int, inIp string, proxyProtocol int, proxyProtocolReceive int, proxyProtocolSend int) (int64, error) {
+func (r *Repository) CreateForwardTx(userID int64, userName, name string, tunnelID int64, remoteAddr, strategy string, now int64, inx int, entryNodeIDs []int64, port int, inIp string, proxyProtocol int, proxyProtocolReceive int, proxyProtocolSend int, secureAccess int) (int64, error) {
 	if r == nil || r.db == nil {
 		return 0, errors.New("repository not initialized")
 	}
@@ -804,6 +806,7 @@ func (r *Repository) CreateForwardTx(userID int64, userName, name string, tunnel
 			ProxyProtocol:        proxyProtocol,
 			ProxyProtocolReceive: proxyProtocolReceive,
 			ProxyProtocolSend:    proxyProtocolSend,
+			SecureAccess:         secureAccess,
 		}
 		if err := tx.Create(&fwd).Error; err != nil {
 			return err

@@ -359,7 +359,7 @@ func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRe
 			userName = "admin"
 		}
 		forwardID, createErr = h.repo.CreateForwardTx(userID, userName, name, tunnel.ID, remoteAddr, "fifo", now,
-			h.repo.NextIndex("forward"), entryNodes, port, "", 0, 0, proxyProtocolSend)
+			h.repo.NextIndex("forward"), entryNodes, port, "", 0, 0, proxyProtocolSend, 0)
 	}()
 	if createErr != nil {
 		return 0, createErr

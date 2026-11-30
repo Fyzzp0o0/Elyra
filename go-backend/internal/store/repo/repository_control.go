@@ -61,6 +61,7 @@ func (r *Repository) ListForwardsByTunnelTx(tx *gorm.DB, tunnelID int64) ([]mode
 			ProxyProtocol:        f.ProxyProtocol,
 			ProxyProtocolReceive: proxyProtocolReceive,
 			ProxyProtocolSend:    proxyProtocolSend,
+			SecureAccess:         f.SecureAccess,
 		})
 	}
 	for i := range rows {

@@ -56,6 +56,9 @@ type Forward struct {
 	ProxyProtocol        int           `gorm:"column:proxy_protocol;not null;default:0"`
 	ProxyProtocolReceive int           `gorm:"column:proxy_protocol_receive;not null;default:0"`
 	ProxyProtocolSend    int           `gorm:"column:proxy_protocol_send;not null;default:0"`
+	// SecureAccess enables the Secure/SecureX user-facing listener on the
+	// entry node (users connect with a Secure client, like PortForwardGo).
+	SecureAccess int `gorm:"column:secure_access;not null;default:0"`
 }
 
 func (Forward) TableName() string { return "forward" }
@@ -963,6 +966,7 @@ type ForwardRecord struct {
 	ProxyProtocol        int
 	ProxyProtocolReceive int
 	ProxyProtocolSend    int
+	SecureAccess         int
 }
 
 // TunnelRecord is a minimal tunnel view used by control plane.

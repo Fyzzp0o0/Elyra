@@ -67,7 +67,19 @@ func (h *Handler) forwardCreate(w http.ResponseWriter, r *http.Request) {
 	proxyProtocol := asInt(req["proxyProtocol"], 0)
 	proxyProtocolReceive := asInt(req["proxyProtocolReceive"], 0)
 	proxyProtocolSend := asInt(req["proxyProtocolSend"], proxyProtocol)
+	secureAccess := asInt(req["secureAccess"], 0)
 	strategy := defaultString(asString(req["strategy"]), "fifo")
+	if secureAccess != 0 {
+		tunnelRec, tunnelErr := h.getTunnelRecord(tunnelID)
+		if tunnelErr != nil {
+			response.WriteJSON(w, response.Err(-2, "隧道不存在"))
+			return
+		}
+		if err := validateForwardSecureAccess(tunnelRec, secureAccess); err != nil {
+			response.WriteJSON(w, response.ErrDefault(err.Error()))
+			return
+		}
+	}
 
 	var (
 		forwardID  int64
@@ -109,7 +121,7 @@ func (h *Handler) forwardCreate(w http.ResponseWriter, r *http.Request) {
 		if userName == "" {
 			userName = "user"
 		}
-		forwardID, createErr = h.repo.CreateForwardTx(userID, userName, name, tunnelID, remoteAddr, strategy, now, inx, entryNodes, port, inIp, proxyProtocol, proxyProtocolReceive, proxyProtocolSend)
+		forwardID, createErr = h.repo.CreateForwardTx(userID, userName, name, tunnelID, remoteAddr, strategy, now, inx, entryNodes, port, inIp, proxyProtocol, proxyProtocolReceive, proxyProtocolSend, secureAccess)
 	}()
 	if validation != nil {
 		response.WriteJSON(w, response.ErrDefault(validation.Error()))
@@ -234,6 +246,18 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 	proxyProtocol := asInt(req["proxyProtocol"], forward.ProxyProtocol)
 	proxyProtocolReceive := asInt(req["proxyProtocolReceive"], forward.ProxyProtocolReceive)
 	proxyProtocolSend := asInt(req["proxyProtocolSend"], forward.ProxyProtocolSend)
+	secureAccess := asInt(req["secureAccess"], forward.SecureAccess)
+	if secureAccess != 0 {
+		tunnelRec, tunnelErr := h.getTunnelRecord(tunnelID)
+		if tunnelErr != nil {
+			response.WriteJSON(w, response.Err(-2, "隧道不存在"))
+			return
+		}
+		if err := validateForwardSecureAccess(tunnelRec, secureAccess); err != nil {
+			response.WriteJSON(w, response.ErrDefault(err.Error()))
+			return
+		}
+	}
 
 	var (
 		validation   error
@@ -273,7 +297,7 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		now := time.Now().UnixMilli()
-		if err := h.repo.UpdateForward(id, name, tunnelID, remoteAddr, strategy, now, proxyProtocol, proxyProtocolReceive, proxyProtocolSend); err != nil {
+		if err := h.repo.UpdateForward(id, name, tunnelID, remoteAddr, strategy, now, proxyProtocol, proxyProtocolReceive, proxyProtocolSend, secureAccess); err != nil {
 			updateErr = err
 			return
 		}
@@ -967,6 +991,7 @@ func (h *Handler) rollbackForwardMutation(oldForward *forwardRecord, oldPorts []
 		oldForward.ID, oldForward.UserID, oldForward.UserName, oldForward.Name,
 		oldForward.TunnelID, oldForward.RemoteAddr, oldForward.Strategy, oldForward.Status,
 		oldForward.SpeedID, oldForward.MaxConn, oldForward.IPMaxConn, oldForward.IPSpeedID, oldForward.ProxyProtocol, oldForward.ProxyProtocolReceive, oldForward.ProxyProtocolSend,
+		oldForward.SecureAccess,
 		time.Now().UnixMilli(),
 	)
 

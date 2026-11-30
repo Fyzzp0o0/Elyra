@@ -64,6 +64,10 @@ export interface ForwardApiItem {
   proxyProtocol?: number;
   proxyProtocolReceive?: number;
   proxyProtocolSend?: number;
+  secureAccess?: number;
+  tunnelProtocol?: string;
+  secureRuleId?: string;
+  secureSecret?: string;
   updatedTime?: number;
   inx?: number;
   [key: string]: unknown;

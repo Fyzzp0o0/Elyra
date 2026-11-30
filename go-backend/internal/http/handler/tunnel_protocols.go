@@ -115,3 +115,18 @@ func validateTunnelSecretForRuntime(state *tunnelCreateState) error {
 	}
 	return nil
 }
+
+// validateForwardSecureAccess rejects Secure client access on tunnels whose
+// protocol cannot terminate a Secure/SecureX listener.
+func validateForwardSecureAccess(tunnel *tunnelRecord, secureAccess int) error {
+	if secureAccess == 0 {
+		return nil
+	}
+	if tunnel == nil {
+		return errors.New("Secure 接入需要指定隧道")
+	}
+	if !isSecureTunnelProtocol(tunnel.Protocol) {
+		return errors.New("该隧道协议不支持 Secure 接入(仅 secure/securex 隧道可用)")
+	}
+	return nil
+}

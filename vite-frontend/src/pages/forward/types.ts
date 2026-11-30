@@ -26,6 +26,10 @@ export interface Forward {
   proxyProtocol?: number;
   proxyProtocolReceive?: number;
   proxyProtocolSend?: number;
+  secureAccess?: number;
+  tunnelProtocol?: string;
+  secureRuleId?: string;
+  secureSecret?: string;
 }
 
 export interface Tunnel {
@@ -43,6 +47,8 @@ export interface Tunnel {
   inIps?: string[];
   /** Number of entry servers, from the user tunnel list (normal users). */
   inNodeNum?: number;
+  /** Tunnel link protocol ('tls' | 'secure' | 'securex' | ...). */
+  protocol?: string;
 }
 
 export interface Node {
@@ -67,6 +73,8 @@ export interface ForwardForm {
   proxyProtocol?: number;
   proxyProtocolReceive?: number;
   proxyProtocolSend?: number;
+  /** Users connect with a Secure/SecureX client to the entry port. */
+  secureAccess?: number;
 }
 
 export interface ForwardUserGroup {

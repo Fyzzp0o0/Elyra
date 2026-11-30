@@ -3,6 +3,7 @@ package repo
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"net"
 	"strconv"
 	"strings"
@@ -41,11 +42,14 @@ func (r *Repository) ListForwards() ([]map[string]interface{}, error) {
 		ProxyProtocol        int
 		ProxyProtocolReceive int
 		ProxyProtocolSend    int
+		SecureAccess         int
+		TunnelProtocol       string
+		TunnelSecret         string
 	}
 
 	var rows []fwdRow
 	err := r.db.Model(&model.Forward{}).
-		Select("forward.id, forward.user_id, forward.user_name, forward.name, forward.tunnel_id, COALESCE(tunnel.name, '') AS tunnel_name, COALESCE(tunnel.traffic_ratio, 1.0) AS traffic_ratio, forward.remote_addr, COALESCE(forward.strategy, 'fifo') AS strategy, forward.in_flow, forward.out_flow, forward.created_time, forward.updated_time, forward.status, forward.inx, forward.speed_id, forward.max_conn, forward.ip_max_conn, forward.ip_speed_id, COALESCE(ip_speed_limit.name, '') AS ip_speed_limit_name, forward.proxy_protocol, forward.proxy_protocol_receive, forward.proxy_protocol_send").
+		Select("forward.id, forward.user_id, forward.user_name, forward.name, forward.tunnel_id, COALESCE(tunnel.name, '') AS tunnel_name, COALESCE(tunnel.traffic_ratio, 1.0) AS traffic_ratio, forward.remote_addr, COALESCE(forward.strategy, 'fifo') AS strategy, forward.in_flow, forward.out_flow, forward.created_time, forward.updated_time, forward.status, forward.inx, forward.speed_id, forward.max_conn, forward.ip_max_conn, forward.ip_speed_id, COALESCE(ip_speed_limit.name, '') AS ip_speed_limit_name, forward.proxy_protocol, forward.proxy_protocol_receive, forward.proxy_protocol_send, forward.secure_access, COALESCE(tunnel.protocol, '') AS tunnel_protocol, COALESCE(tunnel.secret, '') AS tunnel_secret").
 		Joins("LEFT JOIN tunnel ON tunnel.id = forward.tunnel_id").
 		Joins("LEFT JOIN speed_limit AS ip_speed_limit ON ip_speed_limit.id = forward.ip_speed_id").
 		Order("forward.inx ASC, forward.id ASC").
@@ -74,6 +78,12 @@ func (r *Repository) ListForwards() ([]map[string]interface{}, error) {
 			"proxyProtocol":        row.ProxyProtocol,
 			"proxyProtocolReceive": proxyProtocolReceive,
 			"proxyProtocolSend":    proxyProtocolSend,
+			"secureAccess":         row.SecureAccess,
+			"tunnelProtocol":       row.TunnelProtocol,
+		}
+		if row.SecureAccess > 0 {
+			item["secureRuleId"] = fmt.Sprintf("rule-%d", row.TunnelID)
+			item["secureSecret"] = row.TunnelSecret
 		}
 		if row.SpeedID.Valid {
 			item["speedId"] = row.SpeedID.Int64

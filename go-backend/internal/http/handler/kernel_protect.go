@@ -161,7 +161,7 @@ func (h *Handler) syncRelayProxyProtocol(row model.NodeInbound) []string {
 			continue
 		}
 		if err := h.repo.UpdateForward(fwd.ID, fwd.Name, fwd.TunnelID, fwd.RemoteAddr, fwd.Strategy, time.Now().UnixMilli(),
-			0, fwd.ProxyProtocolReceive, want); err != nil {
+			0, fwd.ProxyProtocolReceive, want, fwd.SecureAccess); err != nil {
 			problems = append(problems, rel.Name+": "+err.Error())
 			continue
 		}

@@ -365,7 +365,7 @@ func (h *Handler) retargetRelays(row *model.NodeInbound) []string {
 			continue
 		}
 		if err := h.repo.UpdateForward(fwd.ID, fwd.Name, fwd.TunnelID, target, fwd.Strategy, time.Now().UnixMilli(),
-			0, fwd.ProxyProtocolReceive, fwd.ProxyProtocolSend); err != nil {
+			0, fwd.ProxyProtocolReceive, fwd.ProxyProtocolSend, fwd.SecureAccess); err != nil {
 			problems = append(problems, rel.Name+": "+err.Error())
 			continue
 		}

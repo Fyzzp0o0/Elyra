@@ -12,6 +12,7 @@ import {
   ModalFooter,
 } from "@/shadcn-bridge/heroui/modal";
 import { Accordion, AccordionItem } from "@/shadcn-bridge/heroui/accordion";
+import { Switch } from "@/shadcn-bridge/heroui/switch";
 import { Tunnel, ForwardForm } from "@/pages/forward/types";
 
 export interface ForwardFormModalProps {
@@ -223,6 +224,29 @@ export function ForwardFormModal({
                     }
                   >
                     <div className="space-y-4 pb-2">
+                      {(tunnels.find((t) => t.id === Number(form.tunnelId))
+                        ?.protocol === "secure" ||
+                        tunnels.find((t) => t.id === Number(form.tunnelId))
+                          ?.protocol === "securex") && (
+                        <div className="rounded-lg border border-default-200 p-3">
+                          <Switch
+                            isSelected={form.secureAccess === 1}
+                            onValueChange={(checked) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                secureAccess: checked ? 1 : 0,
+                              }))
+                            }
+                          >
+                            Secure 客户端接入
+                          </Switch>
+                          <p className="mt-1 text-xs text-default-500">
+                            开启后用户需使用 Secure/SecureX 客户端连接入口端口(与
+                            PortForwardGo 一致),接入参数展示在转发列表的 🔒
+                            Secure 徽标中。
+                          </p>
+                        </div>
+                      )}
                       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <Select
                           description="入口监听接收 PROXY protocol，用于读取上游传入的真实客户端 IP。"
