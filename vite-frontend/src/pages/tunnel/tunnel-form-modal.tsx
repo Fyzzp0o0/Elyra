@@ -485,6 +485,8 @@ export function TunnelFormModal({
                                   <SelectItem key="mwss">MWSS</SelectItem>
                                   <SelectItem key="mtcp">MTCP</SelectItem>
                                   <SelectItem key="kcp">KCP</SelectItem>
+                                  <SelectItem key="secure">Secure</SelectItem>
+                                  <SelectItem key="securex">SecureX</SelectItem>
                                 </Select>
 
                                 {/* 负载策略 - 25% */}
@@ -792,6 +794,8 @@ export function TunnelFormModal({
                               <SelectItem key="mwss">MWSS</SelectItem>
                               <SelectItem key="mtcp">MTCP</SelectItem>
                               <SelectItem key="kcp">KCP</SelectItem>
+                              <SelectItem key="secure">Secure</SelectItem>
+                              <SelectItem key="securex">SecureX</SelectItem>
                             </Select>
 
                             {/* 负载策略 - 25% */}
