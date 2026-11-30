@@ -411,7 +411,7 @@ func buildTunnelChainConfig(tunnelID int64, fromNodeID int64, targets []tunnelRu
 			"name":      fmt.Sprintf("node_%d", idx+1),
 			"addr":      processServerAddress(fmt.Sprintf("%s:%d", host, port)),
 			"connector": connector,
-			"dialer":    buildTunnelDialerConfig(protocol, secret),
+			"dialer":    buildTunnelDialerConfig(protocol, secret, tunnelRuleID(tunnelID)),
 		})
 	}
 
@@ -490,7 +490,7 @@ func buildTunnelChainServiceConfig(tunnelID int64, chainNode tunnelRuntimeNode, 
 		"name":     fmt.Sprintf("tunnel_%d", tunnelID),
 		"addr":     processServerAddress(fmt.Sprintf("%s:%d", defaultString(strings.TrimSpace(chainNode.ConnectIP), node.TCPListenAddr), chainNode.Port)),
 		"handler":  handlerCfg,
-		"listener": buildTunnelListenerConfig(protocol, secret),
+		"listener": buildTunnelListenerConfig(protocol, secret, tunnelRuleID(tunnelID)),
 	}
 	if chainNode.ChainType == 2 {
 		service["handler"].(map[string]interface{})["chain"] = fmt.Sprintf("chains_%d", tunnelID)
@@ -586,13 +586,14 @@ func isTLSTunnelProtocol(protocol string) bool {
 	return strings.EqualFold(strings.TrimSpace(defaultString(protocol, "tls")), "tls")
 }
 
-func buildTunnelDialerConfig(protocol, secret string) map[string]interface{} {
+func buildTunnelDialerConfig(protocol, secret, ruleID string) map[string]interface{} {
 	dialer := map[string]interface{}{
 		"type": protocol,
 	}
 	if isSecureTunnelProtocol(protocol) {
 		dialer["metadata"] = map[string]interface{}{
 			tunnelMetadataSecretKey: secret,
+			tunnelMetadataRuleIDKey: ruleID,
 		}
 	}
 	if isKCPTunnelProtocol(protocol) {
@@ -615,13 +616,14 @@ func buildTunnelDialerConfig(protocol, secret string) map[string]interface{} {
 	return dialer
 }
 
-func buildTunnelListenerConfig(protocol, secret string) map[string]interface{} {
+func buildTunnelListenerConfig(protocol, secret, ruleID string) map[string]interface{} {
 	listener := map[string]interface{}{
 		"type": protocol,
 	}
 	if isSecureTunnelProtocol(protocol) {
 		listener["metadata"] = map[string]interface{}{
 			tunnelMetadataSecretKey: secret,
+			tunnelMetadataRuleIDKey: ruleID,
 		}
 	}
 	if isKCPTunnelProtocol(protocol) {

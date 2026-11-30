@@ -92,6 +92,9 @@ func TestSecureChainConfigMetadata(t *testing.T) {
 	if dialer["metadata"].(map[string]interface{})[tunnelMetadataSecretKey] != "secret-hex" {
 		t.Fatalf("dialer missing %s: %+v", tunnelMetadataSecretKey, dialer)
 	}
+	if dialer["metadata"].(map[string]interface{})[tunnelMetadataRuleIDKey] != "rule-7" {
+		t.Fatalf("dialer missing %s: %+v", tunnelMetadataRuleIDKey, dialer)
+	}
 
 	services := buildTunnelChainServiceConfig(7, targets[0], nodes[2], 1, "secret-hex")
 	svc := services[0]
@@ -102,6 +105,9 @@ func TestSecureChainConfigMetadata(t *testing.T) {
 	listener := svc["listener"].(map[string]interface{})
 	if listener["metadata"].(map[string]interface{})[tunnelMetadataSecretKey] != "secret-hex" {
 		t.Fatalf("listener missing %s: %+v", tunnelMetadataSecretKey, listener)
+	}
+	if listener["metadata"].(map[string]interface{})[tunnelMetadataRuleIDKey] != "rule-7" {
+		t.Fatalf("listener missing %s: %+v", tunnelMetadataRuleIDKey, listener)
 	}
 }
 
