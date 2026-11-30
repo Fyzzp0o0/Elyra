@@ -106,11 +106,12 @@ func (r *Repository) ListEnabledTunnelSummaries() ([]map[string]interface{}, err
 	}
 
 	type row struct {
-		ID   int64
-		Name string
+		ID       int64
+		Name     string
+		Protocol string
 	}
 	var rows []row
-	err := r.db.Model(&model.Tunnel{}).Select("id, name").Where("status = 1").Order("inx ASC, id ASC").Find(&rows).Error
+	err := r.db.Model(&model.Tunnel{}).Select("id, name, protocol").Where("status = 1").Order("inx ASC, id ASC").Find(&rows).Error
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +124,7 @@ func (r *Repository) ListEnabledTunnelSummaries() ([]map[string]interface{}, err
 
 	items := make([]map[string]interface{}, 0, len(rows))
 	for _, rw := range rows {
-		item := map[string]interface{}{"id": rw.ID, "name": rw.Name}
+		item := map[string]interface{}{"id": rw.ID, "name": rw.Name, "protocol": rw.Protocol}
 		if pr, ok := portRangeMap[rw.ID]; ok {
 			item["portRangeMin"] = pr.min
 			item["portRangeMax"] = pr.max
@@ -139,12 +140,13 @@ func (r *Repository) ListEnabledTunnelSummariesForUser(userID int64) ([]map[stri
 	}
 
 	type row struct {
-		ID   int64
-		Name string
+		ID       int64
+		Name     string
+		Protocol string
 	}
 	var rows []row
 	err := r.db.Model(&model.Tunnel{}).
-		Select("tunnel.id, tunnel.name").
+		Select("tunnel.id, tunnel.name, tunnel.protocol").
 		Joins("INNER JOIN user_tunnel ON user_tunnel.tunnel_id = tunnel.id").
 		Where("tunnel.status = 1 AND user_tunnel.user_id = ? AND user_tunnel.status = 1", userID).
 		Order("tunnel.inx ASC, tunnel.id ASC").
@@ -161,7 +163,7 @@ func (r *Repository) ListEnabledTunnelSummariesForUser(userID int64) ([]map[stri
 
 	items := make([]map[string]interface{}, 0, len(rows))
 	for _, rw := range rows {
-		item := map[string]interface{}{"id": rw.ID, "name": rw.Name}
+		item := map[string]interface{}{"id": rw.ID, "name": rw.Name, "protocol": rw.Protocol}
 		if pr, ok := portRangeMap[rw.ID]; ok {
 			item["portRangeMin"] = pr.min
 			item["portRangeMax"] = pr.max
@@ -314,6 +316,7 @@ func (r *Repository) ListTunnels() ([]map[string]interface{}, error) {
 			"ipPreference":    t.IPPreference,
 			"probeTargetHost": t.ProbeTargetHost,
 			"probeTargetPort": t.ProbeTargetPort,
+			"protocol":        t.Protocol,
 			"engine":          t.Engine,
 			"inNodeId":        make([]map[string]interface{}, 0),
 			"outNodeId":       make([]map[string]interface{}, 0),
