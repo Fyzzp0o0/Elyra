@@ -43,7 +43,7 @@ func fakeGitHub(t *testing.T, limited *atomic.Bool, apiCalls *atomic.Int32) {
 
 func resetReleaseCache() {
 	releaseCacheMu.Lock()
-	releaseCache, releaseCacheAt = nil, time.Time{}
+	releaseCache = map[string]releaseCacheEntry{}
 	releaseCacheMu.Unlock()
 }
 
@@ -67,7 +67,10 @@ func TestLatestReleaseIsCachedAndSurvivesRateLimit(t *testing.T) {
 	// Expired cache + rate limit: the stale copy is still served.
 	limited.Store(true)
 	releaseCacheMu.Lock()
-	releaseCacheAt = time.Now().Add(-time.Hour)
+	for repo, entry := range releaseCache {
+		entry.at = time.Now().Add(-time.Hour)
+		releaseCache[repo] = entry
+	}
 	releaseCacheMu.Unlock()
 	if tag, err := resolveLatestReleaseByChannel(releaseChannelStable); err != nil || tag != "3.3.5" {
 		t.Fatalf("stale: %q %v", tag, err)

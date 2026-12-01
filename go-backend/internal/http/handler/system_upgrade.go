@@ -128,7 +128,13 @@ func newSystemUpgradeExecutor() *systemUpgradeExecutor {
 }
 
 func currentPanelVersion() string {
-	version := strings.TrimSpace(config.IdentityEnv("ELYRA_VERSION", config.IdentityEnv("FLYX_VERSION", "FLUX_VERSION")))
+	version := ""
+	for _, key := range []string{"ELYRA_VERSION", "FLYX_VERSION", "FLUX_VERSION"} {
+		if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+			version = v
+			break
+		}
+	}
 	if version == "" {
 		return "dev"
 	}
@@ -470,7 +476,7 @@ func (h *Handler) fetchSystemUpgradeReleases() ([]githubRelease, error) {
 	if !enabled || isPanelGithubMirror(proxyURL) || githubToken() != "" {
 		return fetchGitHubReleases()
 	}
-	return cachedGitHubReleases(func() ([]githubRelease, error) {
+	return cachedGitHubReleases(githubRepo, func() ([]githubRelease, error) {
 		client := &http.Client{Timeout: 15 * time.Second}
 		url := fmt.Sprintf("%s/%s/repos/%s/releases?per_page=50", proxyURL, strings.TrimRight(systemUpgradeAPIBaseURL, "/"), githubRepo)
 		resp, err := systemUpgradeHTTPGet(client, url)

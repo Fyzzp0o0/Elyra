@@ -38,7 +38,13 @@ func TestUpgradeUpdatesBothVersionNamesForRollback(t *testing.T) {
 func TestPanelVersionUsesNewNameBeforeLegacy(t *testing.T) {
 	t.Setenv("FLUX_VERSION", "old")
 	t.Setenv("FLYX_VERSION", "new")
-	if got := currentPanelVersion(); got != "new" {
+	t.Setenv("ELYRA_VERSION", "elyra")
+	if got := currentPanelVersion(); got != "elyra" {
 		t.Fatalf("version = %q", got)
+	}
+	// 无 ELYRA_VERSION 时回退到新名 → 旧名顺序
+	os.Unsetenv("ELYRA_VERSION")
+	if got := currentPanelVersion(); got != "new" {
+		t.Fatalf("version fallback = %q", got)
 	}
 }

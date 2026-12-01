@@ -9,7 +9,6 @@ import (
 	"os"
 	"strings"
 	"sync"
-	"time"
 )
 
 // A GitHub token lets the panel read a private release repository (a
@@ -43,7 +42,7 @@ func githubToken() string {
 // token, so a new token takes effect at once.
 func resetGithubCaches() {
 	releaseCacheMu.Lock()
-	releaseCache, releaseCacheAt = nil, time.Time{}
+	releaseCache = map[string]releaseCacheEntry{}
 	releaseCacheMu.Unlock()
 	ghMirrorTagMu.Lock()
 	ghMirrorTags = map[string]ghMirrorTag{}

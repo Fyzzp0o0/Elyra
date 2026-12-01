@@ -146,9 +146,15 @@ var (
 	releaseHTMLBase = githubHTMLBase
 
 	releaseCacheMu sync.Mutex
-	releaseCacheAt time.Time
-	releaseCache   []githubRelease
+	// 面板与 Agent 分属两个仓库:缓存按仓库分键,避免一个仓库的
+	// 列表被另一仓库的解析复用(否则 Agent 线解析会"未找到版本")。
+	releaseCache = map[string]releaseCacheEntry{}
 )
+
+type releaseCacheEntry struct {
+	releases []githubRelease
+	at       time.Time
+}
 
 // fetchGitHubReleases returns the repository's 50 newest releases.
 func fetchGitHubReleases() ([]githubRelease, error) {
@@ -161,26 +167,27 @@ func fetchGitHubReleasesFrom(repo string) ([]githubRelease, error) {
 		repo = githubRepo
 	}
 	request := func() ([]githubRelease, error) { return requestGitHubReleasesFrom(repo) }
-	return cachedGitHubReleases(request)
+	return cachedGitHubReleases(repo, request)
 }
 
-// cachedGitHubReleases serves the shared release cache, refreshing it with
-// request when it is stale and falling back to the stale copy on failure.
-func cachedGitHubReleases(request func() ([]githubRelease, error)) ([]githubRelease, error) {
+// cachedGitHubReleases serves the per-repository release cache, refreshing
+// it with request when it is stale and falling back to the stale copy on
+// failure.
+func cachedGitHubReleases(repo string, request func() ([]githubRelease, error)) ([]githubRelease, error) {
 	releaseCacheMu.Lock()
 	defer releaseCacheMu.Unlock()
 
-	if releaseCache != nil && time.Since(releaseCacheAt) < releaseCacheTTL {
-		return releaseCache, nil
+	if entry, ok := releaseCache[repo]; ok && entry.releases != nil && time.Since(entry.at) < releaseCacheTTL {
+		return entry.releases, nil
 	}
 	releases, err := request()
 	if err != nil {
-		if releaseCache != nil {
-			return releaseCache, nil
+		if entry, ok := releaseCache[repo]; ok && entry.releases != nil {
+			return entry.releases, nil
 		}
 		return nil, err
 	}
-	releaseCache, releaseCacheAt = releases, time.Now()
+	releaseCache[repo] = releaseCacheEntry{releases: releases, at: time.Now()}
 	return releases, nil
 }
 
