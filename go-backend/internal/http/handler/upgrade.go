@@ -478,11 +478,12 @@ func (h *Handler) listReleases(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	channel := normalizeReleaseChannel(req.Channel)
+	_ = normalizeReleaseChannel(req.Channel) // 保留参数兼容;Agent 线无 stable/dev 之分
 
-	releases, err := fetchGitHubReleases()
+	// 该端点服务节点(Agent)升级的版本下拉:列出 Agent 线的版本。
+	releases, err := fetchGitHubReleasesFrom(githubAgentRepo)
 	if err != nil {
-		response.WriteJSON(w, response.Err(-2, fmt.Sprintf("获取版本列表失败: %v", err)))
+		response.WriteJSON(w, response.Err(-2, fmt.Sprintf("获取Agent版本列表失败: %v", err)))
 		return
 	}
 
@@ -503,16 +504,16 @@ func (h *Handler) listReleases(w http.ResponseWriter, r *http.Request) {
 		if tag == "" {
 			continue
 		}
-		itemChannel := releaseChannelFromTag(tag)
-		if itemChannel != channel {
+		version, ok := agentVersionFromTag(tag)
+		if !ok {
 			continue
 		}
 		items = append(items, releaseItem{
-			Version:     tag,
+			Version:     version,
 			Name:        r.Name,
 			PublishedAt: r.PublishedAt,
-			Prerelease:  itemChannel == releaseChannelDev,
-			Channel:     itemChannel,
+			Prerelease:  false,
+			Channel:     releaseChannelStable,
 		})
 	}
 
