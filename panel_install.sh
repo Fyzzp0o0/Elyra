@@ -13,9 +13,9 @@ PINNED_VERSION=""
 # 镜像加速配置（可由面板传入或交互式询问）
 PROXY_ENABLED="${PROXY_ENABLED:-}"
 PROXY_URL="${PROXY_URL:-}"
-DEFAULT_PANEL_DEPLOY_DIR="/opt/flyx-panel"
-PANEL_SERVICE="${FLYX_PANEL_SERVICE:-flyx-panel}"
-PANEL_NGINX_CONF="${FLYX_NGINX_DIR:-/etc/nginx/sites-available}/flyx-panel"
+DEFAULT_PANEL_DEPLOY_DIR="/opt/elyra-panel"
+PANEL_SERVICE="${ELYRA_PANEL_SERVICE:-elyra-panel}"
+PANEL_NGINX_CONF="${ELYRA_NGINX_DIR:-/etc/nginx/sites-available}/elyra-panel"
 PANEL_CADDYFILE="/etc/caddy/Caddyfile"
 PANEL_SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 
@@ -270,7 +270,7 @@ install_nginx() {
 
 write_nginx_site() {
   local backend_port="$1" frontend_port="$2"
-  cat > "${FLYX_NGINX_DIR:-/etc/nginx/sites-available}/flyx-panel" <<NGINXEOF
+  cat > "${FLYX_NGINX_DIR:-/etc/nginx/sites-available}/elyra-panel" <<NGINXEOF
 # FLYX 面板站点（由 panel_install.sh 生成）
 server {
     listen ${frontend_port} default_server;
@@ -410,7 +410,7 @@ NGINXEOF
 
 apply_nginx_site() {
   mkdir -p /etc/nginx/sites-enabled
-  ln -sf "$PANEL_NGINX_CONF" /etc/nginx/sites-enabled/flyx-panel
+  ln -sf "$PANEL_NGINX_CONF" /etc/nginx/sites-enabled/elyra-panel
   # 避免默认站点抢占 80 端口影响 Caddy HTTPS
   if [[ -f /etc/nginx/sites-enabled/default ]]; then
     rm -f /etc/nginx/sites-enabled/default
@@ -711,7 +711,7 @@ uninstall_panel() {
   rm -f "${FLYX_SYSTEMD_DIR:-/etc/systemd/system}/${PANEL_SERVICE}.service"
   systemctl daemon-reload
 
-  rm -f /etc/nginx/sites-enabled/flyx-panel "$PANEL_NGINX_CONF"
+  rm -f /etc/nginx/sites-enabled/elyra-panel "$PANEL_NGINX_CONF"
   if command -v nginx >/dev/null 2>&1; then
     nginx -t 2>/dev/null && systemctl reload nginx 2>/dev/null || true
   fi

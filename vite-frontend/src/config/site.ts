@@ -108,7 +108,7 @@ const fetchPublicBrandConfigs = async (): Promise<Record<string, string>> => {
 const getInitialConfig = () => {
   if (typeof window === "undefined") {
     return {
-      name: "FLYX",
+      name: "Elyra",
       version: VERSION,
       app_version: APP_VERSION,
       github_repo: GITHUB_REPO,
@@ -152,7 +152,7 @@ const getInitialConfig = () => {
   }
 
   return {
-    name: "FLYX",
+    name: "Elyra",
     version: VERSION,
     app_version: APP_VERSION,
     github_repo: GITHUB_REPO,
@@ -416,7 +416,7 @@ export const updateSiteConfig = async (configMap?: Record<string, string>) => {
     ? String(resolvedConfigMap.app_bg_image_dark || "").trim()
     : (siteConfig.app_bg_image_dark || "").trim();
 
-  siteConfig.name = appName || "FLYX";
+  siteConfig.name = appName || "Elyra";
   siteConfig.app_logo = appLogo;
   siteConfig.app_favicon = appFavicon;
   siteConfig.app_bg_image = appBgImage;

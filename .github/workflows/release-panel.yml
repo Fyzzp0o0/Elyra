@@ -2,8 +2,8 @@ name: Build Panel Release
 
 env:
   VERSION: "2.0.7-beta"  # 分支推送时使用的默认版本
-  # 3.19.2 为本仓库最后一个过渡版:构建后自升级与 Agent 线解析指向新仓库。
-  PANEL_REPO: "Fyzzp0o0/Elyra"
+  # 面板与 Agent 分属两个仓库:构建时注入双指针。
+  PANEL_REPO: ${{ github.repository }}
   AGENT_REPO: "Fyzzp0o0/Elyra-agent"
 
 on:

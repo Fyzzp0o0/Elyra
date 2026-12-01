@@ -109,7 +109,7 @@ export function VersionFooter({
             rel="noopener noreferrer"
             target="_blank"
           >
-            FLYX
+            Elyra
           </a>
         </p>
       )}

@@ -37,3 +37,13 @@ are Twemoji by Twitter, Inc and other contributors, licensed under the
 Creative Commons Attribution 4.0 International License
 (https://creativecommons.org/licenses/by/4.0/).
 -------------------------------------------------------------------------
+
+
+-------------------------------------------------------------------------
+Elyra (this project) is an independent evolution of FLYX (kure29/flyx),
+which itself derives from FLVX and flux-panel as documented above. The
+original copyright and license notices are preserved unchanged; Elyra's
+own modifications continue under the same licensing terms (GPL-3.0 for
+the panel; the agent engine retains the MIT license of the gost lineage,
+see Elyra-agent repository).
+-------------------------------------------------------------------------
