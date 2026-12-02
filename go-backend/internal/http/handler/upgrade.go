@@ -424,8 +424,10 @@ func (h *Handler) nodeBatchUpgrade(w http.ResponseWriter, r *http.Request) {
 		releaseTag = "agent-v" + releaseTag
 	}
 
-	downloadURL := h.buildGithubDownloadURL(releaseTag, "gost-{ARCH}")
-	checksumURL := h.buildGithubDownloadURL(releaseTag, "gost-{ARCH}.sha256")
+	// 批量与单台一致:Agent 线资产从 Agent 仓库下载,并带发布物验签。
+	downloadURL := h.buildAgentDownloadURL(releaseTag, "gost-{ARCH}")
+	checksumURL := h.buildAgentDownloadURL(releaseTag, "gost-{ARCH}.sha256")
+	signatureURL := h.buildAgentDownloadURL(releaseTag, "gost-{ARCH}.sha256.sig")
 
 	type upgradeResult struct {
 		ID      int64  `json:"id"`
@@ -445,8 +447,9 @@ func (h *Handler) nodeBatchUpgrade(w http.ResponseWriter, r *http.Request) {
 			defer func() { <-sem }()
 
 			result, err := h.wsServer.SendCommand(nodeID, "UpgradeAgent", map[string]interface{}{
-				"downloadUrl": downloadURL,
-				"checksumUrl": checksumURL,
+				"downloadUrl":  downloadURL,
+				"checksumUrl":  checksumURL,
+				"signatureUrl": signatureURL,
 			}, upgradeTimeout)
 			if err != nil {
 				results[index] = upgradeResult{ID: nodeID, Success: false, Message: err.Error()}
