@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Info, Terminal } from "lucide-react";
+import { AlertTriangle, Check, Copy, Info, Terminal } from "lucide-react";
 
 import { useI18n } from "@/i18n";
 import { Button } from "@/shadcn-bridge/heroui/button";
@@ -42,6 +42,7 @@ export function InstallCommandModal({
 }: InstallCommandModalProps) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
+  const [copyBlocked, setCopyBlocked] = useState(false);
   const copiedTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -63,13 +64,30 @@ export function InstallCommandModal({
   const onCopy = async () => {
     const ok = await handleCopyCommand(command);
 
-    if (ok !== false) {
-      setCopied(true);
-      if (copiedTimerRef.current !== null) {
-        window.clearTimeout(copiedTimerRef.current);
-      }
-      copiedTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
+    if (ok === false) {
+      // 自动复制被拦截(常见于 uBlock Origin 的 ClickFix 防护):
+      // 弹窗内展示手动复制指引,并自动全选命令文本,用户按 Ctrl+C 即可。
+      setCopyBlocked(true);
+      window.setTimeout(selectCommandText, 50);
+      return;
     }
+    setCopyBlocked(false);
+    setCopied(true);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
+  };
+
+  const selectCommandText = () => {
+    const selection = window.getSelection();
+    if (!selection) return;
+    const codeEl = document.getElementById("install-command-code");
+    if (!codeEl) return;
+    const range = document.createRange();
+    range.selectNodeContents(codeEl);
+    selection.removeAllRanges();
+    selection.addRange(range);
   };
 
   const shellLabel = "bash · root";
@@ -140,12 +158,27 @@ export function InstallCommandModal({
                 )}
               </button>
             </div>
-            <div className="max-h-[240px] overflow-auto px-4 py-3.5 desktop-scrollbar">
+            <div
+              className="max-h-[240px] cursor-pointer overflow-auto px-4 py-3.5 desktop-scrollbar"
+              onClick={selectCommandText}
+              title={t("点击全选,然后手动复制")}
+            >
               <pre className="m-0 select-all whitespace-pre-wrap break-all font-mono text-[12.5px] leading-relaxed text-zinc-100">
-                <code>{command}</code>
+                <code id="install-command-code">{command}</code>
               </pre>
             </div>
           </div>
+
+          {copyBlocked && (
+            <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs leading-relaxed text-warning-600 dark:text-warning-300">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                {t(
+                  "自动复制被浏览器扩展拦截(uBlock Origin 的 ClickFix 防护会将安装命令误判为攻击)。请点击上方命令区域(已自动全选),然后按 Ctrl+C(⌘C)手动复制。",
+                )}
+              </span>
+            </div>
+          )}
 
           <div className="flex gap-2.5 rounded-xl border border-divider/60 bg-default-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-default-500 dark:bg-default-100/20">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-default-400" />

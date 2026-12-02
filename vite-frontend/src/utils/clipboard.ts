@@ -59,7 +59,7 @@ export async function writeClipboard(text: string): Promise<boolean> {
 export function copyFailedHint(): string {
   return typeof window !== "undefined" && !window.isSecureContext
     ? COPY_BLOCKED_HINT
-    : "复制失败，请手动选择文字复制";
+    : "自动复制被浏览器扩展拦截（如 uBlock Origin 的 ClickFix 防护）。请点击/选中命令文本后按 Ctrl+C（Mac 为 ⌘C）手动复制。";
 }
 
 /** Copies and reports the outcome with a toast. */
