@@ -160,7 +160,16 @@ export function InstallCommandModal({
             </div>
             <div
               className="max-h-[240px] cursor-pointer overflow-auto px-4 py-3.5 desktop-scrollbar"
+              role="button"
+              tabIndex={0}
+              aria-label={t("点击全选安装命令")}
               onClick={selectCommandText}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  selectCommandText();
+                }
+              }}
               title={t("点击全选,然后手动复制")}
             >
               <pre className="m-0 select-all whitespace-pre-wrap break-all font-mono text-[12.5px] leading-relaxed text-zinc-100">
