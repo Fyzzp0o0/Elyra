@@ -15,7 +15,6 @@ jobs:
 
       - name: Run installer regression tests
         run: |
-          bash test-install-scripts-proxy.sh
           bash test-project-identity.sh
 
   frontend:

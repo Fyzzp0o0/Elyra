@@ -5,7 +5,7 @@ set -e
 export LANG=en_US.UTF-8
 
 # GitHub repo used for release downloads
-REPO="Fyzzp0o0/RePanel"
+REPO="Fyzzp0o0/Elyra"
 
 # 固定版本号（Release 构建时自动填充，留空则获取最新版）
 PINNED_VERSION=""
@@ -91,7 +91,10 @@ resolve_latest_release_tag() {
 
 resolve_version() {
   local version
-  if [[ -n "${FLYX_VERSION:-}" ]]; then
+  # 优先 ELYRA_VERSION,兼容 FLYX_VERSION / FLUX_VERSION
+  if [[ -n "${ELYRA_VERSION:-}" ]]; then
+    version="$ELYRA_VERSION"
+  elif [[ -n "${FLYX_VERSION:-}" ]]; then
     version="$FLYX_VERSION"
   elif [[ -n "${FLUX_VERSION:-}" ]]; then
     version="$FLUX_VERSION"
@@ -270,7 +273,7 @@ install_nginx() {
 
 write_nginx_site() {
   local backend_port="$1" frontend_port="$2"
-  cat > "${FLYX_NGINX_DIR:-/etc/nginx/sites-available}/elyra-panel" <<NGINXEOF
+  cat > "${ELYRA_NGINX_DIR:-/etc/nginx/sites-available}/elyra-panel" <<NGINXEOF
 # FLYX 面板站点（由 panel_install.sh 生成）
 server {
     listen ${frontend_port} default_server;
@@ -420,7 +423,7 @@ apply_nginx_site() {
 }
 
 write_systemd_unit() {
-  cat > "${FLYX_SYSTEMD_DIR:-/etc/systemd/system}/${PANEL_SERVICE}.service" <<UNITEOF
+  cat > "${ELYRA_SYSTEMD_DIR:-/etc/systemd/system}/${PANEL_SERVICE}.service" <<UNITEOF
 [Unit]
 Description=FLYX Panel (backend)
 After=network-online.target postgresql.service
@@ -516,6 +519,7 @@ write_panel_env() {
   upsert_env_var "$env_file" "LOG_DIR" "$DEPLOY_DIR/logs"
   upsert_env_var "$env_file" "STATUS_THEMES_DIR" "$DEPLOY_DIR/data/themes"
   upsert_env_var "$env_file" "TZ" "Asia/Shanghai"
+  upsert_env_var "$env_file" "ELYRA_VERSION" "$version"
   upsert_env_var "$env_file" "FLYX_VERSION" "$version"
   if [[ -z "$(get_env_var "$env_file" "JWT_SECRET")" ]]; then
     upsert_env_var "$env_file" "JWT_SECRET" "$(generate_random 48)"
@@ -708,7 +712,7 @@ uninstall_panel() {
   if systemctl list-unit-files "$PANEL_SERVICE.service" 2>/dev/null | grep -q "$PANEL_SERVICE"; then
     systemctl disable --now "$PANEL_SERVICE" 2>/dev/null || true
   fi
-  rm -f "${FLYX_SYSTEMD_DIR:-/etc/systemd/system}/${PANEL_SERVICE}.service"
+  rm -f "${ELYRA_SYSTEMD_DIR:-/etc/systemd/system}/${PANEL_SERVICE}.service"
   systemctl daemon-reload
 
   rm -f /etc/nginx/sites-enabled/elyra-panel "$PANEL_NGINX_CONF"
