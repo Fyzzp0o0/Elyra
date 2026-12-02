@@ -160,14 +160,6 @@ export const getLatestVersionByChannel = async (
   channel: UpdateReleaseChannel,
   repoUrl: string,
 ): Promise<string | null> => {
-  // The online demo has no backend: use the version it was recorded with,
-  // as its settings page does. The check is inline so other builds drop it.
-  if (import.meta.env.VITE_DEMO === "true") {
-    const { demoLatestVersion } = await import("@/demo");
-
-    return demoLatestVersion();
-  }
-
   const normalizedChannel = normalizeChannel(channel);
   const now = Date.now();
   const cached = latestVersionCache[normalizedChannel];

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import axios from "axios";
 
-import { IS_DEMO, startDemoRealtime } from "@/demo";
 import { getToken } from "@/utils/session";
 
 export interface NodeRealtimeMessage {
@@ -280,7 +279,6 @@ export const useNodeRealtime = ({
       }
     };
 
-    if (IS_DEMO) return startDemoRealtime((message) => deliver([message]));
     const unsubscribe = subscribe(deliver);
 
     setSubscribed(true);
@@ -291,15 +289,6 @@ export const useNodeRealtime = ({
     };
   }, [enabled]);
 
-  if (IS_DEMO) {
-    // The demo shows the nodes as connected (it has no live stream).
-    return {
-      wsConnected: true,
-      wsConnecting: false,
-      wsStarting: false,
-      usingPollingFallback: false,
-    };
-  }
 
   // Before the first subscribe nothing has started yet: treat it as the
   // quiet start rather than as a dropped connection.

@@ -1,12 +1,10 @@
 import ReactDOM from "react-dom/client";
-import { BrowserRouter, HashRouter } from "react-router-dom";
+import { BrowserRouter } from "react-router-dom";
 import { registerSW } from "virtual:pwa-register";
 import toast from "react-hot-toast";
 
 import App from "./App.tsx";
 import { ErrorBoundary, reloadOnce } from "./components/error-boundary";
-import { IS_DEMO, installDemo } from "./demo";
-import { DemoBanner } from "./demo/banner";
 import { Provider } from "./provider.tsx";
 
 import "@/styles/globals.css";
@@ -19,7 +17,6 @@ window.addEventListener("vite:preloadError", (event) => {
   if (reloadOnce()) event.preventDefault();
 });
 
-if (IS_DEMO) installDemo();
 
 // Browsers only look for a new service worker on navigation (and at most
 // daily), and a dashboard tab rarely navigates: after a panel upgrade the
@@ -87,8 +84,7 @@ const updateSW = registerSW({
 
 loadFlagFont();
 
-// The demo is static files on GitHub Pages: hash routes need no server.
-const Router = IS_DEMO ? HashRouter : BrowserRouter;
+const Router = BrowserRouter;
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <Router>
@@ -96,7 +92,6 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <ErrorBoundary fullScreen>
         <App />
       </ErrorBoundary>
-      {IS_DEMO && <DemoBanner />}
     </Provider>
   </Router>,
 );
