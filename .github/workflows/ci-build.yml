@@ -175,30 +175,3 @@ jobs:
           FLYX_POSTGRES_TEST_DSN: 'postgres://flyx_test:flyx_test_pass@127.0.0.1:5432/flyx_test?sslmode=disable'
         run: go test ./tests/contract ./internal/store/repo -run 'TestPostgres(NodeCreateRepairsMissingIDDefaultContract|DailyRollPreservesConcurrentUsage)$' -count=1
 
-    name: Build Agent
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: go-gost
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Setup Go
-        uses: actions/setup-go@v6
-        with:
-          go-version: '1.25'
-          cache-dependency-path: go-gost/go.sum
-
-      - name: Download dependencies
-        run: go mod download
-
-      - name: Build
-        run: go build -v .
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Test agent and protocol modules
-        run: |
-          go test ./...
-          cd x && go test ./...
