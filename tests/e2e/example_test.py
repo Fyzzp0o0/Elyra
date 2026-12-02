@@ -16,7 +16,7 @@ def test_login_flow():
     """Test basic login flow."""
     import os
 
-    frontend_port = os.getenv("E2E_FRONTEND_PORT", "3000")
+    frontend_port = os.getenv("E2E_FRONTEND_PORT", "6366")
     backend_port = os.getenv("E2E_BACKEND_PORT", "6365")
 
     print(f"Testing frontend at http://localhost:{frontend_port}")

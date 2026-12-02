@@ -80,13 +80,13 @@ export const EN_DICT: Record<string, string> = {
   "可升级 {version}": "Update {version}",
   "有新版本 {version}": "New version {version} available",
   演示站: "Live Demo",
-  "FLYX 在线演示": "FLYX Live Demo",
+  "Elyra 在线演示": "Elyra Live Demo",
   收起: "Collapse",
   "数据都是示例，可以随便点；修改不会保存，刷新后还原。":
     "Interactive sample data — feel free to explore. Changes are not saved and reset on refresh.",
   "演示站不会保存修改，刷新后还原":
     "Demo mode: changes are not saved and reset on refresh.",
-  "安装 FLYX": "Install FLYX",
+  "安装 Elyra": "Install Elyra",
 
   // ─── Language & Theme ───────────────────────────────────────────────
   语言: "Language",
@@ -628,7 +628,7 @@ export const EN_DICT: Record<string, string> = {
   应用名称: "Application Name",
   导航栏图标: "Navigation Logo",
   浏览器标签图标: "Browser Favicon",
-  "隐藏底部 FLYX 版权": "Hide Footer FLYX Brand",
+  "隐藏底部 Elyra 版权": "Hide Footer Elyra Brand",
   规则页面精简模式: "Compact Rules View",
   实时隧道质量检测: "Real-time Tunnel Quality Monitor",
   隧道质量探测间隔: "Tunnel Quality Probe Interval",

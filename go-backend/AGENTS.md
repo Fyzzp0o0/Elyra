@@ -1,6 +1,6 @@
 # go-backend
 
-Admin API for FLYX. Go + net/http + GORM (SQLite/PostgreSQL).
+Admin API for Elyra. Go + net/http + GORM (SQLite/PostgreSQL).
 
 ## Structure
 

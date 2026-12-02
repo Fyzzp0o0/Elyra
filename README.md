@@ -1,27 +1,23 @@
 <div align="center">
 
-<img src="doc/public/logo.png" width="88" alt="FLYX" />
-
-# FLYX
+# Elyra
 
 **现代化的流量转发 + 多内核代理节点管理面板**
 
 在一个面板里统一管理服务器、多内核节点、中转线路、订阅分发与轻量多用户。
 
-[![Release](https://img.shields.io/github/v/release/Fyzzp0o0/FLYX?style=flat-square&color=111827)](https://github.com/Fyzzp0o0/FLYX/releases)
-[![License](https://img.shields.io/github/license/Fyzzp0o0/FLYX?style=flat-square&color=2563eb)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Fyzzp0o0/Elyra?style=flat-square&color=111827)](https://github.com/Fyzzp0o0/Elyra/releases)
+[![License](https://img.shields.io/github/license/Fyzzp0o0/Elyra?style=flat-square&color=2563eb)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.25-00ADD8?style=flat-square&logo=go&logoColor=white)](go-backend/go.mod)
 [![React](https://img.shields.io/badge/React-Vite%20%2B%20Tailwind-61DAFB?style=flat-square&logo=react&logoColor=111827)](vite-frontend/package.json)
-[![Telegram 频道](https://img.shields.io/badge/Telegram-更新频道-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/flyx_notify)
-[![Telegram 交流群](https://img.shields.io/badge/Telegram-交流群-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/flyx_chat)
+[![Telegram 频道](https://img.shields.io/badge/Telegram-更新频道-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/elyra_notify)
+[![Telegram 交流群](https://img.shields.io/badge/Telegram-交流群-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/elyra_chat)
 
 **简体中文** · [English](README_EN.md)
 
-[🚀 在线演示（支持管理员/用户双视角）](https://Fyzzp0o0.github.io/FLYX/demo/) · [📖 使用文档](https://Fyzzp0o0.github.io/FLYX/) · [⚡ 快速上手](https://Fyzzp0o0.github.io/FLYX/guide/getting-started) · [📦 下载发布](https://github.com/Fyzzp0o0/FLYX/releases)
+[🚀 在线演示（支持管理员/用户双视角）](https://Fyzzp0o0.github.io/Elyra/demo/) · [📖 使用文档](https://Fyzzp0o0.github.io/Elyra/) · [⚡ 快速上手](https://Fyzzp0o0.github.io/Elyra/guide/getting-started) · [📦 下载发布](https://github.com/Fyzzp0o0/Elyra/releases)
 
 <br />
-
-<img src="doc/public/screenshots/overview.png" alt="FLYX 概览界面" width="960" />
 
 </div>
 
@@ -31,17 +27,9 @@
 <br />
 
 **节点与多内核管理**
-<img src="doc/public/screenshots/nodes.png" alt="节点管理" width="960" />
-
 **订阅分组、标签、置顶与批量管理**
-<img src="doc/public/screenshots/subscriptions.png" alt="订阅与节点组管理" width="960" />
-
 **轻量多用户（中转配额与订阅分发）**
-<img src="doc/public/screenshots/users.png" alt="用户管理" width="960" />
-
 **深色模式 & 英文界面（支持实时中英切换）**
-<img src="doc/public/screenshots/dark-en.png" alt="深色英文模式" width="960" />
-
 </details>
 
 ---
@@ -77,11 +65,11 @@
 ### 1. 安装面板（systemd 裸机部署，无需 Docker）
 
 ```bash
-curl -L https://github.com/Fyzzp0o0/FLYX/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
+curl -L https://github.com/Fyzzp0o0/Elyra/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
 ```
 
 选择 `1. 安装面板`（数据库可选本机 PostgreSQL / 已有 PostgreSQL / SQLite），脚本会：
-- 部署后端二进制到 `/opt/flyx-panel/bin/paneld` 并注册 `flyx-panel.service`
+- 部署后端二进制到 `/opt/elyra-panel/bin/paneld` 并注册 `elyra-panel.service`
 - 用 nginx 托管前端静态资源并反向代理 `/api`
 - 自动完成数据库建库、`JWT_SECRET` 生成与健康检查
 
@@ -95,17 +83,17 @@ curl -L https://github.com/Fyzzp0o0/FLYX/releases/latest/download/panel_install.
 
 ### 3. 在线体验
 
-无需安装，直接打开 **[FLYX 在线演示](https://Fyzzp0o0.github.io/FLYX/demo/)** —— 演示站支持右下角一键切换 **管理员 / 普通用户** 视角与 **中英文界面**（数据为浏览器端示例，刷新即还原）。
+无需安装，直接打开 **[Elyra 在线演示](https://Fyzzp0o0.github.io/Elyra/demo/)** —— 演示站支持右下角一键切换 **管理员 / 普通用户** 视角与 **中英文界面**（数据为浏览器端示例，刷新即还原）。
 
 ---
 
 ## 📚 文档导航
 
-完整文档见 **[使用文档](https://Fyzzp0o0.github.io/FLYX/)**：
+完整文档见 **[使用文档](https://Fyzzp0o0.github.io/Elyra/)**：
 
-- 入门：[基本概念](https://Fyzzp0o0.github.io/FLYX/guide/concepts) · [快速上手](https://Fyzzp0o0.github.io/FLYX/guide/getting-started) · [安装面板](https://Fyzzp0o0.github.io/FLYX/guide/install) · [安装 Agent](https://Fyzzp0o0.github.io/FLYX/guide/agent) · [服务器设置](https://Fyzzp0o0.github.io/FLYX/guide/servers) · [升级指南](https://Fyzzp0o0.github.io/FLYX/guide/upgrade)
-- 节点与中转：[内核与协议](https://Fyzzp0o0.github.io/FLYX/guide/kernels) · [新建入站](https://Fyzzp0o0.github.io/FLYX/guide/nodes) · [导入节点](https://Fyzzp0o0.github.io/FLYX/guide/import) · [对接中转](https://Fyzzp0o0.github.io/FLYX/guide/relay) · [延迟与回程](https://Fyzzp0o0.github.io/FLYX/guide/latency)
-- 订阅与运维：[订阅与节点组](https://Fyzzp0o0.github.io/FLYX/guide/subscription) · [凭据与流量限额](https://Fyzzp0o0.github.io/FLYX/guide/subscription-users) · [公开状态页](https://Fyzzp0o0.github.io/FLYX/guide/status-page) · [通知与备份](https://Fyzzp0o0.github.io/FLYX/guide/backup) · [常见问题](https://Fyzzp0o0.github.io/FLYX/guide/faq)
+- 入门：[基本概念](https://Fyzzp0o0.github.io/Elyra/guide/concepts) · [快速上手](https://Fyzzp0o0.github.io/Elyra/guide/getting-started) · [安装面板](https://Fyzzp0o0.github.io/Elyra/guide/install) · [安装 Agent](https://Fyzzp0o0.github.io/Elyra/guide/agent) · [服务器设置](https://Fyzzp0o0.github.io/Elyra/guide/servers) · [升级指南](https://Fyzzp0o0.github.io/Elyra/guide/upgrade)
+- 节点与中转：[内核与协议](https://Fyzzp0o0.github.io/Elyra/guide/kernels) · [新建入站](https://Fyzzp0o0.github.io/Elyra/guide/nodes) · [导入节点](https://Fyzzp0o0.github.io/Elyra/guide/import) · [对接中转](https://Fyzzp0o0.github.io/Elyra/guide/relay) · [延迟与回程](https://Fyzzp0o0.github.io/Elyra/guide/latency)
+- 订阅与运维：[订阅与节点组](https://Fyzzp0o0.github.io/Elyra/guide/subscription) · [凭据与流量限额](https://Fyzzp0o0.github.io/Elyra/guide/subscription-users) · [公开状态页](https://Fyzzp0o0.github.io/Elyra/guide/status-page) · [通知与备份](https://Fyzzp0o0.github.io/Elyra/guide/backup) · [常见问题](https://Fyzzp0o0.github.io/Elyra/guide/faq)
 
 ---
 
@@ -118,7 +106,7 @@ curl -L https://github.com/Fyzzp0o0/FLYX/releases/latest/download/panel_install.
 
 ## ⭐ 支持项目（USDT）
 
-如果 FLYX 对你有帮助，欢迎点一颗 ⭐ Star 或请作者喝杯咖啡：
+如果 Elyra 对你有帮助，欢迎点一颗 ⭐ Star 或请作者喝杯咖啡：
 
 | 网络 | 地址 |
 | --- | --- |

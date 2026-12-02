@@ -1,5 +1,5 @@
 """
-Test authentication flow for FLYX.
+Test authentication flow for Elyra.
 Tests login, logout, session management, and protected routes.
 """
 

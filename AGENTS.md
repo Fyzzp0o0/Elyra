@@ -1,6 +1,6 @@
 # AGENTS
 
-FLYX — traffic forwarding panel: Go admin API + Vite/React UI + Go agent.
+Elyra — traffic forwarding panel: Go admin API + Vite/React UI + Go agent.
 
 ## Structure
 
@@ -57,11 +57,11 @@ FLYX — traffic forwarding panel: Go admin API + Vite/React UI + Go agent.
 - **Sync docs, README, and online demo on every release**:
   - **Docs (`doc/`)**: update `doc/changelog.md`, `doc/index.md`, and any affected guide pages in `doc/guide/` so user documentation reflects new or changed features; verify with `(cd doc && npm run build)`.
   - **README (`README.md` & `README_EN.md`)**: keep both Chinese and English READMEs aligned with current features, screenshots (`doc/public/screenshots/` when major UI changes), and version notes.
-  - **Online Demo (`vite-frontend/src/demo/` & `vite-frontend/scripts/demo/check.mjs`)**: update demo version strings and mock fixtures (`fixtures.json`, `index.ts`) for any new endpoints or UI fields, verify with `VITE_DEMO=true VITE_BASE=/FLYX/demo/ VITE_APP_VERSION=<version> pnpm exec vite build --outDir dist-demo --emptyOutDir && node scripts/demo/check.mjs dist-demo`, and make sure `deploy-docs.yml` publishes the updated docs and demo site to GitHub Pages.
+  - **Online Demo (`vite-frontend/src/demo/` & `vite-frontend/scripts/demo/check.mjs`)**: update demo version strings and mock fixtures (`fixtures.json`, `index.ts`) for any new endpoints or UI fields, verify with `VITE_DEMO=true VITE_BASE=/Elyra/demo/ VITE_APP_VERSION=<version> pnpm exec vite build --outDir dist-demo --emptyOutDir && node scripts/demo/check.mjs dist-demo`, and make sure `deploy-docs.yml` publishes the updated docs and demo site to GitHub Pages.
 
 ## Anti-patterns
 
-- `install.sh` / `panel_install.sh`: `REPO` is `Fyzzp0o0/FLYX` — this fork is its own bare-metal product line and no longer follows upstream's Docker releases. The release job rewrites `REPO`, the version and `PINNED_VERSION` in the release copies, so don't hand-edit those for a release.
+- `install.sh` / `panel_install.sh`: `REPO` is `Fyzzp0o0/Elyra` — this fork is its own bare-metal product line and no longer follows upstream's Docker releases. The release job rewrites `REPO`, the version and `PINNED_VERSION` in the release copies, so don't hand-edit those for a release.
 - Don't edit `go-gost/x/internal/util/grpc/proto/*.pb.go` (generated).
 - Don't add frontend tests (no Vitest/Jest configured).
 - Don't reintroduce `@heroui/*` or `@nextui-org/*` packages.
@@ -70,13 +70,13 @@ FLYX — traffic forwarding panel: Go admin API + Vite/React UI + Go agent.
 
 - Backend: `(cd go-backend && go test ./...)` — includes contract tests in `tests/contract/`.
 - Frontend: no test infrastructure.
-- CI runs `gofmt -l`, `go vet` and `go test ./...` on `go-backend`, `eslint .` on the frontend, builds the backend image (amd64, not pushed) and checks `/status/` serves the built-in theme, plus one PostgreSQL contract test (env var `FLYX_POSTGRES_TEST_DSN`, legacy `FLVX_POSTGRES_TEST_DSN` accepted).
+- CI runs `gofmt -l`, `go vet` and `go test ./...` on `go-backend`, `eslint .` on the frontend, builds the backend image (amd64, not pushed) and checks `/status/` serves the built-in theme, plus one PostgreSQL contract test (env var `Elyra_POSTGRES_TEST_DSN`, legacy `FLVX_POSTGRES_TEST_DSN` accepted).
 
 ## Build quirks
 
 - `vite-frontend` uses `rolldown-vite` (Rust bundler), not standard Vite.
 - `vite.config.ts`: PWA via `vite-plugin-pwa`; build uses default minify and treeshake, no sourcemaps.
-- The release backend binary is built from `go-backend` after `make status-theme` (a Node stage builds the theme, which `go:embed` picks up from `internal/statustheme/builtin/dist`; git-ignored, a plain `go build` serves a "not built" notice at `/status/`). The systemd deployment runs the binary at `/opt/flyx-panel/bin/paneld` with `.env` as `EnvironmentFile`.
+- The release backend binary is built from `go-backend` after `make status-theme` (a Node stage builds the theme, which `go:embed` picks up from `internal/statustheme/builtin/dist`; git-ignored, a plain `go build` serves a "not built" notice at `/status/`). The systemd deployment runs the binary at `/opt/elyra-panel/bin/paneld` with `.env` as `EnvironmentFile`.
 - SQLite: existing `node` / `tunnel` / `forward` tables are not AutoMigrated; `prepareSQLiteLegacyColumns` adds any model field missing from them.
 - CI builds `go-gost` with `CGO_ENABLED=0` then compresses with UPX `--best --lzma`.
-- The release also ships the agent binaries `gost-amd64` / `gost-arm64` (UPX-compressed) installed by `install.sh` as a systemd (or OpenRC) service. Upgrade/rollback swap the running agent binary (`/etc/flyx-agent/flyx-agent` for new installs, legacy path retained for upgrades) and restart the service.
+- The release also ships the agent binaries `gost-amd64` / `gost-arm64` (UPX-compressed) installed by `install.sh` as a systemd (or OpenRC) service. Upgrade/rollback swap the running agent binary (`/etc/elyra-agent/elyra-agent` for new installs, legacy path retained for upgrades) and restart the service.
