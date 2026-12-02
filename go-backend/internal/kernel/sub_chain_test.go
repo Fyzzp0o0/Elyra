@@ -216,3 +216,44 @@ func TestSubscriptionChainSourceFilter(t *testing.T) {
 		t.Fatal("a bad filter must be rejected")
 	}
 }
+
+func TestSubscriptionChainRelayAuto(t *testing.T) {
+	opts := chainOpts
+	opts.ChainRelayAuto = true
+
+	clash, _, err := Subscription(FormatClash, chainEndpoints(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 中转组自动测速;落地组仍手动。
+	for _, want := range []string{
+		"- name: \"中转节点\"\n    type: \"url-test\"\n    url: \"https://www.gstatic.com/generate_204\"\n    interval: 300\n    tolerance: 50\n    proxies:\n      - \"香港 中转\"\n",
+		"- name: \"落地节点\"\n    type: \"select\"\n",
+	} {
+		if !strings.Contains(clash, want) {
+			t.Fatalf("missing %q:\n%s", want, clash)
+		}
+	}
+
+	sb, _, err := Subscription(FormatSingbox, chainEndpoints(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"type": "urltest"`,
+		`"tag": "中转节点"`,
+		`"tolerance": 50`,
+	} {
+		if !strings.Contains(sb, want) {
+			t.Fatalf("missing %q:\n%s", want, sb)
+		}
+	}
+
+	surge, _, err := Subscription(FormatSurge, chainEndpoints(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(surge, "中转节点 = url-test, ") {
+		t.Fatalf("surge relay group should be url-test:\n%s", surge)
+	}
+}

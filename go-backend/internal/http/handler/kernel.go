@@ -357,6 +357,21 @@ func (h *Handler) kernelInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(info.Versions) > 0 {
 		version = resolved
+	} else if info.Type == kernel.TypeSingbox && version == "latest" {
+		// Agent 按版本号缓存二进制:下发具体版本号,避免上次装在
+		// latest 目录的旧二进制掩盖本次升级。
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		tag, err := githubLatestTagAPI(ctx, info.ReleaseRepo, githubToken())
+		cancel()
+		if err != nil {
+			response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("查询 sing-box 最新版本失败: %v", err)))
+			return
+		}
+		version = normalizeKernelVersion(tag)
+		if version == "" || version == "latest" {
+			response.WriteJSON(w, response.ErrDefault("sing-box 最新版本标签无效"))
+			return
+		}
 	}
 
 	now := time.Now().UnixMilli()

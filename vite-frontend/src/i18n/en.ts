@@ -1028,7 +1028,7 @@ export const EN_DICT: Record<string, string> = {
   "活跃连接 IP": "Active Connection IPs",
   "最近 2 分钟": "Last 2 min",
   "暂无在线 IP": "No active IPs",
-  "需节点 flyx-agent 升级至最新版本；中转场景请启用 PROXY Protocol":
+  "需节点 elyra-agent 升级至最新版本；中转场景请启用 PROXY Protocol":
     "Requires updated elyra-agent on nodes; enable PROXY Protocol for relay setups.",
   "Xray 节点默认统计；sing-box 节点设置在线 IP 上限后自动开启追踪":
     "Tracked automatically on Xray; enabled on sing-box once an online IP limit is set.",
