@@ -3,6 +3,7 @@ package handler
 import (
 	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -573,7 +574,8 @@ func TestSystemUpgradeRejectsBrokenReleaseBeforeMutatingFiles(t *testing.T) {
 func buildTestFrontendTarball(t *testing.T) []byte {
 	t.Helper()
 	var buf bytes.Buffer
-	tw := tar.NewWriter(&buf)
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
 	index := []byte("<!doctype html><title>new</title>")
 	if err := tw.WriteHeader(&tar.Header{Name: "index.html", Mode: 0o644, Size: int64(len(index))}); err != nil {
 		t.Fatalf("tar WriteHeader error = %v", err)
@@ -583,6 +585,9 @@ func buildTestFrontendTarball(t *testing.T) []byte {
 	}
 	if err := tw.Close(); err != nil {
 		t.Fatalf("tar Close error = %v", err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatalf("gzip Close error = %v", err)
 	}
 	return buf.Bytes()
 }
