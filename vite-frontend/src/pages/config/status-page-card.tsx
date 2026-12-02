@@ -112,7 +112,7 @@ export function StatusPageSettings({
             input: "text-sm",
             inputWrapper: changedClass("status_page_title"),
           }}
-          placeholder={configs.app_name || "FLYX"}
+          placeholder={configs.app_name || "Elyra"}
           size="sm"
           value={configs.status_page_title ?? ""}
           variant="bordered"

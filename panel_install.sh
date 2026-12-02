@@ -274,7 +274,7 @@ install_nginx() {
 write_nginx_site() {
   local backend_port="$1" frontend_port="$2"
   cat > "${ELYRA_NGINX_DIR:-/etc/nginx/sites-available}/elyra-panel" <<NGINXEOF
-# FLYX 面板站点（由 panel_install.sh 生成）
+# Elyra 面板站点（由 panel_install.sh 生成）
 server {
     listen ${frontend_port} default_server;
     listen [::]:${frontend_port} default_server;
@@ -425,7 +425,7 @@ apply_nginx_site() {
 write_systemd_unit() {
   cat > "${ELYRA_SYSTEMD_DIR:-/etc/systemd/system}/${PANEL_SERVICE}.service" <<UNITEOF
 [Unit]
-Description=FLYX Panel (backend)
+Description=Elyra Panel (backend)
 After=network-online.target postgresql.service
 Wants=network-online.target
 
@@ -654,7 +654,7 @@ update_panel() {
   fi
   resolve_deploy_dir
   if [[ ! -f "$DEPLOY_DIR/.env" ]] || [[ ! -f "$DEPLOY_DIR/bin/paneld" ]]; then
-    echo "❌ 未检测到 FLYX 面板部署（${DEPLOY_DIR}），请先安装" >&2
+    echo "❌ 未检测到 Elyra 面板部署（${DEPLOY_DIR}），请先安装" >&2
     exit 1
   fi
 
@@ -706,7 +706,7 @@ uninstall_panel() {
   fi
   resolve_deploy_dir
 
-  read -r -p "确认卸载 FLYX 面板吗？(y/N): " confirm || confirm=""
+  read -r -p "确认卸载 Elyra 面板吗？(y/N): " confirm || confirm=""
   [[ "$confirm" == "y" || "$confirm" == "Y" ]] || { echo "已取消"; return; }
 
   if systemctl list-unit-files "$PANEL_SERVICE.service" 2>/dev/null | grep -q "$PANEL_SERVICE"; then
@@ -821,7 +821,7 @@ install_caddy() {
 write_caddyfile() {
   local domain="$1" frontend_port="$2" tls_line="$3" listen_line="$4"
   {
-    echo "# FLYX 面板站点（由 panel_install.sh 生成）"
+    echo "# Elyra 面板站点（由 panel_install.sh 生成）"
     echo "${domain}${listen_line} {"
     [[ -n "$tls_line" ]] && echo "    $tls_line"
     echo "    reverse_proxy 127.0.0.1:${frontend_port}"
@@ -916,7 +916,7 @@ configure_https() {
 show_menu() {
   echo ""
   echo "==============================================="
-  echo "           FLYX 面板维护菜单 (systemd)"
+  echo "           Elyra 面板维护菜单 (systemd)"
   echo "==============================================="
   echo "  1. 安装面板"
   echo "  2. 更新面板"

@@ -246,7 +246,7 @@ export function SubIPActivity({
             <p className="mt-1 text-[11px] text-default-400/80">
               {maxOnlineIps > 0
                 ? t(
-                    "需节点 flyx-agent 升级至最新版本；中转场景请启用 PROXY Protocol",
+                    "需节点 elyra-agent 升级至最新版本；中转场景请启用 PROXY Protocol",
                   )
                 : t(
                     "Xray 节点默认统计；sing-box 节点设置在线 IP 上限后自动开启追踪",

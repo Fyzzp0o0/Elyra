@@ -185,9 +185,9 @@ export function InstallCommandModal({
             <ul className="list-disc space-y-1 pl-3.5">
               <li>
                 {t("数据保存在宿主机")}{" "}
-                <code className={INLINE_CODE}>/etc/flyx-agent</code>{" "}
+                <code className={INLINE_CODE}>/etc/elyra-agent</code>{" "}
                 {t("（旧安装沿用原目录）；安装为系统服务")}{" "}
-                <code className={INLINE_CODE}>flyx-agent</code>
+                <code className={INLINE_CODE}>elyra-agent</code>
                 {t("。")}
               </li>
               <li>

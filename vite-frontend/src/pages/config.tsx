@@ -167,8 +167,8 @@ const CONFIG_ITEMS: ConfigItem[] = [
   },
   {
     key: "hide_footer_brand",
-    label: "隐藏底部 FLYX 版权",
-    description: "开启后页面底部不再显示 Powered by FLYX",
+    label: "隐藏底部 Elyra 版权",
+    description: "开启后页面底部不再显示 Powered by Elyra",
     type: "switch",
   },
   {
@@ -252,7 +252,7 @@ const CONFIG_ITEMS: ConfigItem[] = [
     key: "admin_password_login_disabled",
     label: "禁止密码登录",
     description:
-      "登录页不再显示账号密码，只能用 GitHub 或通行证密钥登录，密码泄露也进不来。需先在个人资料页绑定 GitHub。被锁在外面时，在面板服务器执行 /opt/flyx-panel/bin/paneld enable-password-login 重新开启",
+      "登录页不再显示账号密码，只能用 GitHub 或通行证密钥登录，密码泄露也进不来。需先在个人资料页绑定 GitHub。被锁在外面时，在面板服务器执行 /opt/elyra-panel/bin/paneld enable-password-login 重新开启",
     type: "switch",
     dependsOn: "github_login_enabled",
     dependsValue: "true",

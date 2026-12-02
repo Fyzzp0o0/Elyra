@@ -680,7 +680,7 @@ export const EN_DICT: Record<string, string> = {
   "。": ".",
   自动创建: "Automatically creates",
   "并设置 600 权限；启动前会自动替换已存在的 flyx-agent 容器。":
-    "with mode 600 and replaces any existing flyx-agent container before starting.",
+    "with mode 600 and replaces any existing elyra-agent container before starting.",
   "；检测到本项目旧版 flux_agent 容器时会停止并提示先迁移，不影响其他面板的容器。":
     "; legacy flux_agent containers from this project are stopped for migration without touching other panels.",
   "Compose 文件包含节点密钥；开启服务器调优会写入":
@@ -1029,7 +1029,7 @@ export const EN_DICT: Record<string, string> = {
   "最近 2 分钟": "Last 2 min",
   "暂无在线 IP": "No active IPs",
   "需节点 flyx-agent 升级至最新版本；中转场景请启用 PROXY Protocol":
-    "Requires updated flyx-agent on nodes; enable PROXY Protocol for relay setups.",
+    "Requires updated elyra-agent on nodes; enable PROXY Protocol for relay setups.",
   "Xray 节点默认统计；sing-box 节点设置在线 IP 上限后自动开启追踪":
     "Tracked automatically on Xray; enabled on sing-box once an online IP limit is set.",
   订阅拉取记录: "Subscription Pull Logs",

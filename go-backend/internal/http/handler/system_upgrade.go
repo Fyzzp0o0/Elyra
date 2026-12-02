@@ -55,7 +55,7 @@ var systemUpgradeIsRoot = func() bool { return os.Geteuid() == 0 }
 var systemUpgradeStartHelper = func(ctx context.Context, helperUnit, scriptPath string) (string, error) {
 	out, err := osexec.CommandContext(ctx, "systemd-run",
 		"--unit="+helperUnit,
-		"--description=FLYX panel upgrade",
+		"--description=Elyra panel upgrade",
 		scriptPath).CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("启动升级 helper 失败: %v: %s", err, strings.TrimSpace(string(out)))
