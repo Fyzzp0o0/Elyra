@@ -115,7 +115,7 @@ jobs:
 
       - name: Run the panel binary directly and check the built-in theme
         run: |
-          JWT_SECRET=ci-secret SERVER_ADDR=:6365 /tmp/paneld > /tmp/paneld.log 2>&1 &
+          JWT_SECRET=ci-secret DB_PATH=/tmp/paneld-smoke.db SERVER_ADDR=:6365 /tmp/paneld > /tmp/paneld.log 2>&1 &
           PANEL_PID=$!
           trap 'kill $PANEL_PID 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
