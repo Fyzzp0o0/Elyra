@@ -23,6 +23,9 @@ import (
 // points the executor at it. It returns the paths the upgrade touches.
 func setupUpgradeTestEnv(t *testing.T, dir string) (binaryPath, envPath, webPath string) {
 	t.Helper()
+	// CI 会注入 GITHUB_TOKEN,使 downloadReleaseAsset 走真实下载路径而
+	// 绕过 systemUpgradeHTTPGet 桩;测试环境必须清空 token。
+	t.Setenv("GITHUB_TOKEN", "")
 	binaryPath = filepath.Join(dir, "bin", "paneld")
 	envPath = filepath.Join(dir, ".env")
 	webPath = filepath.Join(dir, "web")
@@ -328,6 +331,7 @@ func TestRestoreBackupPreservesOriginalFileMode(t *testing.T) {
 }
 
 func TestVerifyReleaseChecksumMatches(t *testing.T) {
+	t.Setenv("GITHUB_TOKEN", "")
 	data := []byte("binary-content")
 	sum := sha256.Sum256(data)
 
@@ -360,6 +364,7 @@ func TestVerifyReleaseChecksumMatches(t *testing.T) {
 }
 
 func TestVerifyReleaseChecksumRejectsMismatch(t *testing.T) {
+	t.Setenv("GITHUB_TOKEN", "")
 	originalGet := systemUpgradeHTTPGet
 	defer func() { systemUpgradeHTTPGet = originalGet }()
 	systemUpgradeHTTPGet = func(client *http.Client, url string) (*http.Response, error) {
