@@ -100,6 +100,24 @@ func (h *Handler) nodeArchiveRestore(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("id不能为空"))
 		return
 	}
+	a, err := h.repo.GetNodeArchive(req.ID)
+	if err != nil {
+		response.WriteJSON(w, response.Err(-2, err.Error()))
+		return
+	}
+	if a.Kind == "inbound" {
+		inboundID, err := h.repo.RestoreInboundArchive(req.ID)
+		if err != nil {
+			response.WriteJSON(w, response.Err(-2, err.Error()))
+			return
+		}
+		// 入站恢复后立即重推内核配置,恢复监听与分享链接。
+		if row, rowErr := h.repo.GetNodeInbound(inboundID); rowErr == nil && row != nil {
+			go h.applyKernel(row.KernelID, false)
+		}
+		response.WriteJSON(w, response.OK(map[string]interface{}{"inboundId": inboundID}))
+		return
+	}
 	nodeID, err := h.repo.RestoreNodeArchive(req.ID)
 	if err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))

@@ -1153,8 +1153,17 @@ func (h *Handler) inboundPortConflict(nodeID int64, kernelType string, in kernel
 }
 
 func (h *Handler) inboundDelete(w http.ResponseWriter, r *http.Request) {
-	id := idFromBody(r, w)
+	var req struct {
+		ID    int64 `json:"id"`
+		Purge bool  `json:"purge"`
+	}
+	if err := decodeJSON(r.Body, &req); err != nil {
+		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
+		return
+	}
+	id := req.ID
 	if id <= 0 {
+		response.WriteJSON(w, response.ErrDefault("参数错误"))
 		return
 	}
 	row, err := h.repo.GetNodeInbound(id)
@@ -1166,10 +1175,20 @@ func (h *Handler) inboundDelete(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault(msg))
 		return
 	}
-	h.removeInboundRelays(id)
-	if err := h.repo.DeleteNodeInbound(id); err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
+	// purge 不传(默认)归档到回收站:入站完整配置(settings 含 UUID、
+	// 传输/安全/分享地址/白名单)+ 计数器 + 中继引用可恢复。
+	// 外部订阅导入的入站(source_id>0)会被源刷新重建,不做归档。
+	if isExternalInbound(row) || req.Purge {
+		h.removeInboundRelays(id)
+		if err := h.repo.DeleteNodeInbound(id); err != nil {
+			response.WriteJSON(w, response.Err(-2, err.Error()))
+			return
+		}
+	} else {
+		if _, err := h.repo.ArchiveInboundCascade(id, "delete"); err != nil {
+			response.WriteJSON(w, response.Err(-2, err.Error()))
+			return
+		}
 	}
 	for _, target := range outboundTargets(*row) {
 		h.applyWhitelistedTarget(target)

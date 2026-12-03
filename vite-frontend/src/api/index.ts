@@ -244,7 +244,10 @@ export interface NodeArchiveItem {
   name: string;
   deletedAt: number;
   reason: string;
-  summary: { tunnels: number; forwards: number; kernels: number };
+  kind: "node" | "inbound";
+  summary:
+    | { tunnels: number; forwards: number; kernels: number }
+    | { inbound: number; counters: number; relays: number };
 }
 export const listNodeArchives = () =>
   Network.post<NodeArchiveItem[]>("/node/archive/list", {});

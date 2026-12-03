@@ -14,6 +14,9 @@ type NodeArchive struct {
 	DeletedAt int64  `gorm:"column:deleted_at;not null"`
 	// Reason is "delete" or "migrate".
 	Reason string `gorm:"type:varchar(20);not null;default:''"`
+	// Kind distinguishes server archives ("node") from inbound archives
+	// ("inbound").
+	Kind string `gorm:"type:varchar(10);not null;default:'node'"`
 }
 
 func (NodeArchive) TableName() string { return "node_archive" }

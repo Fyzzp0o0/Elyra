@@ -19,6 +19,10 @@ type NodeArchiveSnapshot struct {
 	ForwardPorts       []model.ForwardPort             `json:"forwardPorts"`
 	FederationBindings []model.FederationTunnelBinding `json:"federationBindings"`
 	Kernels            []model.NodeKernel              `json:"kernels"`
+	// Inbound archives (kind=inbound) carry the inbound and its references.
+	Inbound         *model.NodeInbound         `json:"inbound,omitempty"`
+	InboundCounters []model.NodeInboundCounter `json:"inboundCounters,omitempty"`
+	InboundRelays   []model.NodeInboundRelay   `json:"inboundRelays,omitempty"`
 	// TunnelNames maps tunnel ids to names, for restore reports and the UI.
 	TunnelNames map[int64]string `json:"tunnelNames"`
 }
@@ -92,6 +96,100 @@ func (r *Repository) ArchiveNodeCascade(nodeID int64, reason string) (int64, err
 		return deleteNodeReferencesTx(tx, nodeID, false)
 	})
 	return archiveID, err
+}
+
+// ArchiveInboundCascade snapshots a kernel inbound (full xray config in its
+// Settings/Transport/Security) plus its counters and relays, then deletes it.
+func (r *Repository) ArchiveInboundCascade(inboundID int64, reason string) (int64, error) {
+	if r == nil || r.db == nil {
+		return 0, errors.New("repository not initialized")
+	}
+	var archiveID int64
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		var inb model.NodeInbound
+		if err := tx.Where("id = ?", inboundID).First(&inb).Error; err != nil {
+			return normalizeNotFoundErr(err)
+		}
+		snap := NodeArchiveSnapshot{Inbound: &inb, TunnelNames: map[int64]string{}}
+		if err := tx.Where("inbound_id = ?", inboundID).Order("id ASC").Find(&snap.InboundCounters).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("inbound_id = ?", inboundID).Order("id ASC").Find(&snap.InboundRelays).Error; err != nil {
+			return err
+		}
+		raw, err := json.Marshal(snap)
+		if err != nil {
+			return err
+		}
+		archive := model.NodeArchive{
+			NodeID:    inb.NodeID,
+			Name:      inb.Name,
+			Snapshot:  string(raw),
+			DeletedAt: time.Now().UnixMilli(),
+			Reason:    reason,
+			Kind:      "inbound",
+		}
+		if err := tx.Create(&archive).Error; err != nil {
+			return err
+		}
+		archiveID = archive.ID
+
+		if err := tx.Where("inbound_id = ?", inboundID).Delete(&model.NodeInboundCounter{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("inbound_id = ?", inboundID).Delete(&model.NodeInboundRelay{}).Error; err != nil {
+			return err
+		}
+		return tx.Where("id = ?", inboundID).Delete(&model.NodeInbound{}).Error
+	})
+	return archiveID, err
+}
+
+// RestoreInboundArchive writes an inbound snapshot back and returns the
+// restored inbound id.
+func (r *Repository) RestoreInboundArchive(id int64) (int64, error) {
+	if r == nil || r.db == nil {
+		return 0, errors.New("repository not initialized")
+	}
+	var restoredID int64
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		var a model.NodeArchive
+		if err := tx.Where("id = ?", id).First(&a).Error; err != nil {
+			return normalizeNotFoundErr(err)
+		}
+		var snap NodeArchiveSnapshot
+		if err := json.Unmarshal([]byte(a.Snapshot), &snap); err != nil {
+			return err
+		}
+		if snap.Inbound == nil {
+			return errors.New("快照不含入站配置")
+		}
+		inb := *snap.Inbound
+		inb.ID = 0
+		inb.Enabled = 1
+		inb.UploadBytes = 0
+		inb.DownloadBytes = 0
+		if err := tx.Create(&inb).Error; err != nil {
+			return err
+		}
+		restoredID = inb.ID
+		for _, c := range snap.InboundCounters {
+			c.ID = 0
+			c.InboundID = inb.ID
+			if err := tx.Create(&c).Error; err != nil {
+				return err
+			}
+		}
+		for _, rel := range snap.InboundRelays {
+			rel.ID = 0
+			rel.InboundID = inb.ID
+			if err := tx.Create(&rel).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Where("id = ?", id).Delete(&model.NodeArchive{}).Error
+	})
+	return restoredID, err
 }
 
 // DeleteNodeCascadeKeepTraffic deletes a node and its references but keeps
@@ -219,8 +317,10 @@ func (r *Repository) PurgeNodeArchive(id int64) error {
 		if err := tx.Where("id = ?", id).First(&a).Error; err != nil {
 			return normalizeNotFoundErr(err)
 		}
-		if err := tx.Where("node_id = ?", a.NodeID).Delete(&model.NodeTraffic{}).Error; err != nil {
-			return err
+		if a.Kind == "" || a.Kind == "node" {
+			if err := tx.Where("node_id = ?", a.NodeID).Delete(&model.NodeTraffic{}).Error; err != nil {
+				return err
+			}
 		}
 		return tx.Where("id = ?", id).Delete(&model.NodeArchive{}).Error
 	})

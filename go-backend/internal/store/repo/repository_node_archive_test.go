@@ -2,6 +2,7 @@ package repo
 
 import (
 	"database/sql"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,7 +59,7 @@ func seedArchiveNode(t *testing.T, r *Repository, name string) (nodeID int64, tu
 	if err := r.db.Create(&fp).Error; err != nil {
 		t.Fatalf("create forward port: %v", err)
 	}
-	k := model.NodeKernel{NodeID: nodeID, KernelType: "xray", Version: "latest", CreatedTime: now, UpdatedTime: now}
+	k := model.NodeKernel{NodeID: nodeID, KernelType: "singbox", Version: "latest", CreatedTime: now, UpdatedTime: now}
 	if err := r.db.Create(&k).Error; err != nil {
 		t.Fatalf("create kernel: %v", err)
 	}
@@ -119,6 +120,77 @@ func TestArchiveNodeCascadeKeepsTrafficAndRestoreRebuilds(t *testing.T) {
 	r.db.Where("id = ?", restoredID).First(&restored)
 	if restored.Status != 0 {
 		t.Fatalf("restored node should be offline, status=%d", restored.Status)
+	}
+}
+
+func TestArchiveInboundKeepsFullXrayConfigAndRestores(t *testing.T) {
+	r := newArchiveTestRepo(t)
+	now := time.Now().UnixMilli()
+	node := model.Node{Name: "C", Secret: "node-secret", ServerIP: "1.2.3.4", Port: "10000-20000", CreatedTime: now, Status: 1}
+	if err := r.db.Create(&node).Error; err != nil {
+		t.Fatalf("create node: %v", err)
+	}
+	nodeID := node.ID
+	k := model.NodeKernel{NodeID: nodeID, KernelType: "xray", Version: "latest", CreatedTime: now, UpdatedTime: now}
+	if err := r.db.Create(&k).Error; err != nil {
+		t.Fatalf("create kernel: %v", err)
+	}
+	inb := model.NodeInbound{
+		KernelID: k.ID, NodeID: nodeID, Name: "vmess-1", Protocol: "vmess",
+		Listen: "::", Port: 443, Transport: `{"network":"ws"}`, Security: `{"type":"tls"}`,
+		Settings:  `{"clients":[{"id":"dee45b25-396f-4593-a78b-b4d251c542a4"}]}`,
+		ShareHost: "n-ui.com", SharePort: 443, Enabled: 1, CreatedTime: now, UpdatedTime: now,
+	}
+	if err := r.db.Create(&inb).Error; err != nil {
+		t.Fatalf("create inbound: %v", err)
+	}
+	counter := model.NodeInboundCounter{InboundID: inb.ID}
+	if err := r.db.Create(&counter).Error; err != nil {
+		t.Fatalf("create counter: %v", err)
+	}
+	relay := model.NodeInboundRelay{InboundID: inb.ID, ForwardID: 77, Name: "relay-1", CreatedTime: now}
+	if err := r.db.Create(&relay).Error; err != nil {
+		t.Fatalf("create relay: %v", err)
+	}
+
+	archiveID, err := r.ArchiveInboundCascade(inb.ID, "delete")
+	if err != nil {
+		t.Fatalf("archive: %v", err)
+	}
+	var a model.NodeArchive
+	if err := r.db.Where("id = ?", archiveID).First(&a).Error; err != nil {
+		t.Fatalf("archive row: %v", err)
+	}
+	if a.Kind != "inbound" {
+		t.Fatalf("kind = %q, want inbound", a.Kind)
+	}
+	// 入站已删
+	var count int64
+	r.db.Model(&model.NodeInbound{}).Where("id = ?", inb.ID).Count(&count)
+	if count != 0 {
+		t.Fatalf("inbound should be deleted")
+	}
+
+	restoredID, err := r.RestoreInboundArchive(archiveID)
+	if err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	if restoredID <= 0 {
+		t.Fatalf("restored id = %d", restoredID)
+	}
+	var got model.NodeInbound
+	if err := r.db.Where("id = ?", restoredID).First(&got).Error; err != nil {
+		t.Fatalf("restored inbound: %v", err)
+	}
+	// 完整 xray 配置原样恢复(UUID/传输/安全/分享地址)。
+	if got.Protocol != "vmess" || !strings.Contains(got.Settings, "dee45b25") ||
+		!strings.Contains(got.Transport, "ws") || got.ShareHost != "n-ui.com" || got.SharePort != 443 {
+		t.Fatalf("config not fully restored: %+v", got)
+	}
+	var cnt int64
+	r.db.Model(&model.NodeInboundCounter{}).Where("inbound_id = ?", restoredID).Count(&cnt)
+	if cnt != 1 {
+		t.Fatalf("counter not restored: %d", cnt)
 	}
 }
 

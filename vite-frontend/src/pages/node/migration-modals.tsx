@@ -446,10 +446,23 @@ export function NodeArchiveModal({
                 className="flex items-center justify-between gap-2 rounded-lg border border-divider/60 bg-default-50/70 px-3 py-2.5 dark:bg-default-100/20"
               >
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-medium">{item.name}</div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-sm font-medium">
+                      {item.name}
+                    </span>
+                    <Chip
+                      className="shrink-0"
+                      color={item.kind === "inbound" ? "secondary" : "default"}
+                      size="sm"
+                      variant="flat"
+                    >
+                      {item.kind === "inbound" ? t("入站节点") : t("服务器")}
+                    </Chip>
+                  </div>
                   <div className="mt-0.5 text-[11px] text-default-500">
-                    {t("隧道")} {item.summary.tunnels} · {t("转发")}{" "}
-                    {item.summary.forwards} · {t("内核")} {item.summary.kernels}
+                    {"tunnels" in item.summary
+                      ? `${t("隧道")} ${item.summary.tunnels} · ${t("转发")} ${item.summary.forwards} · ${t("内核")} ${item.summary.kernels}`
+                      : `${t("入站")} ${item.summary.inbound} · ${t("计数器")} ${item.summary.counters} · ${t("中继")} ${item.summary.relays}`}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
