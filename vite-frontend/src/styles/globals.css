@@ -443,19 +443,7 @@ body {
   }
 }
 
-/* Liquid Glass Variables */
-:root {
-  --glass-bg: rgba(255, 255, 255, 0.6);
-  --glass-border: rgba(255, 255, 255, 0.8);
-  --glass-card: rgba(255, 255, 255, 0.7);
-  --glass-overlay: rgba(0, 0, 0, 0.3);
-}
-
-.dark {
-  --glass-bg: rgba(30, 30, 30, 0.6);
-  --glass-border: rgba(255, 255, 255, 0.15);
-  --glass-card: rgba(40, 40, 40, 0.6);
-}
+/* 玻璃令牌已在上方按陶纸色板定义(浅 62% 暖米白 / 深 72% 暖炭灰) */
 
 /* Default background: plain light / dark colour; custom images via
    has-custom-bg. */
@@ -505,11 +493,9 @@ body {
   background-repeat: no-repeat !important;
 }
 
-/* Subtle neutral desktop canvas tint in light mode so white cards separate cleanly */
-@media (min-width: 768px) {
-  :root:not(.dark):not(.has-custom-bg):not(.has-theme-bg) .admin-canvas {
-    background-color: #f8f9fb;
-  }
+/* 桌面内容区保持透明:池塘背景的鱼透过毛玻璃卡片可见 */
+.admin-canvas {
+  background-color: transparent;
 }
 
 @layer utilities {
@@ -532,11 +518,11 @@ body {
    outside Tailwind's layers on purpose, so they win over a part's own
    desktop utilities. */
 .h5-shell.bg-mesh-gradient {
-  background-color: var(--default-100);
+  background-color: transparent;
 }
 
 .dark .h5-shell.bg-mesh-gradient {
-  background-color: var(--background);
+  background-color: transparent;
 }
 
 .h5-shell .page-title {
