@@ -50,10 +50,10 @@
   --input: #ccc7ba;
   --ring: #b55536;
 
-  --content1: rgba(253, 252, 248, 0.78);
+  --content1: rgba(253, 252, 248, 0.62);
   --divider: rgba(48, 46, 41, 0.08);
 
-  --glass-bg: rgba(253, 252, 248, 0.78);
+  --glass-bg: rgba(253, 252, 248, 0.62);
   --glass-border: rgba(48, 46, 41, 0.08);
   --glass-shadow: 0 1px 3px rgba(48, 46, 41, 0.04), 0 12px 36px -16px rgba(48, 46, 41, 0.3);
 

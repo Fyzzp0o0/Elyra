@@ -23,7 +23,14 @@ export function PondBackdrop() {
       // 陶纸色板:页面底色与主题令牌一致(#F5F3ED / #242320)
       palette: {
         dark: { page: [36, 35, 32], pellet: [223, 150, 122] },
-        light: { page: [245, 243, 237] },
+        // 浅色:加深鱼墨与瓦片对比,让鱼在白纸卡片下依然清晰可见
+        light: {
+          page: [245, 243, 237],
+          ink: 0.62,
+          tile: [0.66, 0.92],
+          alpha: 0.96,
+          shadowAlpha: 0.32,
+        },
       },
     });
     instanceRef.current = inst;

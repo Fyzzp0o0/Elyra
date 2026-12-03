@@ -353,7 +353,7 @@ export function SelectionBar({
   const { t } = useI18n();
 
   return (
-    <div className="phone-sticky-bar sticky top-0 z-10 mb-2 flex flex-wrap items-center gap-2 border-b border-divider bg-background py-2">
+    <div className="phone-sticky-bar glass sticky top-0 z-10 mb-2 flex flex-wrap items-center gap-2 rounded-none border-b border-divider py-2">
       <span className="text-sm text-default-600">
         {t("已选 {count} 个", { count })}
       </span>
