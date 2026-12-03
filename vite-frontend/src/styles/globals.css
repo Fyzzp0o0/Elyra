@@ -422,11 +422,9 @@ body {
   background-repeat: no-repeat !important;
 }
 
-/* Subtle neutral desktop canvas tint in light mode so white cards separate cleanly */
-@media (min-width: 768px) {
-  :root:not(.dark):not(.has-custom-bg):not(.has-theme-bg) .admin-canvas {
-    background-color: #f8f9fb;
-  }
+/* 内容区保持透明:锦鲤池塘背景可见 */
+.admin-canvas {
+  background-color: transparent;
 }
 
 @layer utilities {

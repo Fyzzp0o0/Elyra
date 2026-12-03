@@ -87,7 +87,7 @@ export default function H5Layout({ children }: { children: React.ReactNode }) {
   const transition = useRouteTransition();
 
   return (
-    <div className="h5-shell flex flex-col min-h-screen bg-mesh-gradient">
+    <div className="h5-shell flex flex-col min-h-screen bg-transparent">
       {/* 顶部导航栏：与灰色页面同色，像 iOS 的大标题页 */}
       <header className="h-14 safe-top flex-shrink-0 flex items-center justify-between px-4 relative z-10">
         <div className="flex items-center gap-2">

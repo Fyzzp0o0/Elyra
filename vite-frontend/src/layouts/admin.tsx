@@ -221,7 +221,7 @@ export default function AdminLayout({
 
   return (
     <div
-      className={`desktop-shell flex bg-background ${isMobile ? "min-h-screen" : "h-screen overflow-hidden"}`}
+      className={`desktop-shell relative z-10 flex ${isMobile ? "min-h-screen" : "h-screen overflow-hidden"}`}
     >
       {/* 移动端遮罩层 */}
       {isMobile && mobileMenuVisible && (

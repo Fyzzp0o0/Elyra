@@ -17,6 +17,7 @@ import { useH5Mode } from "@/hooks/useH5Mode";
 import { SESSION_UPDATED_EVENT } from "@/utils/session";
 import { useThemeContext } from "@/themes/context";
 import { PageLoadingState } from "@/components/page-state";
+import { PondBackdrop } from "@/components/pond-backdrop";
 import { ErrorBoundary } from "@/components/error-boundary";
 
 // Pages load on first visit so the login screen does not wait for all of them.
@@ -239,7 +240,9 @@ function App() {
   // and the next page mounts (and starts loading) right away, instead of
   // after the old one has animated out.
   return (
-    <Routes location={location}>
+    <>
+      <PondBackdrop />
+      <Routes location={location}>
       <Route element={<LoginRoute />} path="/" />
       <Route
         element={
@@ -367,7 +370,8 @@ function App() {
         }
         path="*"
       />
-    </Routes>
+      </Routes>
+    </>
   );
 }
 
