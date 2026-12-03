@@ -802,13 +802,17 @@ export default function ConfigPage() {
     getSystemUpgradeProgress()
       .then((res) => {
         if (res.code !== 0 || !res.data) {
-          setUpgradeProgressError(res.msg || "读取进度失败");
+          // 面板仍在重启(nginx 502)时读不到进度:当作重启中,不报错。
+          setUpgradeRestarting(true);
           return;
         }
         const info = res.data;
         setUpgradeProgressInfo(info);
         setUpgradeRestarting(false);
-        if (info.phase === "done" || info.currentVersion === info.targetVersion) {
+        // 完成判定:①helper 已写 done;或 ②面板重启后版本已变目标版本。
+        // 用前端自己选的目标版本,不依赖重启后丢失的后端内存字段。
+        const target = systemUpgradeSelectedVersion || info.targetVersion;
+        if (info.phase === "done" || (target && info.currentVersion === target)) {
           finishUpgradeProgress();
         } else if (info.phase === "failed") {
           stopUpgradePolling();
@@ -816,7 +820,7 @@ export default function ConfigPage() {
         }
       })
       .catch(() => {
-        // 面板切换阶段进程已停:视为重启中,继续低频轮询。
+        // 面板切换阶段进程已停(nginx 502 等):视为重启中,继续轮询。
         setUpgradeRestarting(true);
       });
   };
@@ -841,7 +845,7 @@ export default function ConfigPage() {
           if (Date.now() - startedAt > 150_000) {
             stopUpgradePolling();
             setUpgradeProgressError(
-              "升级未在预期时间内完成，请检查 systemctl status elyra-panel",
+              "面板已恢复但未检测到目标版本。请刷新页面确认版本号,必要时检查 systemctl status elyra-panel",
             );
             return;
           }

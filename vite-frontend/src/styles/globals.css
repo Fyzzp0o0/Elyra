@@ -44,182 +44,182 @@
   --safe-area-top: env(safe-area-inset-top, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
 
-  --background: #f4f0e8;
-  --foreground: #2a2620;
-  --border: #d8cec0;
-  --input: #d8cec0;
-  --ring: #4e9a8c;
+  --background: #f5f3ed;
+  --foreground: #302e29;
+  --border: #dedad0;
+  --input: #ccc7ba;
+  --ring: #b55536;
 
-  --content1: rgba(255, 255, 255, 0.72);
-  --divider: rgba(23, 21, 18, 0.08);
+  --content1: rgba(253, 252, 248, 0.78);
+  --divider: rgba(48, 46, 41, 0.08);
 
-  --glass-bg: rgba(255, 255, 255, 0.72);
-  --glass-border: rgba(23, 21, 18, 0.08);
-  --glass-shadow: 0 8px 24px rgba(23, 21, 18, 0.08);
+  --glass-bg: rgba(253, 252, 248, 0.78);
+  --glass-border: rgba(48, 46, 41, 0.08);
+  --glass-shadow: 0 1px 3px rgba(48, 46, 41, 0.04), 0 12px 36px -16px rgba(48, 46, 41, 0.3);
 
-  --default-50: #fbf9f5;
-  --default-100: #f4f0e8;
-  --default-200: #e9e2d6;
-  --default-300: #d8cec0;
-  --default-400: #b0a695;
+  --default-50: #fdfcf8;
+  --default-100: #f5f3ed;
+  --default-200: #eeece5;
+  --default-300: #e5dfd3;
+  --default-400: #b5ab99;
   --default-500: #8c8272;
-  --default-600: #6e665a;
-  --default-700: #575043;
-  --default-800: #3e3a32;
-  --default-900: #2a2620;
+  --default-600: #6b665d;
+  --default-700: #524f47;
+  --default-800: #3a3832;
+  --default-900: #302e29;
 
-  --primary-50: #eef7f5;
-  --primary-100: #d8ece7;
-  --primary-200: #b5dbd2;
-  --primary-300: #8bc3b6;
-  --primary-400: #63ac9c;
-  --primary-500: #4e9a8c;
-  --primary-600: #3d7d72;
-  --primary-700: #31645c;
-  --primary-800: #285049;
-  --primary-900: #1f3d38;
+  --primary-50: #fbf0ea;
+  --primary-100: #f6ded2;
+  --primary-200: #edc0a9;
+  --primary-300: #e2a083;
+  --primary-400: #ce7a59;
+  --primary-500: #b55536;
+  --primary-600: #9f4a2c;
+  --primary-700: #833d25;
+  --primary-800: #69321f;
+  --primary-900: #4e271a;
 
-  --secondary-50: #fbf9f5;
-  --secondary-100: #f4f0e8;
-  --secondary-200: #e9e2d6;
-  --secondary-300: #d8cec0;
-  --secondary-400: #b0a695;
+  --secondary-50: #fdfcf8;
+  --secondary-100: #f5f3ed;
+  --secondary-200: #eeece5;
+  --secondary-300: #e5dfd3;
+  --secondary-400: #b5ab99;
   --secondary-500: #8c8272;
-  --secondary-600: #6e665a;
-  --secondary-700: #575043;
-  --secondary-800: #3e3a32;
-  --secondary-900: #2a2620;
+  --secondary-600: #6b665d;
+  --secondary-700: #524f47;
+  --secondary-800: #3a3832;
+  --secondary-900: #302e29;
 
-  --danger-50: #fcf3f1;
-  --danger-100: #f8e2de;
-  --danger-200: #f0c6be;
-  --danger-300: #e3a293;
-  --danger-400: #d6826f;
-  --danger-500: #c96b5b;
-  --danger-600: #a85346;
-  --danger-700: #874338;
-  --danger-800: #6b362e;
-  --danger-900: #4e2823;
+  --danger-50: #fcf2f0;
+  --danger-100: #f7ddda;
+  --danger-200: #efbcb6;
+  --danger-300: #e4978f;
+  --danger-400: #d56963;
+  --danger-500: #b7403d;
+  --danger-600: #9f3635;
+  --danger-700: #822c2c;
+  --danger-800: #672423;
+  --danger-900: #4c1c1b;
 
-  --success-50: #f2f8f1;
-  --success-100: #e2f0e0;
-  --success-200: #c6e0c3;
-  --success-300: #a2cc9d;
-  --success-400: #7fb979;
-  --success-500: #6fa86b;
-  --success-600: #558a52;
-  --success-700: #446f42;
-  --success-800: #375a36;
-  --success-900: #2a452a;
+  --success-50: #f2f6f1;
+  --success-100: #e2ebe0;
+  --success-200: #c6d7c3;
+  --success-300: #a3bf9e;
+  --success-400: #7da377;
+  --success-500: #668373;
+  --success-600: #546b5f;
+  --success-700: #44564c;
+  --success-800: #37453e;
+  --success-900: #2b352f;
 
-  --warning-50: #fbf6ec;
-  --warning-100: #f5ead3;
-  --warning-200: #ead5a8;
-  --warning-300: #debc7b;
-  --warning-400: #d1ac62;
-  --warning-500: #c9a25b;
-  --warning-600: #a48348;
-  --warning-700: #83683a;
-  --warning-800: #67522f;
-  --warning-900: #4c3d24;
+  --warning-50: #fbf5ea;
+  --warning-100: #f6e8cd;
+  --warning-200: #edd2a0;
+  --warning-300: #e0b876;
+  --warning-400: #d2a059;
+  --warning-500: #b18b43;
+  --warning-600: #977437;
+  --warning-700: #7a5d2d;
+  --warning-800: #604925;
+  --warning-900: #48371c;
 
-  --primary: #4e9a8c;
-  --primary-foreground: #ffffff;
-  --secondary: #575043;
+  --primary: #b55536;
+  --primary-foreground: #fffaf5;
+  --secondary: #524f47;
   --secondary-foreground: #ffffff;
-  --danger: #c96b5b;
-  --success: #6fa86b;
-  --warning: #c9a25b;
+  --danger: #b7403d;
+  --success: #668373;
+  --warning: #b18b43;
 }
 /* ── Elyra Pond 主题令牌:暖黑(深色) ─────────────────────────── */
 .dark {
   color-scheme: dark;
-  --background: #171512;
-  --foreground: #ede6dc;
-  --border: rgba(255, 255, 255, 0.1);
-  --input: rgba(255, 255, 255, 0.12);
-  --ring: #4e9a8c;
+  --background: #242320;
+  --foreground: #ece9e1;
+  --border: #48463e;
+  --input: #615b50;
+  --ring: #df967a;
 
-  --content1: rgba(255, 255, 255, 0.045);
-  --divider: rgba(255, 255, 255, 0.1);
+  --content1: rgba(45, 44, 40, 0.72);
+  --divider: rgba(255, 255, 255, 0.07);
 
-  --glass-bg: rgba(255, 255, 255, 0.045);
-  --glass-border: rgba(255, 255, 255, 0.1);
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+  --glass-bg: rgba(45, 44, 40, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.07);
+  --glass-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 16px 44px -16px rgba(0, 0, 0, 0.55);
 
-  --default-50: #1e1b17;
-  --default-100: #26221d;
-  --default-200: #312c25;
-  --default-300: #453f35;
-  --default-400: #6e665a;
+  --default-50: #2d2c28;
+  --default-100: #35342f;
+  --default-200: #3d3b35;
+  --default-300: #4b4941;
+  --default-400: #615b50;
   --default-500: #8c8272;
-  --default-600: #a89f92;
-  --default-700: #c3bbad;
-  --default-800: #d8d1c4;
-  --default-900: #ede6dc;
+  --default-600: #b2ab9e;
+  --default-700: #c9c3b6;
+  --default-800: #ddd7cb;
+  --default-900: #ece9e1;
 
-  --primary-50: #14211e;
-  --primary-100: #1a2c28;
-  --primary-200: #223a34;
-  --primary-300: #2e4e45;
-  --primary-400: #3d6b60;
-  --primary-500: #4e9a8c;
-  --primary-600: #5fb3a3;
-  --primary-700: #77c7b8;
-  --primary-800: #9ed9ce;
-  --primary-900: #c8eae3;
+  --primary-50: #3a2c25;
+  --primary-100: #4a352b;
+  --primary-200: #5d4031;
+  --primary-300: #7a4f3a;
+  --primary-400: #a96a4c;
+  --primary-500: #df967a;
+  --primary-600: #e8a98f;
+  --primary-700: #efb79d;
+  --primary-800: #f6d2c2;
+  --primary-900: #fbeae3;
 
-  --secondary-50: #1e1b17;
-  --secondary-100: #26221d;
-  --secondary-200: #312c25;
-  --secondary-300: #453f35;
-  --secondary-400: #6e665a;
+  --secondary-50: #2d2c28;
+  --secondary-100: #35342f;
+  --secondary-200: #3d3b35;
+  --secondary-300: #4b4941;
+  --secondary-400: #615b50;
   --secondary-500: #8c8272;
-  --secondary-600: #a89f92;
-  --secondary-700: #c3bbad;
-  --secondary-800: #d8d1c4;
-  --secondary-900: #ede6dc;
+  --secondary-600: #b2ab9e;
+  --secondary-700: #c9c3b6;
+  --secondary-800: #ddd7cb;
+  --secondary-900: #ece9e1;
 
-  --danger-50: #2e1d1a;
-  --danger-100: #3a2320;
-  --danger-200: #4d2b26;
-  --danger-300: #69372f;
-  --danger-400: #8a453a;
-  --danger-500: #c96b5b;
-  --danger-600: #d6826f;
-  --danger-700: #e3a293;
-  --danger-800: #f0c6be;
-  --danger-900: #f8e2de;
+  --danger-50: #3a2423;
+  --danger-100: #4a2b29;
+  --danger-200: #5d3431;
+  --danger-300: #7a423d;
+  --danger-400: #a9584e;
+  --danger-500: #e68b85;
+  --danger-600: #eba09a;
+  --danger-700: #f1b7b2;
+  --danger-800: #f7d3cf;
+  --danger-900: #fbeae8;
 
-  --success-50: #1b241a;
-  --success-100: #22301f;
-  --success-200: #2c4027;
-  --success-300: #395630;
-  --success-400: #4a703e;
-  --success-500: #6fa86b;
-  --success-600: #7fb979;
-  --success-700: #a2cc9d;
-  --success-800: #c6e0c3;
-  --success-900: #e2f0e0;
+  --success-50: #242b27;
+  --success-100: #2c362f;
+  --success-200: #36453a;
+  --success-300: #455a48;
+  --success-400: #5b7258;
+  --success-500: #8faf98;
+  --success-600: #a5c2ae;
+  --success-700: #bcd4c3;
+  --success-800: #d5e5d9;
+  --success-900: #ebf3ee;
 
-  --warning-50: #2a2416;
-  --warning-100: #362e1a;
-  --warning-200: #473c22;
-  --warning-300: #5e4d2b;
-  --warning-400: #7a6336;
-  --warning-500: #c9a25b;
-  --warning-600: #d1ac62;
-  --warning-700: #debc7b;
-  --warning-800: #ead5a8;
-  --warning-900: #f5ead3;
+  --warning-50: #332c1e;
+  --warning-100: #403624;
+  --warning-200: #4f422b;
+  --warning-300: #665534;
+  --warning-400: #80693d;
+  --warning-500: #ccaf76;
+  --warning-600: #d9c08d;
+  --warning-700: #e5d1a6;
+  --warning-800: #efe2c2;
+  --warning-900: #f8f1df;
 
-  --primary: #4e9a8c;
-  --primary-foreground: #0f1513;
-  --secondary: #a89f92;
-  --secondary-foreground: #171512;
-  --danger: #d6826f;
-  --success: #7fb979;
-  --warning: #d1ac62;
+  --primary: #df967a;
+  --primary-foreground: #251b16;
+  --secondary: #b2ab9e;
+  --secondary-foreground: #242320;
+  --danger: #e68b85;
+  --success: #8faf98;
+  --warning: #ccaf76;
 }
 
 
@@ -234,6 +234,13 @@
 
 body {
   font-feature-settings: "ss01" on, "cv01" on;
+}
+
+/* 陶纸特征:衬线标题 */
+h1, h2, h3, .font-serif-heading {
+  font-family: "Georgia", "Times New Roman", "Songti SC", "STSong", "SimSun",
+    serif;
+  letter-spacing: 0.01em;
 }
 
 html,

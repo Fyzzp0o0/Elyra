@@ -94,20 +94,21 @@ export function PondBackdrop() {
 
       ctx.clearRect(0, 0, width, height);
 
-      // 水色渐变基底(主题决定深浅,毛玻璃卡片浮于其上)
+      // 水色渐变基底(陶纸色调和,深浅两档)
       const grad = ctx.createLinearGradient(0, 0, width, height);
       if (dark) {
-        grad.addColorStop(0, "#1c2e2a");
-        grad.addColorStop(1, "#16211e");
+        grad.addColorStop(0, "#242320");
+        grad.addColorStop(1, "#1f201d");
       } else {
-        grad.addColorStop(0, "#dfe9e4");
-        grad.addColorStop(1, "#cfe0da");
+        grad.addColorStop(0, "#f5f3ed");
+        grad.addColorStop(1, "#edeae0");
       }
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, width, height);
 
-      const ink = dark ? "rgba(94,179,163," : "rgba(61,125,114,";
-      const inkWeak = dark ? "rgba(94,179,163,0.10)" : "rgba(61,125,114,0.10)";
+      // 锦鲤:陶土橙/琥珀,深浅两套
+      const ink = dark ? "rgba(223,150,122," : "rgba(181,85,54,";
+      const inkWeak = dark ? "rgba(223,150,122,0.09)" : "rgba(181,85,54,0.08)";
 
       // 水纹流(字符波)
       ctx.font = "11px 'Geist Mono', monospace";
