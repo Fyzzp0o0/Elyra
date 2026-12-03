@@ -458,6 +458,10 @@ stage_panel_files() {
   local tmp
   tmp="$(mktemp -d)"
 
+  # 更新路径不会走 prepare_panel_dirs,这里自建临时前端目录。
+  rm -rf "$DEPLOY_DIR/web.new"
+  mkdir -p "$DEPLOY_DIR/web.new"
+
   download_and_verify "$version" "paneld-linux-${arch}" "$tmp/paneld"
   chmod 0755 "$tmp/paneld"
   # 4.2.2 起前端资产改名 elyra-frontend.tar.gz;旧版本沿用 flyx 名。
