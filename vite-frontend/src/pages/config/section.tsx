@@ -108,17 +108,16 @@ export function ConfigSection({
 }
 
 /** 2-column balanced grid on desktop; flat stack inside the phone's inset group. */
+/** 合并模式:分组内所有卡片并入同一个模块。 */
+export const ConfigCardMergedContext = createContext(false);
+
 export function ConfigCardGrid({ children }: { children: React.ReactNode }) {
-  const { mode } = useContext(ConfigLayoutContext);
-
-  if (mode === "stack") {
-    return <div className="space-y-4">{children}</div>;
-  }
-
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-      {children}
-    </div>
+    <ConfigCardMergedContext.Provider value={true}>
+      <div className="overflow-hidden rounded-2xl border border-divider bg-content1">
+        {children}
+      </div>
+    </ConfigCardMergedContext.Provider>
   );
 }
 
@@ -135,6 +134,25 @@ export function ConfigCard({
   children: React.ReactNode;
 }) {
   const { mode } = useContext(ConfigLayoutContext);
+  const merged = useContext(ConfigCardMergedContext);
+
+  if (merged) {
+    return (
+      <div className="border-b border-divider/70 px-5 py-4 last:border-b-0 sm:px-6">
+        {title && (
+          <div className="mb-3">
+            <p className="text-[13px] font-semibold text-foreground">
+              {title}
+            </p>
+            {description && (
+              <p className="mt-0.5 text-xs text-default-500">{description}</p>
+            )}
+          </div>
+        )}
+        <div className="space-y-4">{children}</div>
+      </div>
+    );
+  }
 
   if (mode === "stack") {
     return (

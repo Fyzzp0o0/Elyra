@@ -1326,7 +1326,7 @@ export default function ConfigPage() {
     switch (item.type) {
       case "bg_image":
         return (
-          <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2">
             <div className="lg:col-span-2">
               {renderBgImageUploader("app_bg_image", "默认背景")}
             </div>
@@ -1623,7 +1623,7 @@ export default function ConfigPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2">
           {BACKUP_TYPE_OPTIONS.map((option) => {
             const isSelected = selectedTypes.includes(option.value);
 
