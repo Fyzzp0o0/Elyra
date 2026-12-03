@@ -626,7 +626,7 @@ function Editor({
       </ModalHeader>
       {/* A steady height, so switching pages doesn't resize the dialog. */}
       <ModalBody className="min-h-[min(65vh,34rem)] space-y-4">
-        <div className="sticky top-0 z-10 -mx-1 bg-background px-1 pb-2 pt-0.5">
+        <div className="glass sticky top-0 z-10 -mx-1 rounded-none px-1 pb-2 pt-0.5">
           <EditorTabs
             tabs={[
               { key: "basic", label: "基本" },

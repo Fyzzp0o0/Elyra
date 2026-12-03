@@ -200,6 +200,7 @@ export function PageToolbar({
   placeholder,
   children,
   more,
+  extra,
   primary,
 }: {
   search?: string;
@@ -209,6 +210,8 @@ export function PageToolbar({
   children?: React.ReactNode;
   /** Secondary actions, behind a "更多" menu. */
   more?: PageAction[];
+  /** Visible secondary buttons, right of the filters, before 更多. */
+  extra?: PageAction[];
   /**
    * The main action, for a tab inside a page whose header holds no
    * action of its own.
@@ -217,6 +220,7 @@ export function PageToolbar({
 }) {
   const { t } = useI18n();
   const actions = (more ?? []).filter(Boolean);
+  const extras = (extra ?? []).filter(Boolean);
   const resolvedPlaceholder = placeholder ?? t("搜索");
 
   return (
@@ -225,7 +229,7 @@ export function PageToolbar({
         // With a main action too, the search gets a row of its own on a
         // phone instead of shrinking to its icon.
         <label
-          className={`page-search flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border border-divider px-2.5 transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20 sm:max-w-xs ${primary ? "basis-full sm:basis-auto" : ""}`}
+          className={`page-search flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border border-divider px-2.5 transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20 sm:max-w-[260px] ${primary ? "basis-full sm:basis-auto" : ""}`}
         >
           <Search className="h-4 w-4 shrink-0 text-default-400" />
           <input
@@ -250,6 +254,20 @@ export function PageToolbar({
       )}
       {children}
       <div className="ml-auto flex shrink-0 items-center gap-2">
+        {extras.map((a) => (
+          <Button
+            key={a.key}
+            className="shrink-0 gap-1.5"
+            color="default"
+            isDisabled={a.disabled}
+            size="sm"
+            startContent={a.icon}
+            variant="bordered"
+            onPress={a.onPress}
+          >
+            {a.label}
+          </Button>
+        ))}
         {actions.length > 0 && (
           <Dropdown placement="bottom-end">
             <DropdownTrigger>

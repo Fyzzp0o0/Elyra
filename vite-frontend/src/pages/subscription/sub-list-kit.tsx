@@ -146,7 +146,7 @@ export function SubSummaryStrip({
   return (
     <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-divider bg-divider lg:grid-cols-4">
       <button
-        className={`bg-background px-4 py-3 text-left transition-colors hover:bg-default-50/80 dark:hover:bg-default-100/20 ${
+        className={`bg-content1 px-4 py-3 text-left transition-colors hover:bg-default-50/80 dark:hover:bg-default-100/20 ${
           statusFilter === "active"
             ? "ring-1 ring-inset ring-foreground/20"
             : ""
@@ -171,7 +171,7 @@ export function SubSummaryStrip({
       </button>
 
       <button
-        className={`bg-background px-4 py-3 text-left transition-colors hover:bg-default-50/80 dark:hover:bg-default-100/20 ${
+        className={`bg-content1 px-4 py-3 text-left transition-colors hover:bg-default-50/80 dark:hover:bg-default-100/20 ${
           statusFilter === "expiring"
             ? "ring-1 ring-inset ring-amber-500/40"
             : ""
@@ -206,7 +206,7 @@ export function SubSummaryStrip({
       </button>
 
       <button
-        className={`bg-background px-4 py-3 text-left transition-colors hover:bg-default-50/80 dark:hover:bg-default-100/20 ${
+        className={`bg-content1 px-4 py-3 text-left transition-colors hover:bg-default-50/80 dark:hover:bg-default-100/20 ${
           statusFilter === "issue" ? "ring-1 ring-inset ring-rose-500/40" : ""
         }`}
         type="button"
@@ -236,7 +236,7 @@ export function SubSummaryStrip({
         </div>
       </button>
 
-      <div className="bg-background px-4 py-3">
+      <div className="bg-content1 px-4 py-3">
         <div className="text-xs text-default-400">
           {isFiltered ? t("当前筛选流量") : t("累计流量")}
         </div>
@@ -347,7 +347,7 @@ export function SubFilterBar({
             aria-pressed={viewMode === "grouped"}
             className={`inline-flex h-6 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors ${
               viewMode === "grouped"
-                ? "bg-background text-foreground shadow-xs"
+                ? "bg-content1 text-foreground shadow-xs"
                 : "text-default-500 hover:text-foreground"
             }`}
             type="button"
@@ -360,7 +360,7 @@ export function SubFilterBar({
             aria-pressed={viewMode === "flat"}
             className={`inline-flex h-6 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors ${
               viewMode === "flat"
-                ? "bg-background text-foreground shadow-xs"
+                ? "bg-content1 text-foreground shadow-xs"
                 : "text-default-500 hover:text-foreground"
             }`}
             type="button"
@@ -429,7 +429,7 @@ export function SubFilterBar({
           {groups.length > 0 && (
             <select
               aria-label={t("按节点组筛选")}
-              className="h-7 max-w-[11rem] rounded-md border border-divider bg-background px-2 text-xs text-foreground outline-none focus:border-ring"
+              className="h-7 max-w-[11rem] rounded-md border border-divider bg-content1 px-2 text-xs text-foreground outline-none focus:border-ring"
               value={groupFilter}
               onChange={(e) => onGroupFilter(Number(e.target.value))}
             >
@@ -444,7 +444,7 @@ export function SubFilterBar({
 
           <select
             aria-label={t("排序方式")}
-            className="h-7 rounded-md border border-divider bg-background px-2 text-xs text-foreground outline-none focus:border-ring"
+            className="h-7 rounded-md border border-divider bg-content1 px-2 text-xs text-foreground outline-none focus:border-ring"
             value={sortBy}
             onChange={(e) => onSortBy(e.target.value as SubSortBy)}
           >
@@ -748,7 +748,7 @@ export function SubRowItem({
   return (
     <div
       ref={setNodeRef}
-      className={`group flex items-center gap-2.5 bg-background px-3 py-3 transition-colors hover:bg-default-50/80 dark:hover:bg-default-100/25 ${
+      className={`group flex items-center gap-2.5 bg-content1 px-3 py-3 transition-colors hover:bg-default-50/80 dark:hover:bg-default-100/25 ${
         isDragging
           ? "relative z-20 rounded-lg shadow-md ring-1 ring-divider"
           : ""
@@ -1004,7 +1004,7 @@ export function SubGroupSection({
   );
 
   return (
-    <section className="overflow-hidden rounded-xl border border-divider bg-background">
+    <section className="overflow-hidden rounded-xl border border-divider bg-content1">
       <div className="flex items-center justify-between gap-2 bg-default-50/70 px-3.5 py-2.5 dark:bg-default-50/20">
         <button
           aria-expanded={!collapsed}
@@ -1107,7 +1107,7 @@ export function TagEditorInput({
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-divider bg-background px-2.5 py-2 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-divider bg-content1 px-2.5 py-2 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20">
         {value.map((tag) => (
           <span
             key={tag}

@@ -62,7 +62,7 @@ function DialogContent({
         className={cn(
           "fixed left-[50%] top-[50%] z-50 w-[calc(100%-2rem)] sm:w-full max-w-lg translate-x-[-50%] translate-y-[-50%] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-1",
           "flex flex-col shadow-2xl",
-          "rounded-xl border border-divider bg-content1 text-foreground",
+          "glass rounded-2xl text-foreground",
           className,
         )}
         data-slot="dialog-content"

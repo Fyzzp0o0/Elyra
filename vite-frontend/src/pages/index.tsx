@@ -264,7 +264,7 @@ export default function IndexPage() {
   };
 
   return (
-    <div className="relative flex flex-col min-h-screen bg-mesh-gradient overflow-hidden">
+    <div className="relative flex flex-col min-h-screen bg-transparent overflow-hidden">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(120,120,120,0.08),transparent_60%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.05),transparent_55%)]"

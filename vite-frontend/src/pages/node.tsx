@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   List,
   Table2,
+  Trash2,
 } from "lucide-react";
 import {
   DndContext,
@@ -1942,9 +1943,12 @@ export default function NodePage({
               disabled: displayNodes.length === 0,
               onPress: toggleSelectMode,
             },
+          ]}
+          extra={[
             {
               key: "archive",
               label: tr("节点回收站"),
+              icon: <Trash2 className="h-3.5 w-3.5" />,
               onPress: () => setArchiveModalOpen(true),
             },
           ]}
