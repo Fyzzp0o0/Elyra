@@ -460,8 +460,13 @@ stage_panel_files() {
 
   download_and_verify "$version" "paneld-linux-${arch}" "$tmp/paneld"
   chmod 0755 "$tmp/paneld"
-  download_and_verify "$version" "flyx-frontend.tar.gz" "$tmp/flyx-frontend.tar.gz"
-  tar -xzf "$tmp/flyx-frontend.tar.gz" -C "$DEPLOY_DIR/web.new"
+  # 4.2.2 起前端资产改名 elyra-frontend.tar.gz;旧版本沿用 flyx 名。
+  local frontend_asset="elyra-frontend.tar.gz"
+  if ! curl -fsIL --connect-timeout 10 "$(release_asset_url "$version" "$frontend_asset")" >/dev/null 2>&1; then
+    frontend_asset="flyx-frontend.tar.gz"
+  fi
+  download_and_verify "$version" "$frontend_asset" "$tmp/frontend.tar.gz"
+  tar -xzf "$tmp/frontend.tar.gz" -C "$DEPLOY_DIR/web.new"
   if [[ ! -f "$DEPLOY_DIR/web.new/index.html" ]]; then
     echo "❌ 前端包内容无效（缺少 index.html）" >&2
     rm -rf "$tmp"
@@ -483,9 +488,9 @@ stage_panel_files() {
 # 数据库配置
 prepare_postgres() {
   local db_user db_pass db_name
-  db_user="${POSTGRES_USER:-flyx_panel}"
+  db_user="${POSTGRES_USER:-elyra_panel}"
   db_pass="${POSTGRES_PASSWORD:-$(generate_random 24)}"
-  db_name="${POSTGRES_DB:-flyx_panel}"
+  db_name="${POSTGRES_DB:-elyra_panel}"
 
   if ! command -v psql >/dev/null 2>&1; then
     echo "📦 安装 PostgreSQL ..."
@@ -738,10 +743,10 @@ uninstall_panel() {
     echo "ℹ️  已保留部署目录: $DEPLOY_DIR"
   fi
 
-  read -r -p "删除 PostgreSQL 数据库（flyx_panel）吗？(y/N): " db_confirm || db_confirm=""
+  read -r -p "删除 PostgreSQL 数据库（elyra_panel）吗？(y/N): " db_confirm || db_confirm=""
   if [[ "$db_confirm" == "y" || "$db_confirm" == "Y" ]] && command -v psql >/dev/null 2>&1; then
-    sudo -u postgres dropdb --if-exists flyx_panel
-    sudo -u postgres dropuser --if-exists flyx_panel
+    sudo -u postgres dropdb --if-exists elyra_panel
+    sudo -u postgres dropuser --if-exists elyra_panel
     echo "🗑️  已删除数据库"
   fi
 

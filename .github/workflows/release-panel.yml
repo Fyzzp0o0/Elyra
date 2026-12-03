@@ -154,16 +154,16 @@ jobs:
 
       - name: Pack the dist bundle
         run: |
-          tar -czf flyx-frontend.tar.gz -C vite-frontend/dist .
-          sha256sum flyx-frontend.tar.gz > flyx-frontend.tar.gz.sha256
+          tar -czf elyra-frontend.tar.gz -C vite-frontend/dist .
+          sha256sum elyra-frontend.tar.gz > elyra-frontend.tar.gz.sha256
 
       - name: Upload frontend bundle
         uses: actions/upload-artifact@v6
         with:
           name: frontend-dist
           path: |
-            ./flyx-frontend.tar.gz
-            ./flyx-frontend.tar.gz.sha256
+            ./elyra-frontend.tar.gz
+            ./elyra-frontend.tar.gz.sha256
           retention-days: 1
 
   create-release:
@@ -249,9 +249,9 @@ jobs:
           gh release upload "${VERSION}" ./artifacts/paneld-linux-arm64.sha256.sig --clobber
 
           echo "📤 上传前端静态包..."
-          gh release upload "${VERSION}" ./artifacts/flyx-frontend.tar.gz --clobber
-          gh release upload "${VERSION}" ./artifacts/flyx-frontend.tar.gz.sha256 --clobber
-          gh release upload "${VERSION}" ./artifacts/flyx-frontend.tar.gz.sha256.sig --clobber
+          gh release upload "${VERSION}" ./artifacts/elyra-frontend.tar.gz --clobber
+          gh release upload "${VERSION}" ./artifacts/elyra-frontend.tar.gz.sha256 --clobber
+          gh release upload "${VERSION}" ./artifacts/elyra-frontend.tar.gz.sha256.sig --clobber
 
           echo "📤 上传安装脚本..."
           gh release upload "${VERSION}" ./artifacts/panel_install.sh --clobber

@@ -687,7 +687,7 @@ func TestSystemUpgradeFullFlowWritesNewFilesAndStartsHelper(t *testing.T) {
 	if startedScript != filepath.Join(dir, "upgrade.sh") {
 		t.Fatalf("helper started with %q, want %q", startedScript, filepath.Join(dir, "upgrade.sh"))
 	}
-	if !strings.HasPrefix(startedUnit, "flyx-panel-upgrade-") {
+	if !strings.HasPrefix(startedUnit, "elyra-panel-upgrade-") {
 		t.Fatalf("helper unit = %q", startedUnit)
 	}
 }

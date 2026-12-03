@@ -22,10 +22,13 @@ import (
 )
 
 const (
-	panelDeployDirEnv          = "PANEL_DEPLOY_DIR"
-	panelServiceUnitEnv        = "FLYX_PANEL_SERVICE"
-	defaultPanelDeployDir      = "/opt/flyx-panel"
-	defaultPanelServiceUnit    = "flyx-panel"
+	panelDeployDirEnv       = "PANEL_DEPLOY_DIR"
+	panelServiceUnitEnv     = "FLYX_PANEL_SERVICE"
+	defaultPanelDeployDir   = "/opt/elyra-panel"
+	defaultPanelServiceUnit = "elyra-panel"
+	// 旧部署(Elyra 4.2.2 之前)仍使用这些路径,检测到则沿用。
+	legacyPanelDeployDir       = "/opt/flyx-panel"
+	legacyPanelServiceUnit     = "flyx-panel"
 	maxSystemUpgradeAssetBytes = 256 << 20 // binaries and frontend tarballs
 	systemUpgradeMessage       = "升级 helper 已启动，面板服务将短暂重启"
 	systemUpgradeConflictError = "已有面板升级任务执行中"
@@ -119,12 +122,24 @@ func newSystemUpgradeExecutor() *systemUpgradeExecutor {
 	deployDir := strings.TrimSpace(os.Getenv(panelDeployDirEnv))
 	if deployDir == "" {
 		deployDir = defaultPanelDeployDir
+		// 4.2.2 之前的面板部署在旧目录:检测到旧目录(且新目录不存在)则沿用。
+		if !pathExists(defaultPanelDeployDir) && pathExists(legacyPanelDeployDir) {
+			deployDir = legacyPanelDeployDir
+		}
 	}
 	serviceUnit := strings.TrimSpace(config.IdentityEnv(panelServiceUnitEnv, ""))
 	if serviceUnit == "" {
 		serviceUnit = defaultPanelServiceUnit
+		if deployDir == legacyPanelDeployDir {
+			serviceUnit = legacyPanelServiceUnit
+		}
 	}
 	return &systemUpgradeExecutor{deployDir: deployDir, serviceUnit: serviceUnit}
+}
+
+func pathExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 func currentPanelVersion() string {
@@ -201,7 +216,10 @@ func (e *systemUpgradeExecutor) backendAssetName() string {
 	}
 }
 
-const frontendAssetName = "flyx-frontend.tar.gz"
+const frontendAssetName = "elyra-frontend.tar.gz"
+
+// legacyFrontendAssetName is the asset name used by releases before 4.2.2.
+const legacyFrontendAssetName = "flyx-frontend.tar.gz"
 
 // healthURL derives the backend health endpoint the helper probes from the
 // BACKEND_PORT entry of .env (a bare port, or a host:port listen address).
@@ -598,6 +616,13 @@ func (h *Handler) verifyReleaseChecksum(version, filename string, data []byte) e
 
 // downloadAndVerifyAsset downloads an asset and its published checksum, and
 // verifies the two match.
+// tryLegacyFrontendAsset reports whether the target release carries the
+// legacy frontend asset name (releases before 4.2.2); nil means it does.
+func (h *Handler) tryLegacyFrontendAsset(version string) error {
+	_, err := h.downloadReleaseAsset(version, legacyFrontendAssetName+".sha256")
+	return err
+}
+
 func (h *Handler) downloadAndVerifyAsset(version, filename string) ([]byte, error) {
 	data, err := h.downloadReleaseAsset(version, filename)
 	if err != nil {
@@ -783,8 +808,16 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 	}
 	frontendData, err := h.downloadAndVerifyAsset(version, frontendAssetName)
 	if err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
+		// 4.2.2 之前的 release 资产仍叫 flyx-frontend.tar.gz。
+		if legacyErr := h.tryLegacyFrontendAsset(version); legacyErr != nil {
+			response.WriteJSON(w, response.Err(-2, err.Error()))
+			return
+		}
+		frontendData, err = h.downloadAndVerifyAsset(version, legacyFrontendAssetName)
+		if err != nil {
+			response.WriteJSON(w, response.Err(-2, err.Error()))
+			return
+		}
 	}
 
 	binaryPath := exec.binaryPath()
@@ -868,7 +901,7 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	helperUnit := fmt.Sprintf("flyx-panel-upgrade-%d", time.Now().Unix())
+	helperUnit := fmt.Sprintf("elyra-panel-upgrade-%d", time.Now().Unix())
 	startedUnit, err := systemUpgradeStartHelper(r.Context(), helperUnit, exec.upgradeScriptPath())
 	if err != nil {
 		rollback()

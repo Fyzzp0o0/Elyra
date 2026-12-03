@@ -377,7 +377,7 @@ func themeGithubRequest(ctx context.Context, url, accept string) (*http.Response
 		return nil, err
 	}
 	req.Header.Set("Accept", accept)
-	req.Header.Set("User-Agent", "flyx-panel")
+	req.Header.Set("User-Agent", "elyra-panel")
 	return statusThemeHTTP.Do(req)
 }
 
