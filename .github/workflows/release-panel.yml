@@ -156,6 +156,10 @@ jobs:
         run: |
           tar -czf elyra-frontend.tar.gz -C vite-frontend/dist .
           sha256sum elyra-frontend.tar.gz > elyra-frontend.tar.gz.sha256
+          # 兼容旧版面板(4.2.1 及更早)的自升级:它们按旧名
+          # flyx-frontend.tar.gz 下载,新 release 同时携带同内容副本。
+          cp elyra-frontend.tar.gz flyx-frontend.tar.gz
+          cp elyra-frontend.tar.gz.sha256 flyx-frontend.tar.gz.sha256
 
       - name: Upload frontend bundle
         uses: actions/upload-artifact@v6
@@ -164,6 +168,8 @@ jobs:
           path: |
             ./elyra-frontend.tar.gz
             ./elyra-frontend.tar.gz.sha256
+            ./flyx-frontend.tar.gz
+            ./flyx-frontend.tar.gz.sha256
           retention-days: 1
 
   create-release:
@@ -252,6 +258,10 @@ jobs:
           gh release upload "${VERSION}" ./artifacts/elyra-frontend.tar.gz --clobber
           gh release upload "${VERSION}" ./artifacts/elyra-frontend.tar.gz.sha256 --clobber
           gh release upload "${VERSION}" ./artifacts/elyra-frontend.tar.gz.sha256.sig --clobber
+          # 旧名副本:老版本面板自升级按 flyx-frontend.tar.gz 下载。
+          gh release upload "${VERSION}" ./artifacts/flyx-frontend.tar.gz --clobber
+          gh release upload "${VERSION}" ./artifacts/flyx-frontend.tar.gz.sha256 --clobber
+          gh release upload "${VERSION}" ./artifacts/flyx-frontend.tar.gz.sha256.sig --clobber
 
           echo "📤 上传安装脚本..."
           gh release upload "${VERSION}" ./artifacts/panel_install.sh --clobber
