@@ -16,31 +16,6 @@ import { loadFlagFont } from "@/utils/flags";
 initThemeSystem();
 loadFlagFont();
 
-// 池塘背景:与面板同款 ascii-pond 引擎,探针页全站游鱼。
-const pondHost = document.createElement("div");
-Object.assign(pondHost.style, {
-  position: "fixed",
-  inset: "0",
-  zIndex: "0",
-  pointerEvents: "none",
-} as Partial<CSSStyleDeclaration>);
-document.body.prepend(pondHost);
-import("@/pond/pond.js").then(({ mount }) => {
-  const isLight = !document.documentElement.classList.contains("dark");
-  const inst = mount(pondHost, {
-    theme: isLight ? "light" : "dark",
-    palette: {
-      dark: { page: [36, 35, 32] },
-      light: { page: [245, 243, 237] },
-    },
-  });
-  // 主题切换(状态页内切换深浅)时同步鱼塘配色。
-  const observer = new MutationObserver(() => {
-    inst.setTheme(!document.documentElement.classList.contains("dark"));
-  });
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-});
-
 // The charts (recharts) load only on a node's page.
 const NodeDetail = lazy(() => import("./node-detail"));
 

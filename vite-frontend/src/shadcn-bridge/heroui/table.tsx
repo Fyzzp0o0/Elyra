@@ -64,7 +64,7 @@ export function TableHeader({
   );
 
   return (
-    <thead className={cn("border-b border-divider text-[11px] uppercase tracking-wide text-default-500", className)} {...props}>
+    <thead className={cn("border-b border-divider", className)} {...props}>
       {hasRow ? children : <TableRow>{children}</TableRow>}
     </thead>
   );
@@ -185,7 +185,7 @@ export const TableRow = React.forwardRef<
     <tr
       ref={ref}
       className={cn(
-        "border-b border-divider/60 transition-colors hover:bg-default-100/50 last:border-b-0",
+        "border-b border-divider transition-colors hover:bg-default-50/70 last:border-b-0",
         trClassName,
         className,
       )}

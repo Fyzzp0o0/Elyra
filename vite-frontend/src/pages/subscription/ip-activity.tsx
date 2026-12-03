@@ -164,7 +164,7 @@ export function SubIPActivity({
 
       {/* Compact 2-column summary strip */}
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-divider bg-divider">
-        <div className="bg-content1 px-3 py-2.5">
+        <div className="bg-background px-3 py-2.5">
           <div className="flex items-center justify-between gap-1 text-[11px] text-default-400">
             <span>{t("当前在线 IP")}</span>
             {maxOnlineIps > 0 && (
@@ -189,7 +189,7 @@ export function SubIPActivity({
           </div>
         </div>
 
-        <div className="bg-content1 px-3 py-2.5">
+        <div className="bg-background px-3 py-2.5">
           <div className="text-[11px] text-default-400">
             {t("24 小时拉取 IP")}
           </div>
@@ -261,7 +261,7 @@ export function SubIPActivity({
               return (
                 <div
                   key={item.ip}
-                  className="flex items-center justify-between gap-2 bg-content1 px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 bg-background px-3 py-2 text-xs"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-1.5">
@@ -332,7 +332,7 @@ export function SubIPActivity({
               const flag = row.country ? nodeRegionFlag(row.country) : "";
 
               return (
-                <div key={row.id} className="bg-content1 px-3 py-2 text-xs">
+                <div key={row.id} className="bg-background px-3 py-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-1.5">
                       {flag && (
