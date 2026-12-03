@@ -89,6 +89,13 @@ func TestNodeInstallCommandIsSystemdOnly(t *testing.T) {
 	if err := r.UpsertConfig("ip", "panel.example.com:6365", 0); err != nil {
 		t.Fatal(err)
 	}
+	// 代理默认关闭(可靠性优先);测试显式开启并指定 URL。
+	if err := r.UpsertConfig("github_proxy_enabled", "true", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.UpsertConfig("github_proxy_url", "https://mirror.example.com", 0); err != nil {
+		t.Fatal(err)
+	}
 	h := New(r, "unit-test-secret")
 	nodeID := mustCreateLatencyNode(t, r, "install-node", 0, 0)
 
@@ -139,6 +146,13 @@ func TestNodeInstallProxyCommandPrefersProxyURL(t *testing.T) {
 	if err := r.UpsertConfig("ip", "panel.example.com:6365", 0); err != nil {
 		t.Fatal(err)
 	}
+	// 代理默认关闭(可靠性优先);测试显式开启并指定 URL。
+	if err := r.UpsertConfig("github_proxy_enabled", "true", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.UpsertConfig("github_proxy_url", "https://mirror.example.com", 0); err != nil {
+		t.Fatal(err)
+	}
 	h := New(r, "unit-test-secret")
 	nodeID := mustCreateLatencyNode(t, r, "install-node", 0, 0)
 
@@ -153,8 +167,7 @@ func TestNodeInstallProxyCommandPrefersProxyURL(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
 	}
-	// The default GitHub proxy is enabled; the URL is prefixed accordingly.
-	if !strings.Contains(out.Data.Script, "PROXY_ENABLED=true PROXY_URL=") {
+	if !strings.Contains(out.Data.Script, "PROXY_ENABLED=true PROXY_URL=https://mirror.example.com") {
 		t.Fatalf("install command missing proxy variables: %s", out.Data.Script)
 	}
 }
