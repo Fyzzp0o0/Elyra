@@ -62,8 +62,8 @@
   --default-200: #eeece5;
   --default-300: #e5dfd3;
   --default-400: #b5ab99;
-  --default-500: #8c8272;
-  --default-600: #6b665d;
+  --default-500: #6b665d;
+  --default-600: #524f47;
   --default-700: #524f47;
   --default-800: #3a3832;
   --default-900: #302e29;
@@ -152,8 +152,8 @@
   --default-200: #3d3b35;
   --default-300: #4b4941;
   --default-400: #615b50;
-  --default-500: #8c8272;
-  --default-600: #b2ab9e;
+  --default-500: #b2ab9e;
+  --default-600: #c9c3b6;
   --default-700: #c9c3b6;
   --default-800: #ddd7cb;
   --default-900: #ece9e1;
@@ -236,12 +236,13 @@ body {
   font-feature-settings: "ss01" on, "cv01" on;
 }
 
-/* 陶纸特征:衬线标题(原生标题 + 组件标题槽位) */
+/* 陶纸特征:衬线标题(采用 claude-paper 原版标题字体栈) */
 h1, h2, h3, .font-serif-heading,
 [data-slot="card-title"], [data-slot="dialog-title"], [data-slot="sheet-title"],
-[data-slot="alert-dialog-title"] {
-  font-family: "Georgia", "Times New Roman", "Songti SC", "STSong", "SimSun",
-    serif;
+[data-slot="alert-dialog-title"], .page-title {
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia,
+    "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", "Noto Serif SC",
+    "Microsoft YaHei", serif;
   letter-spacing: 0.01em;
 }
 
