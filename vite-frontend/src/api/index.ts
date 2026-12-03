@@ -237,6 +237,43 @@ export const batchUpgradeNodes = (
   );
 export const getNodeReleases = (channel: ReleaseChannel = "stable") =>
   Network.post<NodeReleaseApiItem[]>("/node/releases", { channel });
+
+export interface NodeArchiveItem {
+  id: number;
+  nodeId: number;
+  name: string;
+  deletedAt: number;
+  reason: string;
+  summary: { tunnels: number; forwards: number; kernels: number };
+}
+export const listNodeArchives = () =>
+  Network.post<NodeArchiveItem[]>("/node/archive/list", {});
+export const getNodeArchiveDetail = (id: number) =>
+  Network.post("/node/archive/detail", { id });
+export const restoreNodeArchive = (id: number) =>
+  Network.post<{ nodeId: number }>("/node/archive/restore", { id });
+export const purgeNodeArchive = (id: number) =>
+  Network.post("/node/archive/purge", { id });
+
+export const getNodeMigrateCommand = (id: number) =>
+  Network.post<{
+    nodeId: number;
+    name: string;
+    installCommand: string;
+    hint: string;
+  }>("/node/migrate/command", { id });
+export const cancelNodeMigrate = (id: number) =>
+  Network.post("/node/migrate/cancel", { id });
+
+export interface NodeRedeployReport {
+  nodeId: number;
+  offline?: boolean;
+  tunnels: { ok: number; failed: Array<{ id: number; name: string; error: string }> };
+  forwards: boolean;
+  kernels: boolean;
+}
+export const redeployNode = (id: number) =>
+  Network.post<NodeRedeployReport>("/node/redeploy", { id });
 export const rollbackNode = (id: number) =>
   Network.post("/node/rollback", { id });
 

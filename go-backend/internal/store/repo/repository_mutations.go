@@ -231,23 +231,31 @@ func (r *Repository) DeleteNodeCascade(nodeID int64) error {
 		return errors.New("repository not initialized")
 	}
 	return r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("node_id = ?", nodeID).Delete(&model.ForwardPort{}).Error; err != nil {
-			return err
-		}
-		if err := tx.Where("node_id = ?", nodeID).Delete(&model.ChainTunnel{}).Error; err != nil {
-			return err
-		}
-		if err := tx.Where("node_id = ?", nodeID).Delete(&model.FederationTunnelBinding{}).Error; err != nil {
-			return err
-		}
-		if err := deleteNodeKernelsTx(tx, nodeID); err != nil {
-			return err
-		}
+		return deleteNodeReferencesTx(tx, nodeID, true)
+	})
+}
+
+// deleteNodeReferencesTx removes every row referencing the node (and the node
+// itself). purgeTraffic removes node_traffic too; the archive path keeps it.
+func deleteNodeReferencesTx(tx *gorm.DB, nodeID int64, purgeTraffic bool) error {
+	if err := tx.Where("node_id = ?", nodeID).Delete(&model.ForwardPort{}).Error; err != nil {
+		return err
+	}
+	if err := tx.Where("node_id = ?", nodeID).Delete(&model.ChainTunnel{}).Error; err != nil {
+		return err
+	}
+	if err := tx.Where("node_id = ?", nodeID).Delete(&model.FederationTunnelBinding{}).Error; err != nil {
+		return err
+	}
+	if err := deleteNodeKernelsTx(tx, nodeID); err != nil {
+		return err
+	}
+	if purgeTraffic {
 		if err := tx.Where("node_id = ?", nodeID).Delete(&model.NodeTraffic{}).Error; err != nil {
 			return err
 		}
-		return tx.Where("id = ?", nodeID).Delete(&model.Node{}).Error
-	})
+	}
+	return tx.Where("id = ?", nodeID).Delete(&model.Node{}).Error
 }
 
 func (r *Repository) GetNodeRemoteFields(nodeID int64) (isRemote int, remoteURL, remoteToken sql.NullString, err error) {

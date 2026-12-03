@@ -113,6 +113,9 @@ type Node struct {
 	// NftError is why the agent cannot use nftables (not installed, no
 	// permission in a container), as last reported; empty when it can.
 	NftError string `gorm:"column:nft_error;type:text;not null;default:''"`
+	// MigratePending marks a machine-migration in progress (a fresh bootstrap
+	// has been handed out); it clears when the node's agent reconnects.
+	MigratePending int `gorm:"column:migrate_pending;not null;default:0"`
 	// The machine as its agent last described it (3.9.0 on); empty before.
 	HostOS             string `gorm:"column:host_os;type:varchar(200);not null;default:''"`
 	HostKernel         string `gorm:"column:host_kernel;type:varchar(200);not null;default:''"`

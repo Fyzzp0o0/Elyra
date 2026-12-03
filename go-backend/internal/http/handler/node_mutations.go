@@ -357,8 +357,8 @@ func (h *Handler) nodeDelete(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("id不能为空"))
 		return
 	}
-	// Without the flag (older API clients) only the panel record is removed.
-	result, err := h.deleteNode(id, asBool(req["uninstall"], false))
+	// purge 不传(旧客户端)默认归档:配置快照进回收站,可恢复。
+	result, err := h.deleteNode(id, asBool(req["uninstall"], false), asBool(req["purge"], false))
 	if err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
@@ -420,19 +420,23 @@ func (h *Handler) nodeInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	enabled, proxyURL := h.getGithubProxyConfig()
 
-	var cmd string
-	if enabled {
-		cmd = fmt.Sprintf("curl -L %s/https://github.com/%s/releases/download/%s/install.sh -o ./install.sh && chmod +x ./install.sh && PROXY_ENABLED=true PROXY_URL=%s VERSION=%s ./install.sh -a %s -t %s",
-			proxyURL, githubAgentRepo, agentTag, proxyURL, agentVersion, address, bootstrapToken)
-	} else {
-		cmd = fmt.Sprintf("curl -L https://github.com/%s/releases/download/%s/install.sh -o ./install.sh && chmod +x ./install.sh && PROXY_ENABLED=false VERSION=%s ./install.sh -a %s -t %s",
-			githubAgentRepo, agentTag, agentVersion, address, bootstrapToken)
-	}
+	cmd := buildNodeInstallCommand(address, bootstrapToken, enabled, proxyURL, githubAgentRepo, agentTag, agentVersion)
 	// The script installs the agent as a systemd service (OpenRC on Alpine),
 	// whatever the requested mode was: bare-metal deployment is the only way.
 	response.WriteJSON(w, response.OK(nodeInstallCommands{
 		Script: cmd,
 	}))
+}
+
+// buildNodeInstallCommand assembles the one-line installer command shared by
+// fresh installs and machine migrations.
+func buildNodeInstallCommand(address, bootstrapToken string, proxyEnabled bool, proxyURL, agentRepo, agentTag, agentVersion string) string {
+	if proxyEnabled {
+		return fmt.Sprintf("curl -L %s/https://github.com/%s/releases/download/%s/install.sh -o ./install.sh && chmod +x ./install.sh && PROXY_ENABLED=true PROXY_URL=%s VERSION=%s ./install.sh -a %s -t %s",
+			proxyURL, agentRepo, agentTag, proxyURL, agentVersion, address, bootstrapToken)
+	}
+	return fmt.Sprintf("curl -L https://github.com/%s/releases/download/%s/install.sh -o ./install.sh && chmod +x ./install.sh && PROXY_ENABLED=false VERSION=%s ./install.sh -a %s -t %s",
+		agentRepo, agentTag, agentVersion, address, bootstrapToken)
 }
 
 type nodeInstallCommands struct {
@@ -504,9 +508,10 @@ func (h *Handler) nodeBatchDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	uninstall := asBool(req["uninstall"], false)
+	purge := asBool(req["purge"], false)
 	summary := nodeBatchDeleteResult{}
 	for _, id := range ids {
-		result, err := h.deleteNode(id, uninstall)
+		result, err := h.deleteNode(id, uninstall, purge)
 		if err != nil {
 			summary.Failed++
 			continue
@@ -571,8 +576,10 @@ func (s *nodeBatchDeleteResult) add(r nodeDeleteResult) {
 }
 
 // deleteNode uninstalls the agent first, when asked, while the server record
-// and its SSH configuration still exist.
-func (h *Handler) deleteNode(id int64, uninstall bool) (nodeDeleteResult, error) {
+// and its SSH configuration still exist. purge=false archives the node (the
+// default; restorable from the recycle bin) and keeps its traffic history;
+// purge=true hard-deletes everything including the traffic history.
+func (h *Handler) deleteNode(id int64, uninstall, purge bool) (nodeDeleteResult, error) {
 	var result nodeDeleteResult
 	if uninstall {
 		node, err := h.repo.GetNodeByID(id)
@@ -583,7 +590,11 @@ func (h *Handler) deleteNode(id int64, uninstall bool) (nodeDeleteResult, error)
 			result = h.uninstallNodeAgent(node)
 		}
 	}
-	return result, h.deleteNodeByID(id)
+	if purge {
+		return result, h.deleteNodeByID(id)
+	}
+	_, err := h.repo.ArchiveNodeCascade(id, "delete")
+	return result, err
 }
 
 func (h *Handler) uninstallNodeAgent(node *model.Node) nodeDeleteResult {

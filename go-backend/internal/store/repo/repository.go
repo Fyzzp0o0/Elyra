@@ -278,6 +278,7 @@ func autoMigrateModels(db *gorm.DB) error {
 		&model.NodeGroup{},
 		&model.NodeLatencySample{},
 		&model.NodeUptime{},
+		&model.NodeArchive{},
 	}
 
 	if db.Dialector.Name() != "sqlite" {

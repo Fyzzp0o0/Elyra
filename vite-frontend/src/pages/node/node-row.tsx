@@ -139,6 +139,16 @@ const NodeRowContent = memo(function NodeRowContent({
               {t("远程")}
             </Chip>
           )}
+          {node.migratePending === 1 && (
+            <Chip
+              className="shrink-0"
+              color="warning"
+              size="sm"
+              variant="flat"
+            >
+              {t("迁移中")}
+            </Chip>
+          )}
           {showExpiry && (
             <Chip
               className="shrink-0"

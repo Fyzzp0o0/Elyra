@@ -39,6 +39,7 @@ import {
   upgradeNode,
   resetNodeSecret,
   batchUpgradeNodes,
+  redeployNode,
   getNodeReleases,
   rollbackNode,
   getPeerRemoteUsageList,
@@ -113,6 +114,11 @@ import {
   type InstallCommands,
   UpgradeNodeModal,
 } from "@/pages/node/agent-modals";
+import {
+  MigrationWizardModal,
+  NodeArchiveModal,
+  RedeployReportModal,
+} from "@/pages/node/migration-modals";
 import { NodeFilterModal } from "@/pages/node/filter-modal";
 import { NodeRow } from "@/pages/node/node-row";
 import {
@@ -277,6 +283,11 @@ export default function NodePage({
 
   // 安装命令相关状态
   const [installCommandModal, setInstallCommandModal] = useState(false);
+  const [migrateNode, setMigrateNode] = useState<Node | null>(null);
+  const [redeployReport, setRedeployReport] = useState<
+    import("@/api").NodeRedeployReport | null
+  >(null);
+  const [archiveModalOpen, setArchiveModalOpen] = useState(false);
   const [installCommands, setInstallCommands] = useState<InstallCommands>({
     script: "",
   });
@@ -977,6 +988,19 @@ export default function NodePage({
   );
 
   // 重置节点密钥:在线节点实时换钥重连,离线节点旧密钥作废需重装。
+  const handleRedeployNode = async (node: Node) => {
+    try {
+      const res = await redeployNode(node.id);
+      if (res.code !== 0) {
+        toast(res.msg || String(res.code), { icon: "❌" });
+        return;
+      }
+      setRedeployReport(res.data);
+    } catch (err) {
+      toast(String(err), { icon: "❌" });
+    }
+  };
+
   const handleResetSecret = async (node: Node) => {
     if (
       !window.confirm(
@@ -1918,6 +1942,11 @@ export default function NodePage({
               disabled: displayNodes.length === 0,
               onPress: toggleSelectMode,
             },
+            {
+              key: "archive",
+              label: tr("节点回收站"),
+              onPress: () => setArchiveModalOpen(true),
+            },
           ]}
           placeholder={
             activeTab === "remote"
@@ -2326,6 +2355,20 @@ export default function NodePage({
                         onPress: () => openInstallSelector(node),
                       },
                       {
+                        key: "migrate",
+                        label: "换机迁移",
+                        onPress: () => {
+                          close();
+                          setMigrateNode(node);
+                        },
+                      },
+                      {
+                        key: "redeploy",
+                        label: "重推配置",
+                        disabled: !online,
+                        onPress: () => handleRedeployNode(node),
+                      },
+                      {
                         key: "reset-secret",
                         label: "重置密钥",
                         onPress: () => handleResetSecret(node),
@@ -2494,6 +2537,22 @@ export default function NodePage({
         installCommandModal={installCommandModal}
         installCommands={installCommands}
         setInstallCommandModal={setInstallCommandModal}
+      />
+
+      {/* 换机迁移向导 / 重推报告 / 节点回收站 */}
+      <MigrationWizardModal
+        isOpen={migrateNode !== null}
+        node={migrateNode}
+        onClose={() => setMigrateNode(null)}
+      />
+      <RedeployReportModal
+        isOpen={redeployReport !== null}
+        report={redeployReport}
+        onClose={() => setRedeployReport(null)}
+      />
+      <NodeArchiveModal
+        isOpen={archiveModalOpen}
+        onClose={() => setArchiveModalOpen(false)}
       />
 
       {/* 版本选择升级模态框 */}

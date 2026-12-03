@@ -49,6 +49,8 @@ export interface Node {
   hostArch?: string;
   hostCpuName?: string;
   hostVirtualization?: string;
+  /** 换机迁移进行中(面板已发放迁移命令,bootstrap 待新机器注册)。 */
+  migratePending?: number;
   http?: number; // 0 关 1 开
   tls?: number; // 0 关 1 开
   socks?: number; // 0 关 1 开

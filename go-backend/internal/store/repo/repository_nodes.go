@@ -1,6 +1,7 @@
 package repo
 
 import (
+	"database/sql"
 	"errors"
 	"strings"
 
@@ -112,14 +113,15 @@ func (r *Repository) ListNodes() ([]map[string]interface{}, error) {
 			"expiryTime":   nullableInt64(n.ExpiryTime),
 			"renewalCycle": nullableString(n.RenewalCycle),
 			"ip":           n.ServerIP, "serverIp": n.ServerIP,
-			"serverIpV4":    nullableString(n.ServerIPV4),
-			"serverIpV6":    nullableString(n.ServerIPV6),
-			"extraIPs":      nullableString(n.ExtraIPs),
-			"port":          n.Port,
-			"tcpListenAddr": n.TCPListenAddr,
-			"udpListenAddr": n.UDPListenAddr,
-			"version":       nullableString(n.Version),
-			"http":          n.HTTP, "tls": n.TLS, "socks": n.Socks,
+			"serverIpV4":     nullableString(n.ServerIPV4),
+			"serverIpV6":     nullableString(n.ServerIPV6),
+			"extraIPs":       nullableString(n.ExtraIPs),
+			"migratePending": n.MigratePending,
+			"port":           n.Port,
+			"tcpListenAddr":  n.TCPListenAddr,
+			"udpListenAddr":  n.UDPListenAddr,
+			"version":        nullableString(n.Version),
+			"http":           n.HTTP, "tls": n.TLS, "socks": n.Socks,
 			"status": n.Status, "isRemote": n.IsRemote,
 			"forwardMode":             defaultNodeForwardMode(n.ForwardMode),
 			"remoteUrl":               nullableString(n.RemoteURL),
@@ -183,6 +185,22 @@ func (r *Repository) RotateNodeSecretAndClearToken(nodeID int64, newSecret strin
 }
 
 // SetNodeBootstrapToken stores the one-time install token for a node.
+// ClearNodeBootstrapToken invalidates any outstanding bootstrap token.
+func (r *Repository) ClearNodeBootstrapToken(nodeID int64) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	return r.db.Model(&model.Node{}).Where("id = ?", nodeID).Update("bootstrap_token", sql.NullString{}).Error
+}
+
+// UpdateNodeMigratePending sets the machine-migration flag.
+func (r *Repository) UpdateNodeMigratePending(nodeID int64, pending int) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	return r.db.Model(&model.Node{}).Where("id = ?", nodeID).Update("migrate_pending", pending).Error
+}
+
 func (r *Repository) SetNodeBootstrapToken(nodeID int64, token string) error {
 	if r == nil || r.db == nil {
 		return errors.New("repository not initialized")
