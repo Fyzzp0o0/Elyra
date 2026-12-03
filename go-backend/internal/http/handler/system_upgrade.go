@@ -321,6 +321,13 @@ LOG="$DEPLOY_DIR/upgrade.log"
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
 
+STATUS_FILE="$DEPLOY_DIR/data/upgrade-status.json"
+status() {
+  mkdir -p "$(dirname "$STATUS_FILE")"
+  printf '{"phase":"%s","message":"%s","percent":%s,"updatedAt":%s}\n' \
+    "$1" "$(echo "$2" | sed 's/\\/\\\\/g; s/"/\\"/g')" "$3" "$(date +%s%3N)" > "$STATUS_FILE"
+}
+
 BIN_DIR="$DEPLOY_DIR/bin"
 WEB_DIR="$DEPLOY_DIR/web"
 NEW_BIN="$BIN_DIR/paneld.new"
@@ -333,9 +340,11 @@ log "部署目录: $DEPLOY_DIR"
 # 等待面板响应完本次升级请求
 sleep 2
 
+status swapping "切换面板文件" 96
 log "停止面板服务..."
 if ! systemctl stop "$SERVICE"; then
   log "错误: 停止服务失败"
+  status failed "停止服务失败" 96
   exit 1
 fi
 
@@ -355,6 +364,7 @@ fi
 log "启动面板服务..."
 if ! systemctl start "$SERVICE"; then
   log "错误: 启动服务失败"
+  status failed "启动服务失败" 96
   exit 1
 fi
 
@@ -373,6 +383,7 @@ if [ "$healthy" = "true" ]; then
   rm -rf "$WEB_DIR.upgrade.old" "$WEB_DIR.upgrade.bak"
   rm -f "$DEPLOY_DIR/.env.upgrade.bak"
   log "升级完成"
+  status done "升级完成" 100
   exit 0
 fi
 
@@ -393,6 +404,7 @@ if [ -d "$WEB_DIR.upgrade.old" ]; then
 fi
 systemctl start "$SERVICE" 2>/dev/null || true
 log "回滚完成，请检查面板日志"
+status failed "健康检查失败，已回滚到旧版本" 96
 exit 1
 `
 	script = strings.ReplaceAll(script, "__DEPLOY_DIR__", e.deployDir)
@@ -579,17 +591,22 @@ func (h *Handler) downloadReleaseAsset(version, filename string) ([]byte, error)
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
 		return nil, fmt.Errorf("下载%s返回 %d: %s", filename, resp.StatusCode, strings.TrimSpace(string(body)))
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxSystemUpgradeAssetBytes+1))
+	total := resp.ContentLength
+	body := &bytes.Buffer{}
+	_, err = io.Copy(body, io.LimitReader(
+		io.TeeReader(resp.Body, systemUpgradeProgress.countingWriter(total)),
+		maxSystemUpgradeAssetBytes+1,
+	))
 	if err != nil {
 		return nil, fmt.Errorf("读取%s失败: %v", filename, err)
 	}
-	if len(body) > maxSystemUpgradeAssetBytes {
+	if body.Len() > maxSystemUpgradeAssetBytes {
 		return nil, fmt.Errorf("下载%s过大", filename)
 	}
-	if len(bytes.TrimSpace(body)) == 0 {
+	if len(bytes.TrimSpace(body.Bytes())) == 0 {
 		return nil, fmt.Errorf("下载%s内容为空", filename)
 	}
-	return body, nil
+	return body.Bytes(), nil
 }
 
 // verifyReleaseChecksum checks that data matches the hex digest published in
@@ -798,27 +815,36 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// 进度跟踪:下载/校验/写入阶段面板仍在线,前端可实时轮询。
+	systemUpgradeProgress.begin(version, filepath.Join(exec.deployDir, "data", "upgrade-status.json"))
+
 	// Download everything first: a broken release fails fast, before any
 	// file on the panel server is touched.
 	backendAsset := exec.backendAssetName()
+	systemUpgradeProgress.beginAsset(backendAsset, 0, 2)
 	backendData, err := h.downloadAndVerifyAsset(version, backendAsset)
 	if err != nil {
+		systemUpgradeProgress.fail("下载或校验 " + backendAsset + " 失败: " + err.Error())
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}
+	systemUpgradeProgress.beginAsset(frontendAssetName, 1, 2)
 	frontendData, err := h.downloadAndVerifyAsset(version, frontendAssetName)
 	if err != nil {
 		// 4.2.2 之前的 release 资产仍叫 flyx-frontend.tar.gz。
 		if legacyErr := h.tryLegacyFrontendAsset(version); legacyErr != nil {
+			systemUpgradeProgress.fail("下载或校验 " + frontendAssetName + " 失败: " + err.Error())
 			response.WriteJSON(w, response.Err(-2, err.Error()))
 			return
 		}
 		frontendData, err = h.downloadAndVerifyAsset(version, legacyFrontendAssetName)
 		if err != nil {
+			systemUpgradeProgress.fail("下载或校验 " + legacyFrontendAssetName + " 失败: " + err.Error())
 			response.WriteJSON(w, response.Err(-2, err.Error()))
 			return
 		}
 	}
+	systemUpgradeProgress.set(upgradePhaseWriting, "", "写入新版本文件", 95)
 
 	binaryPath := exec.binaryPath()
 	envPath := exec.envPath()

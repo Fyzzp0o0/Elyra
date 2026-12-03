@@ -585,6 +585,17 @@ export const runSystemUpgrade = (
     { timeout: 60 * 1000 },
   );
 
+export interface SystemUpgradeProgressData {
+  phase: string;
+  asset: string;
+  message: string;
+  percent: number;
+  targetVersion: string;
+  currentVersion: string;
+}
+export const getSystemUpgradeProgress = () =>
+  Network.post<SystemUpgradeProgressData>("/system/upgrade/progress", {});
+
 export const exportBackupData = () => Network.post("/backup/export");
 export const importBackupData = (data: BackupImportPayload) =>
   Network.post("/backup/import", data);

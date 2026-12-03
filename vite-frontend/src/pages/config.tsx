@@ -20,6 +20,7 @@ import {
 import toast from "react-hot-toast";
 
 import { Button } from "@/shadcn-bridge/heroui/button";
+import { Progress } from "@/shadcn-bridge/heroui/progress";
 import { Input } from "@/shadcn-bridge/heroui/input";
 import { Spinner } from "@/shadcn-bridge/heroui/spinner";
 import { Switch } from "@/shadcn-bridge/heroui/switch";
@@ -40,6 +41,8 @@ import {
   getSystemUpgradeVersion,
   checkSystemUpgrade,
   runSystemUpgrade,
+  getSystemUpgradeProgress,
+  type SystemUpgradeProgressData,
 } from "@/api";
 import { AnimatedPage } from "@/components/animated-page";
 import { PageHeader } from "@/components/page-kit";
@@ -768,6 +771,56 @@ export default function ConfigPage() {
     setSystemUpgradeModalOpen(true);
   };
 
+  const [upgradeProgressOpen, setUpgradeProgressOpen] = useState(false);
+  const [upgradeProgressInfo, setUpgradeProgressInfo] =
+    useState<SystemUpgradeProgressData | null>(null);
+  const [upgradeProgressError, setUpgradeProgressError] = useState("");
+  const [upgradeRestarting, setUpgradeRestarting] = useState(false);
+  const upgradePollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stopUpgradePolling = () => {
+    if (upgradePollRef.current !== null) {
+      clearInterval(upgradePollRef.current);
+      upgradePollRef.current = null;
+    }
+  };
+
+  useEffect(() => () => stopUpgradePolling(), []);
+
+  const finishUpgradeProgress = () => {
+    stopUpgradePolling();
+    setUpgradeProgressInfo((prev) =>
+      prev ? { ...prev, percent: 100, phase: "done" } : prev,
+    );
+    window.setTimeout(() => {
+      setUpgradeProgressOpen(false);
+      window.location.reload();
+    }, 1200);
+  };
+
+  const pollUpgradeProgress = () => {
+    getSystemUpgradeProgress()
+      .then((res) => {
+        if (res.code !== 0 || !res.data) {
+          setUpgradeProgressError(res.msg || "读取进度失败");
+          return;
+        }
+        const info = res.data;
+        setUpgradeProgressInfo(info);
+        setUpgradeRestarting(false);
+        if (info.phase === "done" || info.currentVersion === info.targetVersion) {
+          finishUpgradeProgress();
+        } else if (info.phase === "failed") {
+          stopUpgradePolling();
+          setUpgradeProgressError(info.message || "升级失败");
+        }
+      })
+      .catch(() => {
+        // 面板切换阶段进程已停:视为重启中,继续低频轮询。
+        setUpgradeRestarting(true);
+      });
+  };
+
   const handleConfirmSystemUpgrade = async () => {
     setSystemUpgradeExecuting(true);
     try {
@@ -779,7 +832,22 @@ export default function ConfigPage() {
       if (response.code === 0 && response.data) {
         setSystemUpgradeModalOpen(false);
         setSystemUpgradeSelectedVersion("");
-        toast.success("升级已开始，约 1 分钟后刷新页面", { duration: 8000 });
+        setUpgradeProgressError("");
+        setUpgradeProgressInfo(null);
+        setUpgradeProgressOpen(true);
+        const startedAt = Date.now();
+        stopUpgradePolling();
+        upgradePollRef.current = setInterval(() => {
+          if (Date.now() - startedAt > 150_000) {
+            stopUpgradePolling();
+            setUpgradeProgressError(
+              "升级未在预期时间内完成，请检查 systemctl status elyra-panel",
+            );
+            return;
+          }
+          pollUpgradeProgress();
+        }, 1000);
+        pollUpgradeProgress();
       } else {
         toast.error(response.msg || "面板升级失败");
       }
@@ -2253,6 +2321,69 @@ export default function ConfigPage() {
                   {tr("下一步选择文件")}
                 </Button>
               </ModalFooter>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
+
+      <Modal
+        classNames={{
+          base: "!w-[calc(100%-32px)] !mx-auto sm:!w-full overflow-hidden",
+        }}
+        isOpen={upgradeProgressOpen}
+        onOpenChange={(open) => {
+          if (!open && upgradeProgressError) setUpgradeProgressOpen(false);
+        }}
+      >
+        <ModalContent>
+          {(onClose) => (
+            <>
+              <ModalHeader closable={Boolean(upgradeProgressError)}>
+                {upgradeProgressError ? tr("升级失败") : tr("面板升级中")}
+              </ModalHeader>
+              <ModalBody>
+                <div className="space-y-3">
+                  {upgradeProgressError ? (
+                    <div className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-xs leading-relaxed text-danger">
+                      {upgradeProgressError}
+                    </div>
+                  ) : (
+                    <>
+                      <Progress
+                        aria-label="upgrade-progress"
+                        color="primary"
+                        size="md"
+                        value={
+                          upgradeRestarting
+                            ? 96
+                            : (upgradeProgressInfo?.percent ?? 0)
+                        }
+                        showValueLabel
+                      />
+                      <p className="text-xs text-default-500">
+                        {upgradeRestarting
+                          ? tr("正在切换文件并重启面板…")
+                          : upgradeProgressInfo?.phase === "downloading"
+                            ? `${tr("下载")} ${upgradeProgressInfo?.asset || ""}`
+                            : upgradeProgressInfo?.phase === "verifying"
+                              ? `${tr("校验")} ${upgradeProgressInfo?.asset || ""}`
+                              : upgradeProgressInfo?.phase === "writing"
+                                ? tr("写入新版本文件…")
+                                : upgradeProgressInfo?.phase === "swapping"
+                                  ? tr("正在切换文件并重启面板…")
+                                  : tr("准备升级…")}
+                      </p>
+                    </>
+                  )}
+                </div>
+              </ModalBody>
+              {upgradeProgressError && (
+                <ModalFooter>
+                  <Button color="primary" onPress={onClose}>
+                    {tr("关闭")}
+                  </Button>
+                </ModalFooter>
+              )}
             </>
           )}
         </ModalContent>
