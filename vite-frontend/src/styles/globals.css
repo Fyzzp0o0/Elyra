@@ -236,8 +236,10 @@ body {
   font-feature-settings: "ss01" on, "cv01" on;
 }
 
-/* 陶纸特征:衬线标题 */
-h1, h2, h3, .font-serif-heading {
+/* 陶纸特征:衬线标题(原生标题 + 组件标题槽位) */
+h1, h2, h3, .font-serif-heading,
+[data-slot="card-title"], [data-slot="dialog-title"], [data-slot="sheet-title"],
+[data-slot="alert-dialog-title"] {
   font-family: "Georgia", "Times New Roman", "Songti SC", "STSong", "SimSun",
     serif;
   letter-spacing: 0.01em;

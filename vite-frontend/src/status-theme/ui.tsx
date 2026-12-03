@@ -312,8 +312,8 @@ export function Shell({
   const home = import.meta.env.BASE_URL;
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-10 border-b border-border bg-background/90 backdrop-blur">
+    <div className="relative z-10 min-h-screen text-foreground">
+      <header className="glass sticky top-0 z-10 rounded-none border-b border-divider">
         <div className="mx-auto flex h-14 max-w-[87.5rem] items-center gap-3 px-4 sm:px-8">
           <a className="flex min-w-0 items-center gap-2" href={home}>
             <BrandLogo className="h-6 w-6 shrink-0" size={24} />

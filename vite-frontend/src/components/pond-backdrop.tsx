@@ -22,8 +22,8 @@ export function PondBackdrop() {
       species: [{ type: "koi", count: "auto", young: "auto" }],
       // 陶纸色板:页面底色与主题令牌一致(#F5F3ED / #242320)
       palette: {
-        dark: { page: [36, 35, 32], fg: [236, 233, 225], bg: [38, 37, 34], pellet: [223, 150, 122] },
-        light: { page: [245, 243, 237], fg: [48, 46, 41], bg: [237, 234, 224], pellet: [181, 85, 54] },
+        dark: { page: [36, 35, 32], pellet: [223, 150, 122] },
+        light: { page: [245, 243, 237] },
       },
     });
     instanceRef.current = inst;
