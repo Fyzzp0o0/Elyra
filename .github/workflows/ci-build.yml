@@ -127,11 +127,8 @@ jobs:
           if [ "$code" != "301" ] || [ "$loc" != "http://127.0.0.1:6365/" ]; then
             echo "/status/ answered $code -> $loc, want 301 -> /"; exit 1
           fi
-          page=$(curl -fsS http://127.0.0.1:6365/)
-          if ! printf '%s' "$page" | grep -q 'id="root"'; then
-            echo "/ does not serve the panel SPA:"; printf '%s\n' "$page" | head -5; exit 1
-          fi
-          echo "ok: /status/ redirects to / and / serves the SPA"
+          # 前端 SPA 由 nginx 直接服务,后端只负责 /status 系列的重定向。
+          echo "ok: /status/ redirects to /"
 
       - name: Panel log
         if: always()
