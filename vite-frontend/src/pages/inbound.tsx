@@ -14,7 +14,6 @@ import {
   ChevronsUpDown,
   Copy,
   LayoutGrid,
-  List,
   Table2,
   GripVertical,
 } from "lucide-react";
@@ -39,8 +38,6 @@ import {
 } from "@/api";
 import {
   AnimatedPage,
-  StaggerItem,
-  StaggerList,
 } from "@/components/animated-page";
 import { PageLoadingState } from "@/components/page-state";
 import {
@@ -273,7 +270,6 @@ export default function InboundPage() {
   const location = useLocation();
   // A revisit shows the last data at once and reloads in the background.
   const [loading, setLoading] = useState(() => !pageCached(PAGE));
-  const dragIdRef = useRef<number | null>(null);
   const [caps, setCaps] = useCachedState<KernelCapabilitiesApiData | null>(
     PAGE,
     "caps",
@@ -302,10 +298,10 @@ export default function InboundPage() {
   );
   const [rawViewMode, setViewMode] = useLocalStorageState<InboundViewMode>(
     "inbound-view-mode-v2",
-    "list",
+    "cards",
   );
   const viewMode: InboundViewMode =
-    rawViewMode === "table" || rawViewMode === "list" ? rawViewMode : "cards";
+    rawViewMode === "table" ? rawViewMode : "cards";
   const [groupMode, setGroupMode] = useLocalStorageState<InboundGroupMode>(
     "inbound-group-mode",
     "server",
@@ -1200,7 +1196,7 @@ export default function InboundPage() {
     groupCollapseIds.length > 0 &&
     groupCollapseIds.every((id) => isCollapsed(id));
   const showExpandAllToggle =
-    viewMode === "list" && grouped && inboundGroups.length > 1;
+    grouped && inboundGroups.length > 1;
 
   return (
     <AnimatedPage className="px-4 py-6 lg:px-10 lg:py-8">
@@ -1338,11 +1334,7 @@ export default function InboundPage() {
                       label: tr("表格"),
                       icon: <Table2 className="h-3.5 w-3.5" />,
                     },
-                    {
-                      key: "list",
-                      label: tr("列表"),
-                      icon: <List className="h-3.5 w-3.5" />,
-                    },
+                    
                   ]}
                   value={viewMode}
                   onChange={setViewMode}
@@ -1553,6 +1545,7 @@ export default function InboundPage() {
             <InboundTable
               actions={cardActions}
               items={filtered}
+              onReorder={reorderInbounds}
               relaysByInbound={relaysByInbound}
             />
           ) : viewMode === "cards" ? (
@@ -1567,41 +1560,6 @@ export default function InboundPage() {
                 />
               ))}
             </div>
-          ) : !grouped ? (
-            <StaggerList className={gridClass}>
-              {filtered.map((i) => (
-                <StaggerItem key={i.id}>
-                  <div
-                    draggable
-                    className="transition-transform"
-                    onDragStart={(e) => {
-                      dragIdRef.current = i.id;
-                      e.dataTransfer.effectAllowed = "move";
-                      const el = e.currentTarget;
-                      e.dataTransfer.setDragImage(el, 24, 24);
-                    }}
-                    onDragEnd={() => {
-                      dragIdRef.current = null;
-                    }}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      if (dragIdRef.current != null && dragIdRef.current !== i.id) {
-                        e.dataTransfer.dropEffect = "move";
-                      }
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      const from = dragIdRef.current;
-                      if (from != null && from !== i.id) {
-                        reorderInbounds(from, i.id);
-                      }
-                    }}
-                  >
-                    {renderInbound(i)}
-                  </div>
-                </StaggerItem>
-              ))}
-            </StaggerList>
           ) : (
             <div>
               {inboundGroups.map((g) => {
@@ -1628,35 +1586,7 @@ export default function InboundPage() {
                     {!folded && (
                       <div className={gridClass}>
                         {g.items.map((i) => (
-                          <div
-                            key={i.id}
-                            draggable
-                            className="transition-transform"
-                            onDragStart={(e) => {
-                              dragIdRef.current = i.id;
-                              e.dataTransfer.effectAllowed = "move";
-                              const el = e.currentTarget;
-                              e.dataTransfer.setDragImage(el, 24, 24);
-                            }}
-                            onDragEnd={() => {
-                              dragIdRef.current = null;
-                            }}
-                            onDragOver={(e) => {
-                              e.preventDefault();
-                              if (dragIdRef.current != null && dragIdRef.current !== i.id) {
-                                e.dataTransfer.dropEffect = "move";
-                              }
-                            }}
-                            onDrop={(e) => {
-                              e.preventDefault();
-                              const from = dragIdRef.current;
-                              if (from != null && from !== i.id) {
-                                reorderInbounds(from, i.id);
-                              }
-                            }}
-                          >
-                            {renderInbound(i)}
-                          </div>
+                          <div key={i.id}>{renderInbound(i)}</div>
                         ))}
                       </div>
                     )}

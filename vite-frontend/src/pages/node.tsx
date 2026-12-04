@@ -5,7 +5,6 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   LayoutGrid,
-  List,
   Table2,
   Trash2,
 } from "lucide-react";
@@ -22,6 +21,7 @@ import {
   SortableContext,
   arrayMove,
   rectSortingStrategy,
+  verticalListSortingStrategy,
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
 
@@ -2014,11 +2014,6 @@ export default function NodePage({
                 label: tr("表格"),
                 icon: <Table2 className="h-3.5 w-3.5" />,
               },
-              {
-                key: "list",
-                label: tr("列表"),
-                icon: <List className="h-3.5 w-3.5" />,
-              },
             ]}
             value={viewMode}
             onChange={setViewMode}
@@ -2179,8 +2174,13 @@ export default function NodePage({
           }
         />
       ) : viewMode === "table" ? (
-        <NodeTable
-          actions={rowActions}
+        <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+          <SortableContext
+            items={sortableNodeIds}
+            strategy={verticalListSortingStrategy}
+          >
+            <NodeTable
+              actions={rowActions}
           bizCounts={bizCounts}
           monthTraffic={monthTraffic}
           nodes={displayNodes}
@@ -2188,7 +2188,9 @@ export default function NodePage({
           selectMode={selectMode}
           selectedIds={selectedIds}
           upgradeProgress={upgradeProgress}
-        />
+            />
+          </SortableContext>
+        </DndContext>
       ) : isGroupedDisplay ? (
         <div className="space-y-2">
           {nodeDisplayGroups.map((g) => {
@@ -2228,7 +2230,7 @@ export default function NodePage({
             );
           })}
         </div>
-      ) : viewMode === "cards" ? (
+      ) : (
         <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
           <SortableContext
             items={sortableNodeIds}
@@ -2238,17 +2240,6 @@ export default function NodePage({
               {displayNodes.map((node) =>
                 renderNodeCardItem(node, !isDisplayFiltered),
               )}
-            </div>
-          </SortableContext>
-        </DndContext>
-      ) : (
-        <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-          <SortableContext
-            items={sortableNodeIds}
-            strategy={rectSortingStrategy}
-          >
-            <div className="flex flex-col">
-              {displayNodes.map(renderNodeRowItem)}
             </div>
           </SortableContext>
         </DndContext>

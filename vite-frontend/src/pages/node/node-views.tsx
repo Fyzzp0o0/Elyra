@@ -1,4 +1,5 @@
 import { GripVertical } from "lucide-react";
+import { SortableTr } from "@/components/sortable-table";
 import { memo } from "react";
 
 import { LatencyCell, probePoints } from "@/components/latency-cell";
@@ -538,7 +539,7 @@ export function NodeTable({
             );
 
             return (
-              <tr
+              <SortableTr id={node.id}
                 key={node.id}
                 className={`cursor-pointer transition-colors ${
                   selected ? "bg-default-100" : "hover:bg-default-50"
@@ -641,7 +642,7 @@ export function NodeTable({
                     )}
                   </div>
                 </td>
-              </tr>
+              </SortableTr>
             );
           })}
         </tbody>

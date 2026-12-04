@@ -15,19 +15,20 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
+import { SortableTr } from "@/components/sortable-table";
 import {
   SortableContext,
   arrayMove,
   rectSortingStrategy,
   sortableKeyboardCoordinates,
   useSortable,
+  verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
   ArrowRight,
   GripVertical,
   LayoutGrid,
-  List,
   Table2,
 } from "lucide-react";
 
@@ -111,7 +112,7 @@ import { TunnelDiagnosisModal } from "@/pages/tunnel/diagnosis-modal";
 // A revisit shows the last data at once and reloads in the background.
 const PAGE = "tunnel";
 
-type TunnelViewMode = "cards" | "table" | "list";
+type TunnelViewMode = "cards" | "table";
 type TunnelGroupMode = "none" | "entry" | "type";
 type TunnelStatusFilter = "all" | "ok" | "bad";
 type TunnelTypeFilter = "all" | "1" | "2";
@@ -1791,11 +1792,6 @@ export default function TunnelPage({
                 label: tr("表格"),
                 icon: <Table2 className="h-3.5 w-3.5" />,
               },
-              {
-                key: "list",
-                label: tr("列表"),
-                icon: <List className="h-3.5 w-3.5" />,
-              },
             ]}
             value={viewMode}
             onChange={setViewMode}
@@ -1870,22 +1866,28 @@ export default function TunnelPage({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-divider">
-              {sortedTunnels.map((tunnel) => {
-                const selected = selectMode && selectedIds.has(tunnel.id);
+            <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+              <SortableContext
+                items={sortedTunnels.map((t) => t.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                <tbody className="divide-y divide-divider">
+                  {sortedTunnels.map((tunnel) => {
+                    const selected = selectMode && selectedIds.has(tunnel.id);
 
-                return (
-                  <tr
-                    key={tunnel.id}
-                    className={`cursor-pointer transition-colors ${
-                      selected ? "bg-default-100" : "hover:bg-default-50"
-                    }`}
-                    onClick={() =>
-                      selectMode
-                        ? toggleSelect(tunnel.id)
-                        : setSheetTunnelId(tunnel.id)
-                    }
-                  >
+                    return (
+                      <SortableTr
+                        key={tunnel.id}
+                        id={tunnel.id}
+                        className={`cursor-grab transition-colors active:cursor-grabbing ${
+                          selected ? "bg-default-100" : "hover:bg-default-50"
+                        }`}
+                        onClick={() =>
+                          selectMode
+                            ? toggleSelect(tunnel.id)
+                            : setSheetTunnelId(tunnel.id)
+                        }
+                      >
                     {selectMode && (
                       <td
                         className="px-3 py-2.5"
@@ -1918,10 +1920,12 @@ export default function TunnelPage({
                     <td className="whitespace-nowrap px-3 py-2.5 text-right text-default-500">
                       {tunnel.status === 1 ? tr("正常") : tr("不可用")}
                     </td>
-                  </tr>
-                );
-              })}
-            </tbody>
+                      </SortableTr>
+                    );
+                  })}
+                </tbody>
+              </SortableContext>
+            </DndContext>
           </table>
         </div>
       ) : groupMode !== "none" ? (
@@ -1957,7 +1961,7 @@ export default function TunnelPage({
             );
           })}
         </div>
-      ) : viewMode === "cards" ? (
+      ) : (
         <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
           <SortableContext
             items={sortableTunnelIds}
@@ -1967,21 +1971,6 @@ export default function TunnelPage({
               {sortedTunnels.map((tunnel) => (
                 <SortableItem key={tunnel.id} id={tunnel.id}>
                   {(listeners) => renderTunnelCard(tunnel, listeners)}
-                </SortableItem>
-              ))}
-            </div>
-          </SortableContext>
-        </DndContext>
-      ) : (
-        <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-          <SortableContext
-            items={sortableTunnelIds}
-            strategy={rectSortingStrategy}
-          >
-            <div className="flex flex-col">
-              {sortedTunnels.map((tunnel) => (
-                <SortableItem key={tunnel.id} id={tunnel.id}>
-                  {(listeners) => renderTunnelRow(tunnel, listeners)}
                 </SortableItem>
               ))}
             </div>

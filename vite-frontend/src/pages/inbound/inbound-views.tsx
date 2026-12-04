@@ -1,3 +1,6 @@
+import { DndContext, type DragEndEvent, MouseSensor, TouchSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { SortableTr } from "@/components/sortable-table";
 import type { InboundApiItem, InboundRelayApiItem } from "@/api/types";
 import type { RowStatus } from "@/components/page-kit";
 
@@ -18,7 +21,7 @@ import { Switch } from "@/shadcn-bridge/heroui/switch";
 import { t, useI18n } from "@/i18n";
 import { formatTraffic } from "@/utils/traffic";
 
-export type InboundViewMode = "cards" | "table" | "list";
+export type InboundViewMode = "cards" | "table";
 export type InboundGroupMode =
   | "server"
   | "region"
@@ -395,14 +398,31 @@ export function InboundTable({
   items,
   relaysByInbound,
   actions,
+  onReorder,
 }: {
   items: InboundApiItem[];
   relaysByInbound: Map<number, InboundRelayApiItem[]>;
   actions: InboundCardActions;
+  onReorder?: (fromId: number, toId: number) => void;
 }) {
   const { t } = useI18n();
 
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+  );
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!active || !over || active.id === over.id || !onReorder) return;
+    onReorder(Number(active.id), Number(over.id));
+  };
+
   return (
+    <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+      <SortableContext
+        items={items.map((x) => x.id)}
+        strategy={verticalListSortingStrategy}
+      >
     <div className="phone-card phone-card-fill desktop-scrollbar overflow-x-auto rounded-xl border border-divider bg-content1">
       <table className="w-full min-w-[700px] text-left text-xs">
         <thead className="border-b border-divider bg-default-50/70 text-default-500">
@@ -437,9 +457,10 @@ export function InboundTable({
                 : actions.onOpenSheet(item.id);
 
             return (
-              <tr
+              <SortableTr
+                id={item.id}
                 key={item.id}
-                className={`cursor-pointer transition-colors ${
+                className={`cursor-grab transition-colors active:cursor-grabbing ${
                   selected ? "bg-default-100" : "hover:bg-default-50"
                 }`}
                 onClick={activate}
@@ -520,11 +541,13 @@ export function InboundTable({
                     </div>
                   </td>
                 )}
-              </tr>
+              </SortableTr>
             );
           })}
         </tbody>
       </table>
     </div>
+      </SortableContext>
+    </DndContext>
   );
 }
