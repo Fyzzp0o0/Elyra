@@ -4,11 +4,9 @@ import toast from "react-hot-toast";
 import { Turnstile } from "@marsidev/react-turnstile";
 import { Eye, EyeOff, X } from "lucide-react";
 
-import { Card, CardBody, CardHeader } from "@/shadcn-bridge/heroui/card";
+import { Card, CardBody } from "@/shadcn-bridge/heroui/card";
 import { Input } from "@/shadcn-bridge/heroui/input";
 import { Button } from "@/shadcn-bridge/heroui/button";
-import { siteConfig } from "@/config/site";
-import { BrandLogo } from "@/components/brand-logo";
 import { LanguageToggle } from "@/components/language-toggle";
 import { useI18n } from "@/i18n";
 import {
@@ -263,33 +261,29 @@ export default function IndexPage({ onClose }: { onClose?: () => void }) {
           onClick={onClose}
         />
       )}
-      <div className="fixed right-3 top-16 z-[61] w-[min(92vw,392px)]">
-        <div className="mb-2 flex items-center justify-between px-1">
-          <LanguageToggle variant="pill" />
-          {onClose && (
-            <button
-              aria-label={t("关闭")}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-divider bg-background/80 text-default-500 backdrop-blur transition-colors hover:text-foreground"
-              type="button"
-              onClick={onClose}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+      <div className="fixed right-6 top-[56px] z-[61] w-[340px] max-w-[calc(100vw-48px)]">
         <div className="ui-fade-in w-full">
-          <Card className="w-full rounded-2xl border border-divider bg-transparent p-1 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.08)] dark:shadow-[0_12px_40px_-12px_rgba(0,0,0,0.35)]">
-            <CardHeader className="pb-1 pt-7 px-6 flex-col items-center">
-              <BrandLogo className="w-10 h-10 mb-3.5" size={40} />
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                {siteConfig.name}
-              </h1>
-              <p className="text-sm text-default-500 mt-1.5 text-center">
-                {t("登录以管理你的网络与订阅")}
-              </p>
-            </CardHeader>
-            <CardBody className="px-6 py-6">
-              <div className="flex flex-col gap-4">
+          <Card className="w-full rounded-xl border border-divider bg-content1/95 p-1 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.12)] dark:bg-default-50/95 dark:shadow-[0_12px_40px_-12px_rgba(0,0,0,0.5)]">
+            <CardBody className="px-4 py-4">
+              <div className="mb-3 flex items-center justify-between">
+                <span className="text-sm font-semibold text-foreground">
+                  {t("登录")}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <LanguageToggle variant="pill" />
+                  {onClose && (
+                    <button
+                      aria-label={t("关闭")}
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-default-500 transition-colors hover:bg-default-100 hover:text-foreground"
+                      type="button"
+                      onClick={onClose}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-col gap-3">
                 {(passwordAllowed || showUserPasswordForm) && (
                   <>
                     <Input
