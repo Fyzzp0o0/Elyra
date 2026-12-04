@@ -77,9 +77,8 @@ jobs:
       - name: Test
         run: go test -count=1 ./...
 
-  # compiled in (internal/statustheme/builtin/dist). Build it here and run
-  # the binary directly — the same way the systemd unit runs it — so a broken
-  # theme build shows up before a release.
+  # Run the binary directly — the same way the systemd unit runs it — so a
+  # broken release shows up before it ships.
   backend-systemd-smoke:
     name: Backend Bare-Metal Smoke
     runs-on: ubuntu-latest
@@ -91,17 +90,6 @@ jobs:
         with:
           go-version: '1.25'
           cache-dependency-path: go-backend/go.sum
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-
-      - name: Install pnpm
-        run: npm install -g pnpm@10.28.1
-
-        run: |
-        working-directory: go-backend
 
       - name: Build the panel binary
         run: |
