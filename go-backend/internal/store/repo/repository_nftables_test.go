@@ -327,4 +327,3 @@ func TestUpdateNodeWithoutForwardModePreservesExistingMode(t *testing.T) {
 }
 
 // Legacy note removed: only the elyra table exists now.
-
