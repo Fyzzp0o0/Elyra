@@ -28,7 +28,7 @@ interface TabItem {
 const adminTabItems: TabItem[] = [
   {
     path: "/dashboard",
-    label: "概览",
+    label: "仪表盘",
     icon: <LayoutGrid className="h-5 w-5" strokeWidth={1.75} />,
   },
   {

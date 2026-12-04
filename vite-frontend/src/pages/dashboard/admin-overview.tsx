@@ -545,7 +545,7 @@ export function AdminOverview() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="page-title text-xl font-semibold tracking-tight">
-            {t("概览")}
+            {t("仪表盘")}
           </h1>
           <p className="mt-0.5 text-xs text-default-400">
             {new Date().toLocaleDateString(locale, {

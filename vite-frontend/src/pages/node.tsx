@@ -1871,7 +1871,7 @@ export default function NodePage({
         <PageHeader
           description={tr("装了 agent 的机器：搭建节点和中转、看状态和监控")}
           primary={{ key: "add", label: tr("新建服务器"), onPress: handleAdd }}
-          title={tr("服务器")}
+          title={tr("服务管理")}
         />
       )}
       {remoteNodes.length > 0 && (

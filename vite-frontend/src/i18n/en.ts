@@ -113,6 +113,10 @@ export const EN_DICT: Record<string, string> = {
 
   // ─── Navigation & Layouts ───────────────────────────────────────────
   概览: "Overview",
+  仪表盘: "Dashboard",
+  服务管理: "Servers",
+  节点管理: "Nodes",
+  隧道管理: "Tunnels",
   线路: "Network",
   服务器: "Servers",
   节点: "Nodes",

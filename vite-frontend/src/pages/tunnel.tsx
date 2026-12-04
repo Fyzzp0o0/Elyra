@@ -952,7 +952,19 @@ export default function TunnelPage({
     saveOrder(TUNNEL_ORDER_KEY, next);
     void updateTunnelOrder({ tunnels: next.map((id, index) => ({ id, inx: index })) })
       .then((response) => {
-        if (response.code !== 0) toast.error("保存排序失败：" + (response.msg || "未知错误"));
+        if (response.code === 0) {
+          // 同步本地 inx,列表即时重排(与拖拽一致)
+          setTunnels((prev) =>
+            prev.map((tunnel) => {
+              const updated = next
+                .map((id, index) => ({ id, inx: index }))
+                .find((n) => n.id === tunnel.id);
+              return updated ? { ...tunnel, inx: updated.inx } : tunnel;
+            }),
+          );
+        } else {
+          toast.error("保存排序失败：" + (response.msg || "未知错误"));
+        }
       })
       .catch(() => toast.error("保存排序失败，请重试"));
   };

@@ -1223,7 +1223,7 @@ export default function InboundPage() {
         description={tr(
           "客户端最终连上的节点：在自己的服务器上搭建，或导入现成的",
         )}
-        title={tr("节点")}
+        title={tr("节点管理")}
       />
       <PageTabs tabs={tabs} value={tab} onChange={setTab} />
 

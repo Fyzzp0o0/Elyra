@@ -739,7 +739,7 @@ export default function RelayPage() {
         description={t(
           "让客户端先连中转再到节点：线路按节点管理，隧道和规则是底层的转发配置",
         )}
-        title={t("中转")}
+        title={t("隧道管理")}
       />
       <PageTabs
         tabs={TABS.map((item) => ({ ...item, label: t(item.label) }))}
