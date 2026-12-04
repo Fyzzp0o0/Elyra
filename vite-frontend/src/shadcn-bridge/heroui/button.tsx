@@ -100,6 +100,7 @@ function mapIconOnlySizeClass(
 }
 
 const solidColorClassMap: Partial<Record<HeroButtonColor, string>> = {
+  // 通用按钮:默认灰底;主按钮请显式 color="primary"(陶土橙)。
   default:
     "bg-default-100 text-foreground hover:bg-default-200 dark:bg-default-200/80 dark:text-foreground dark:hover:bg-default-200",
   success:
