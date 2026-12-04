@@ -233,7 +233,6 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("/api/v1/public/status/history", h.publicStatusHistory)
 	mux.HandleFunc("/api/v1/public/status/ping-history", h.publicStatusPingHistory)
-	mux.HandleFunc("/status", h.serveStatusTheme)
 	mux.HandleFunc("/api/v1/status-theme/list", h.statusThemeList)
 	mux.HandleFunc("/api/v1/status-theme/select", h.statusThemeSelect)
 	mux.HandleFunc("/api/v1/status-theme/delete", h.statusThemeDelete)
