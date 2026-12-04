@@ -36,7 +36,7 @@ func setupUpgradeTestEnv(t *testing.T, dir string) (binaryPath, envPath, webPath
 	if err := os.WriteFile(binaryPath, []byte("OLD-BINARY"), 0o755); err != nil {
 		t.Fatalf("WriteFile(binary) error = %v", err)
 	}
-	if err := os.WriteFile(envPath, []byte("JWT_SECRET=test\nFLYX_VERSION=2.1.8\nBACKEND_PORT=6365\n"), 0o600); err != nil {
+	if err := os.WriteFile(envPath, []byte("JWT_SECRET=test\nELYRA_VERSION=2.1.8\nBACKEND_PORT=6365\n"), 0o600); err != nil {
 		t.Fatalf("WriteFile(env) error = %v", err)
 	}
 	if err := os.MkdirAll(webPath, 0o755); err != nil {
@@ -202,7 +202,7 @@ func TestHelperScriptEmbedsValidatedValues(t *testing.T) {
 func TestUpdateEnvVersionReplacesExistingValue(t *testing.T) {
 	dir := t.TempDir()
 	envPath := filepath.Join(dir, ".env")
-	if err := os.WriteFile(envPath, []byte("FLYX_VERSION=2.1.8\nJWT_SECRET=test\n"), 0o600); err != nil {
+	if err := os.WriteFile(envPath, []byte("ELYRA_VERSION=2.1.8\nJWT_SECRET=test\n"), 0o600); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 
@@ -214,7 +214,7 @@ func TestUpdateEnvVersionReplacesExistingValue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile() error = %v", err)
 	}
-	if !strings.Contains(string(data), "FLYX_VERSION=2.2.0") || strings.Contains(string(data), "FLYX_VERSION=2.1.8") {
+	if !strings.Contains(string(data), "ELYRA_VERSION=2.2.0") || strings.Contains(string(data), "ELYRA_VERSION=2.1.8") {
 		t.Fatalf("env not updated: %q", string(data))
 	}
 	if !strings.Contains(string(data), "JWT_SECRET=test") {
@@ -237,7 +237,7 @@ func TestUpdateEnvVersionAppendsMissingValue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile() error = %v", err)
 	}
-	if !strings.Contains(string(data), "FLYX_VERSION=3.0.0") {
+	if !strings.Contains(string(data), "ELYRA_VERSION=3.0.0") {
 		t.Fatalf("version not appended: %q", string(data))
 	}
 }
@@ -307,7 +307,7 @@ func TestUpgradeBackupUsesStablePathAndRestoreRestoresOriginal(t *testing.T) {
 func TestRestoreBackupPreservesOriginalFileMode(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, ".env")
-	if err := os.WriteFile(path, []byte("FLYX_VERSION=2.1.8\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("ELYRA_VERSION=2.1.8\n"), 0o600); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 
@@ -440,7 +440,7 @@ func TestDownloadReleaseAssetUsesGithubProxyWhenEnabled(t *testing.T) {
 		t.Fatalf("downloadReleaseAsset() data = %q", string(data))
 	}
 
-	wantURL := "https://proxy.example.com/https://example.invalid/Fyzzp0o0/RePanel/releases/download/2.2.0/paneld-linux-amd64"
+	wantURL := "https://proxy.example.com/https://example.invalid/Fyzzp0o0/Elyra/releases/download/2.2.0/paneld-linux-amd64"
 	if gotURL != wantURL {
 		t.Fatalf("download URL = %q, want %q", gotURL, wantURL)
 	}
@@ -673,7 +673,7 @@ func TestSystemUpgradeFullFlowWritesNewFilesAndStartsHelper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile(env) error = %v", err)
 	}
-	if !strings.Contains(string(envData), "FLYX_VERSION=2.2.0") {
+	if !strings.Contains(string(envData), "ELYRA_VERSION=2.2.0") {
 		t.Fatalf("env version not updated: %q", string(envData))
 	}
 

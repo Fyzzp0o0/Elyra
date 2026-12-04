@@ -253,7 +253,7 @@ export function ImportModal({
       <ModalContent>
         <ModalHeader className="flex flex-col gap-1">
           <h2 className="text-xl font-bold">导入规则数据</h2>
-          {importFormat === "flyx" ? (
+          {importFormat === "elyra" ? (
             <>
               <p className="text-small text-default-500">
                 格式：目标地址|规则名称|入口端口，每行一个，入口端口留空将自动分配可用端口
@@ -293,7 +293,7 @@ export function ImportModal({
                 }
               }}
             >
-              <SelectItem key="flyx" textValue="Elyra 格式">
+              <SelectItem key="elyra" textValue="Elyra 格式">
                 Elyra 格式（管道分隔）
               </SelectItem>
               <SelectItem key="ny" textValue="ny格式">

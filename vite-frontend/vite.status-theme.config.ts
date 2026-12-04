@@ -8,7 +8,7 @@ import react from "@vitejs/plugin-react";
 // which go-backend embeds (make status-theme).
 //
 // `pnpm run dev:status-theme` serves it at http://localhost:3001/status/
-// with the API proxied to a panel backend (FLYX_BACKEND, default :6365).
+// with the API proxied to a panel backend (ELYRA_BACKEND, default :6365).
 export default defineConfig({
   root: path.resolve(__dirname, "status-theme"),
   base: "/status/",
@@ -29,7 +29,7 @@ export default defineConfig({
     host: "0.0.0.0",
     fs: { allow: [__dirname] },
     proxy: {
-      "/api": process.env.FLYX_BACKEND || "http://127.0.0.1:6365",
+      "/api": process.env.ELYRA_BACKEND || "http://127.0.0.1:6365",
     },
   },
   build: {

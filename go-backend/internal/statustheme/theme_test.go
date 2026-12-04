@@ -53,7 +53,7 @@ func pack(t *testing.T, entries ...entry) []byte {
 	return buf.Bytes()
 }
 
-const luminaManifest = `{"name":"LuminaPlus","short":"luminaplus","version":"1.0.0","author":"kure29","url":"https://github.com/kure29/Flyx-Theme-LuminaPlus","flyxApi":1}`
+const luminaManifest = `{"name":"LuminaPlus","short":"luminaplus","version":"1.0.0","author":"kure29","url":"https://github.com/kure29/Flyx-Theme-LuminaPlus","apiVersion":1}`
 
 func goodTheme(t *testing.T, manifest string) []byte {
 	return pack(t,
@@ -149,9 +149,9 @@ func TestInstallRefusals(t *testing.T) {
 		{"no manifest", pack(t, entry{name: "dist/index.html", body: "x"}), "没有 theme.json"},
 		{"no index", pack(t, entry{name: "theme.json", body: luminaManifest}), "dist/index.html"},
 		{"monitor theme", goodTheme(t, `{"name":"LuminaPlus","short":"LuminaPlus","version":"0.2.12"}`), "short"},
-		{"no flyxApi", goodTheme(t, `{"name":"X","short":"x"}`), "flyxApi"},
-		{"newer api", goodTheme(t, `{"name":"X","short":"x","flyxApi":99}`), "升级面板"},
-		{"default short", goodTheme(t, `{"name":"X","short":"default","flyxApi":1}`), "内置主题"},
+		{"no apiVersion", goodTheme(t, `{"name":"X","short":"x"}`), "apiVersion"},
+		{"newer api", goodTheme(t, `{"name":"X","short":"x","apiVersion":99}`), "升级面板"},
+		{"default short", goodTheme(t, `{"name":"X","short":"default","apiVersion":1}`), "内置主题"},
 		{"dotdot", pack(t, entry{name: "theme.json", body: luminaManifest}, entry{name: "../evil", body: "x"}), "越出"},
 		{"absolute", pack(t, entry{name: "/etc/evil", body: "x"}), "越出"},
 		{"symlink", pack(t, entry{name: "dist", typ: tar.TypeSymlink, link: "/etc"}), "不支持"},
@@ -238,7 +238,7 @@ func TestServe(t *testing.T) {
 
 func TestBuiltinManifest(t *testing.T) {
 	b := builtinTheme()
-	if b.Short != DefaultShort || !b.Builtin || b.FlyxAPI != APIVersion {
+	if b.Short != DefaultShort || !b.Builtin || b.APIVersion != APIVersion {
 		t.Fatalf("built-in manifest %+v", b)
 	}
 }

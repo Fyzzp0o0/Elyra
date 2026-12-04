@@ -6,7 +6,7 @@ const path = require("node:path");
 const { install } = require("./install.cjs");
 
 function fixture(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "flyx-skill-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "elyra-skill-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   return root;
 }
@@ -20,16 +20,7 @@ test("fresh installation, repeated linking and uninstall", (t) => {
   assert.equal(fs.existsSync(path.join(root, "elyra-api")), false);
 });
 
-test("migrate a recognized old package without loading the skill twice", (t) => {
-  const root = fixture(t);
-  const old = path.join(root, "old-package");
-  fs.mkdirSync(old);
-  fs.writeFileSync(path.join(old, "package.json"), '{"name":"@flvx/skill-api"}');
-  fs.symlinkSync(old, path.join(root, "flvx-api"));
-  install("link", root);
-  assert.equal(fs.existsSync(path.join(root, "flvx-api")), false);
-  assert.equal(fs.realpathSync(path.join(root, "elyra-api")), __dirname);
-});
+
 
 test("preserve directories and unrelated links", (t) => {
   const root = fixture(t);

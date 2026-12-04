@@ -4,7 +4,7 @@ import { EN_DICT } from "./en";
 
 export type Locale = "zh-CN" | "en-US";
 
-export const LOCALE_STORAGE_KEY = "flyx_locale";
+export const LOCALE_STORAGE_KEY = "elyra_locale";
 
 type Listener = () => void;
 

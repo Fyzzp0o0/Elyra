@@ -679,9 +679,9 @@ export const EN_DICT: Record<string, string> = {
     "is used for nftables traffic metering and whitelists; Kernel Tuning also adds",
   "。": ".",
   自动创建: "Automatically creates",
-  "并设置 600 权限；启动前会自动替换已存在的 flyx-agent 容器。":
+  "并设置 600 权限；启动前会自动替换已存在的 elyra-agent 容器。":
     "with mode 600 and replaces any existing elyra-agent container before starting.",
-  "；检测到本项目旧版 flux_agent 容器时会停止并提示先迁移，不影响其他面板的容器。":
+  "；检测到本项目旧版 elyra-agent 容器时会停止并提示先迁移，不影响其他面板的容器。":
     "; legacy flux_agent containers from this project are stopped for migration without touching other panels.",
   "Compose 文件包含节点密钥；开启服务器调优会写入":
     "The Compose file contains the node secret; Kernel Tuning adds",

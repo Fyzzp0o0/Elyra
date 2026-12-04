@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        提交前请先看看 [常见问题](https://Fyzzp0o0.github.io/FLYX/guide/faq) 和已有的 issue，可能已经有答案；使用上的问题也可以先到 [Telegram 交流群](https://t.me/flyx_chat) 问。
+        提交前请先看看 [常见问题](https://github.com/Fyzzp0o0/Elyra) 和已有的 issue，可能已经有答案；使用上的问题也可以先到 [Telegram 交流群](https://t.me/elyra_chat) 问。
         **不要贴出** 面板地址、密码、节点密钥、订阅链接等敏感信息，截图里也请打码。
   - type: input
     id: panel-version
@@ -84,8 +84,8 @@ body:
     attributes:
       label: 日志
       description: |
-        面板：`journalctl -u flyx-panel -n 200`
-        节点 agent：`journalctl -u flyx-agent -u flux_agent -n 200 --no-pager`
+        面板：`journalctl -u elyra-panel -n 200`
+        节点 agent：`journalctl -u elyra-agent -n 200 --no-pager`
         内核日志：落地 → 内核 → 日志
       render: text
   - type: textarea

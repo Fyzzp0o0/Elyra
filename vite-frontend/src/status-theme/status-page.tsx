@@ -40,7 +40,7 @@ import { Spinner } from "@/shadcn-bridge/heroui/spinner";
 import { siteConfig } from "@/config/site";
 
 const REFRESH_MS = 10_000;
-const VIEW_KEY = "flyx-status:view";
+const VIEW_KEY = "elyra-status:view";
 
 type View = "cards" | "list";
 

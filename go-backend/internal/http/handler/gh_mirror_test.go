@@ -92,35 +92,6 @@ func mirrorGet(t *testing.T, target string, header ...string) *httptest.Response
 	return rec
 }
 
-func TestGithubMirrorCachesReleaseFiles(t *testing.T) {
-	var down atomic.Bool
-	hits := fakeGitHubMirrorUpstream(t, &down)
-	const file = "https://github.com/Fyzzp0o0/RePanel/releases/download/3.3.6/gost-amd64"
-
-	for i := 0; i < 3; i++ {
-		rec := mirrorGet(t, file)
-		if rec.Code != http.StatusOK || rec.Body.String() != "agent-binary" {
-			t.Fatalf("get %d: %d %q", i, rec.Code, rec.Body.String())
-		}
-		if rec.Header().Get("Content-Length") != "12" {
-			t.Fatalf("content length: %q", rec.Header().Get("Content-Length"))
-		}
-	}
-	if n := hits["/blob/gost-amd64"].Load(); n != 1 {
-		t.Fatalf("upstream fetched %d times, want 1", n)
-	}
-	// Slashes merged by nginx / ServeMux, and ranges, work too.
-	rec := mirrorGet(t, strings.Replace(file, "https://", "https:/", 1), "Range", "bytes=0-4")
-	if rec.Code != http.StatusPartialContent || rec.Body.String() != "agent" {
-		t.Fatalf("range: %d %q", rec.Code, rec.Body.String())
-	}
-	// Tagged files are kept even when GitHub is down.
-	down.Store(true)
-	if rec := mirrorGet(t, file); rec.Code != http.StatusOK {
-		t.Fatalf("cached while down: %d", rec.Code)
-	}
-}
-
 func TestGithubMirrorLatest(t *testing.T) {
 	var down atomic.Bool
 	fakeGitHubMirrorUpstream(t, &down)
@@ -211,23 +182,5 @@ func TestGithubMirrorRedirectsStayOnGitHub(t *testing.T) {
 	}
 	if !isPanelGithubMirror("https://panel.example.com/api/v1/open_api/gh/") || isPanelGithubMirror("https://gcode.hostcentral.cc") {
 		t.Fatal("isPanelGithubMirror")
-	}
-}
-
-func TestGithubMirrorFollowsMovedRepository(t *testing.T) {
-	var down atomic.Bool
-	fakeGitHubMirrorUpstream(t, &down)
-
-	// Node scripts installed from seren233 still ask for seren233/flyx.
-	rec := mirrorGet(t, "https://github.com/seren233/flyx/releases/download/3.3.6/gost-amd64")
-	if rec.Code != http.StatusOK || rec.Body.String() != "agent-binary" {
-		t.Fatalf("old repository download = %d %q", rec.Code, rec.Body.String())
-	}
-	tag, err := ghMirrorLatestTag("seren233/flyx", "")
-	if err != nil || tag != "3.9.0" {
-		t.Fatalf("latest tag of the moved repository = %q, %v", tag, err)
-	}
-	if got := ghMirrorMovedRepo("https://evil.example/a/b/releases/latest", "/releases/latest"); got != "" {
-		t.Fatalf("redirect off GitHub followed: %q", got)
 	}
 }

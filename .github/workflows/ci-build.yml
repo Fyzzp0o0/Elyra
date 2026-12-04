@@ -145,13 +145,13 @@ jobs:
       postgres:
         image: postgres:17
         env:
-          POSTGRES_USER: flyx_test
-          POSTGRES_PASSWORD: flyx_test_pass
-          POSTGRES_DB: flyx_test
+          POSTGRES_USER: elyra_test
+          POSTGRES_PASSWORD: elyra_test_pass
+          POSTGRES_DB: elyra_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U flyx_test -d flyx_test"
+          --health-cmd "pg_isready -U elyra_test -d elyra_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
@@ -172,6 +172,6 @@ jobs:
 
       - name: Run PostgreSQL contract test
         env:
-          FLYX_POSTGRES_TEST_DSN: 'postgres://flyx_test:flyx_test_pass@127.0.0.1:5432/flyx_test?sslmode=disable'
+          ELYRA_POSTGRES_TEST_DSN: 'postgres://elyra_test:elyra_test_pass@127.0.0.1:5432/elyra_test?sslmode=disable'
         run: go test ./tests/contract ./internal/store/repo -run 'TestPostgres(NodeCreateRepairsMissingIDDefaultContract|DailyRollPreservesConcurrentUsage)$' -count=1
 

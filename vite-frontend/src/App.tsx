@@ -15,7 +15,7 @@ import { isAdmin, isLoggedIn } from "@/utils/auth";
 import { siteConfig, updateSiteConfig } from "@/config/site";
 import { useH5Mode } from "@/hooks/useH5Mode";
 import { SESSION_UPDATED_EVENT } from "@/utils/session";
-import { useThemeContext } from "@/themes/context";
+import { useThemeMode } from "@/utils/theme-mode";
 import { PageLoadingState } from "@/components/page-state";
 import { PondBackdrop } from "@/components/pond-backdrop";
 import { ErrorBoundary } from "@/components/error-boundary";
@@ -151,7 +151,7 @@ const LoginRoute = () => {
 function App() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { effectiveMode } = useThemeContext();
+  const { effectiveMode } = useThemeMode();
 
   useEffect(() => {
     if (isLoggedIn()) preloadPages();

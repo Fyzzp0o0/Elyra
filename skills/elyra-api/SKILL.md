@@ -12,7 +12,7 @@ metadata:
 
 # Elyra API Operations
 
-For existing installations, read `ELYRA_BASE_URL`, `ELYRA_USERNAME` and `ELYRA_PASSWORD` first; when a variable is unset, accept the `FLYX_` or `FLVX_` legacy aliases. An explicitly supplied new value takes precedence.
+For existing installations, read `ELYRA_BASE_URL`, `ELYRA_USERNAME` and `ELYRA_PASSWORD` from the environment.
 
 Operate Elyra panel through REST API. All endpoints use POST method and return JSON with `{code, msg, data, ts}` envelope.
 

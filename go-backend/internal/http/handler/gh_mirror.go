@@ -63,7 +63,7 @@ func ghMirrorRepos() map[string]bool {
 }
 
 // legacyGithubRepos are other names this project's repository has had.
-var legacyGithubRepos = []string{"seren233/flyx"}
+var legacyGithubRepos = []string{}
 
 var ghMirrorSegment = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
@@ -334,7 +334,7 @@ func ghMirrorCacheDir() string {
 	if p := strings.TrimSpace(os.Getenv("DB_PATH")); p != "" {
 		return filepath.Join(filepath.Dir(p), "github-cache")
 	}
-	return filepath.Join(os.TempDir(), "flyx-github-cache")
+	return filepath.Join(os.TempDir(), "elyra-github-cache")
 }
 
 // ghMirrorFetch returns the cached file for up, downloading it when missing

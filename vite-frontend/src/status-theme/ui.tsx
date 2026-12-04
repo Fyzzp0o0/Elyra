@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import { Moon, Sun } from "lucide-react";
 
 import { BrandLogo } from "@/components/brand-logo";
-import { useTheme } from "@/shadcn-bridge/heroui/use-theme";
+import { useThemeMode } from "@/utils/theme-mode";
 import { isLoggedIn } from "@/utils/auth";
 
 // ---------------------------------------------------------------- formatting
@@ -285,8 +285,8 @@ const buttonBase =
 const buttonClass = `${buttonBase} px-3`;
 
 function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
-  const dark = theme === "dark";
+  const { mode, setMode } = useThemeMode();
+  const dark = mode === "dark";
 
   return (
     <button
@@ -294,7 +294,7 @@ function ThemeToggle() {
       className={`${buttonBase} w-8`}
       title={dark ? "浅色" : "深色"}
       type="button"
-      onClick={() => setTheme(dark ? "light" : "dark")}
+      onClick={() => setMode(dark ? "light" : "dark")}
     >
       {dark ? <Sun size={15} /> : <Moon size={15} />}
     </button>
@@ -378,7 +378,7 @@ export async function getJSON<T>(path: string): Promise<Envelope<T>> {
   return res.json();
 }
 
-/** The public status API (flyxApi 1): no login, the panel's usual envelope. */
+/** The public status API (apiVersion 1): no login, the panel's usual envelope. */
 export const fetchStatus = () => getJSON<PublicStatus>("/api/v1/public/status");
 
 /**

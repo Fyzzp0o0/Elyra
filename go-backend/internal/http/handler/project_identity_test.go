@@ -7,44 +7,33 @@ import (
 	"testing"
 )
 
-func TestUpgradeUpdatesBothVersionNamesForRollback(t *testing.T) {
-	for _, original := range []string{
-		"FLUX_VERSION=old\nJWT_SECRET=keep\n",
-		"FLYX_VERSION=new\nFLUX_VERSION=old\nJWT_SECRET=keep\n",
-		"JWT_SECRET=keep\n",
-	} {
-		path := filepath.Join(t.TempDir(), ".env")
-		if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+func TestUpgradeWritesElyraVersionOnly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(path, []byte("JWT_SECRET=keep\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e := &systemUpgradeExecutor{}
+	for i := 0; i < 2; i++ {
+		if err := e.updateEnvVersion(path, "next"); err != nil {
 			t.Fatal(err)
 		}
-		e := &systemUpgradeExecutor{}
-		for i := 0; i < 2; i++ {
-			if err := e.updateEnvVersion(path, "next"); err != nil {
-				t.Fatal(err)
-			}
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, line := range []string{"FLYX_VERSION=next\n", "FLUX_VERSION=next\n", "JWT_SECRET=keep\n"} {
-			if strings.Count(string(data), line) != 1 {
-				t.Fatalf("missing or duplicate %q in %q", line, data)
-			}
-		}
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(data), "ELYRA_VERSION=next\n") != 1 {
+		t.Fatalf("missing or duplicate ELYRA_VERSION in %q", data)
 	}
 }
 
-func TestPanelVersionUsesNewNameBeforeLegacy(t *testing.T) {
-	t.Setenv("FLUX_VERSION", "old")
-	t.Setenv("FLYX_VERSION", "new")
+func TestPanelVersionReadsElyra(t *testing.T) {
 	t.Setenv("ELYRA_VERSION", "elyra")
 	if got := currentPanelVersion(); got != "elyra" {
 		t.Fatalf("version = %q", got)
 	}
-	// 无 ELYRA_VERSION 时回退到新名 → 旧名顺序
 	os.Unsetenv("ELYRA_VERSION")
-	if got := currentPanelVersion(); got != "new" {
+	if got := currentPanelVersion(); got != "dev" {
 		t.Fatalf("version fallback = %q", got)
 	}
 }

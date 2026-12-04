@@ -21,7 +21,7 @@ func themePackage(t *testing.T, short, version, page string) []byte {
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 	files := map[string]string{
-		"theme.json":      fmt.Sprintf(`{"name":"T %s","short":%q,"version":%q,"url":"https://github.com/kure29/%s","flyxApi":1}`, short, short, version, short),
+		"theme.json":      fmt.Sprintf(`{"name":"T %s","short":%q,"version":%q,"url":"https://github.com/kure29/%s","apiVersion":1}`, short, short, version, short),
 		"dist/index.html": page,
 	}
 	for name, body := range files {

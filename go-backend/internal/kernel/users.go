@@ -17,7 +17,7 @@ type User struct {
 }
 
 // Email tags the user in Xray configs (must be unique per inbound).
-func (u User) Email() string { return fmt.Sprintf("u%d@flyx", u.ID) }
+func (u User) Email() string { return fmt.Sprintf("u%d@elyra", u.ID) }
 
 // Name tags the user in sing-box configs and is the NaïveProxy, SOCKS and
 // HTTP username.
@@ -103,7 +103,7 @@ func (in Inbound) ssSubscriptionPassword(user User) string {
 		return user.Password
 	}
 	mac := hmac.New(sha256.New, []byte(user.Password))
-	fmt.Fprintf(mac, "flyx:ss2022:%s:%d:%d", in.Settings.Method, in.ID, user.ID)
+	fmt.Fprintf(mac, "elyra:ss2022:%s:%d:%d", in.Settings.Method, in.ID, user.ID)
 	return base64.StdEncoding.EncodeToString(mac.Sum(nil)[:length])
 }
 
@@ -221,4 +221,4 @@ func markedUsers(inbounds []Inbound) []int64 {
 	return ids
 }
 
-func userOutboundTag(id int64) string { return fmt.Sprintf("flyx-u%d", id) }
+func userOutboundTag(id int64) string { return fmt.Sprintf("elyra-u%d", id) }

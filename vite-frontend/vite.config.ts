@@ -14,9 +14,9 @@ export default defineConfig({
       injectRegister: "auto",
       includeAssets: ["favicon.ico", "apple-touch-icon.png"],
       manifest: {
-        name: "FLYX",
-        short_name: "FLYX",
-        description: "FLYX forwarding management panel",
+        name: "Elyra",
+        short_name: "Elyra",
+        description: "Elyra network management panel",
         theme_color: "#0a0a0a",
         background_color: "#ffffff",
         display: "standalone",
@@ -50,7 +50,7 @@ export default defineConfig({
       },
     }),
   ],
-  // The online demo is served from the docs site (VITE_BASE=/flyx/demo/).
+  // Demo build support removed; docs deployment uses the public bundle.
   base: process.env.VITE_BASE || "/",
   resolve: {
     alias: {

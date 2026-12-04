@@ -43,7 +43,7 @@ export interface RelayPageState {
   query?: string;
 }
 
-const TAB_KEY = "flyx_relay_tab";
+const TAB_KEY = "elyra_relay_tab";
 
 function readTab(): RelayTab {
   try {

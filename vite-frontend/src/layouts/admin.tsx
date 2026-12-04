@@ -22,7 +22,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { LanguageToggle } from "@/components/language-toggle";
 import { VersionFooter } from "@/components/version-footer";
 import { useI18n } from "@/i18n";
-import { useThemeContext } from "@/themes/context";
+import { useThemeMode } from "@/utils/theme-mode";
 import { isAdmin } from "@/utils/auth";
 import { safeLogout } from "@/utils/logout";
 import { siteConfig } from "@/config/site";
@@ -50,7 +50,7 @@ export default function AdminLayout({
   const isMobile = useMobileBreakpoint();
   const collapsed = !isMobile && isCollapsed;
   const admin = isAdmin();
-  const { effectiveMode, setMode } = useThemeContext();
+  const { effectiveMode, setMode } = useThemeMode();
   const { t } = useI18n();
   const isDark = effectiveMode === "dark";
 

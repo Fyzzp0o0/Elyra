@@ -149,7 +149,7 @@ func TestRenderUsers(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := r.Files[0].Content
-	if !strings.Contains(cfg, `"00000000-0000-4000-8000-000000000000"`) || !strings.Contains(cfg, `"u7@flyx"`) ||
+	if !strings.Contains(cfg, `"00000000-0000-4000-8000-000000000000"`) || !strings.Contains(cfg, `"u7@elyra"`) ||
 		strings.Count(cfg, `"flow": "xtls-rprx-vision"`) != 2 {
 		t.Fatalf("xray must keep the owner and add the user with the same flow:\n%s", cfg)
 	}
@@ -206,7 +206,7 @@ func TestRenderUserMarks(t *testing.T) {
 	}
 	cfg := r.Files[0].Content
 	if len(r.UserMarks) != 1 || r.UserMarks[0] != 7 || !strings.Contains(cfg, `"mark": 1180041223`) ||
-		!strings.Contains(cfg, `"u7@flyx"`) || !strings.Contains(cfg, `"outboundTag": "flyx-u7"`) {
+		!strings.Contains(cfg, `"u7@elyra"`) || !strings.Contains(cfg, `"outboundTag": "elyra-u7"`) {
 		t.Fatalf("xray must route the user through its marked outbound (%v):\n%s", r.UserMarks, cfg)
 	}
 
@@ -216,7 +216,7 @@ func TestRenderUserMarks(t *testing.T) {
 	}
 	cfg = r.Files[0].Content
 	if len(r.UserMarks) != 1 || !strings.Contains(cfg, `"routing_mark": 1180041223`) ||
-		!strings.Contains(cfg, `"outbound": "flyx-u7"`) || !strings.Contains(cfg, `"final": "direct"`) {
+		!strings.Contains(cfg, `"outbound": "elyra-u7"`) || !strings.Contains(cfg, `"final": "direct"`) {
 		t.Fatalf("sing-box must route the user through its marked outbound:\n%s", cfg)
 	}
 
@@ -254,7 +254,7 @@ func TestRenderNoUserMarks(t *testing.T) {
 		}
 		cfg := r.Files[0].Content
 		if len(r.UserMarks) != 0 || strings.Contains(cfg, "routing_mark") || strings.Contains(cfg, `"mark"`) ||
-			strings.Contains(cfg, "flyx-u7") || strings.Contains(cfg, "-u7\"") {
+			strings.Contains(cfg, "elyra-u7") || strings.Contains(cfg, "-u7\"") {
 			t.Fatalf("%s must not mark users (%v):\n%s", kt, r.UserMarks, cfg)
 		}
 		// The user's own credentials still work.

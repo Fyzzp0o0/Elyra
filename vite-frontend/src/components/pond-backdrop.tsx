@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import { mount } from "@/pond/pond.js";
-import { useThemeContext } from "@/themes/context";
+import { useThemeMode } from "@/utils/theme-mode";
 
 /**
  * PondBackdrop — ascii-pond(stqfdyr/ascii-pond)引擎的 React 外壳。
@@ -11,8 +11,8 @@ import { useThemeContext } from "@/themes/context";
 export function PondBackdrop() {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const instanceRef = useRef<ReturnType<typeof mount> | null>(null);
-  const themeCtx = useThemeContext();
-  const light = themeCtx.effectiveMode === "light";
+  const { effectiveMode } = useThemeMode();
+  const light = effectiveMode === "light";
 
   useEffect(() => {
     const host = hostRef.current;

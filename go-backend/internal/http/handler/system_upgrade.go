@@ -22,13 +22,10 @@ import (
 )
 
 const (
-	panelDeployDirEnv       = "PANEL_DEPLOY_DIR"
-	panelServiceUnitEnv     = "FLYX_PANEL_SERVICE"
-	defaultPanelDeployDir   = "/opt/elyra-panel"
-	defaultPanelServiceUnit = "elyra-panel"
-	// 旧部署(Elyra 4.2.2 之前)仍使用这些路径,检测到则沿用。
-	legacyPanelDeployDir       = "/opt/flyx-panel"
-	legacyPanelServiceUnit     = "flyx-panel"
+	panelDeployDirEnv          = "PANEL_DEPLOY_DIR"
+	panelServiceUnitEnv        = "ELYRA_PANEL_SERVICE"
+	defaultPanelDeployDir      = "/opt/elyra-panel"
+	defaultPanelServiceUnit    = "elyra-panel"
 	maxSystemUpgradeAssetBytes = 256 << 20 // binaries and frontend tarballs
 	systemUpgradeMessage       = "升级 helper 已启动，面板服务将短暂重启"
 	systemUpgradeConflictError = "已有面板升级任务执行中"
@@ -122,17 +119,10 @@ func newSystemUpgradeExecutor() *systemUpgradeExecutor {
 	deployDir := strings.TrimSpace(os.Getenv(panelDeployDirEnv))
 	if deployDir == "" {
 		deployDir = defaultPanelDeployDir
-		// 4.2.2 之前的面板部署在旧目录:检测到旧目录(且新目录不存在)则沿用。
-		if !pathExists(defaultPanelDeployDir) && pathExists(legacyPanelDeployDir) {
-			deployDir = legacyPanelDeployDir
-		}
 	}
-	serviceUnit := strings.TrimSpace(config.IdentityEnv(panelServiceUnitEnv, ""))
+	serviceUnit := strings.TrimSpace(config.IdentityEnv(panelServiceUnitEnv))
 	if serviceUnit == "" {
 		serviceUnit = defaultPanelServiceUnit
-		if deployDir == legacyPanelDeployDir {
-			serviceUnit = legacyPanelServiceUnit
-		}
 	}
 	return &systemUpgradeExecutor{deployDir: deployDir, serviceUnit: serviceUnit}
 }
@@ -144,7 +134,7 @@ func pathExists(path string) bool {
 
 func currentPanelVersion() string {
 	version := ""
-	for _, key := range []string{"ELYRA_VERSION", "FLYX_VERSION", "FLUX_VERSION"} {
+	for _, key := range []string{"ELYRA_VERSION"} {
 		if v := strings.TrimSpace(os.Getenv(key)); v != "" {
 			version = v
 			break
@@ -426,7 +416,7 @@ func (e *systemUpgradeExecutor) updateEnvVersion(envPath, version string) error 
 		return err
 	}
 	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
-	for _, key := range []string{"ELYRA_VERSION", "FLYX_VERSION", "FLUX_VERSION"} {
+	for _, key := range []string{"ELYRA_VERSION"} {
 		found := false
 		for i, line := range lines {
 			if strings.HasPrefix(line, key+"=") {

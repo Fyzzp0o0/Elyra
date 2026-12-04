@@ -24,13 +24,13 @@ type failedForward struct {
 // githubRepo is where the PANEL's own releases are fetched from.
 // Release builds set it to the repository that built them via
 // -ldflags "-X go-backend/internal/http/handler.githubRepo=owner/repo".
-var githubRepo = "Fyzzp0o0/RePanel"
+var githubRepo = "Fyzzp0o0/Elyra"
 
 // githubAgentRepo is where AGENT-line releases (agent-v*) live. The panel
 // and agent are separate products and may live in separate repositories;
 // release builds inject the real value via
 // -ldflags "-X go-backend/internal/http/handler.githubAgentRepo=owner/repo".
-var githubAgentRepo = "Fyzzp0o0/RePanel"
+var githubAgentRepo = "Fyzzp0o0/Elyra-agent"
 
 const (
 	githubAPIBase  = "https://api.github.com"

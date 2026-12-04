@@ -13,7 +13,7 @@ func TestGistEncryptRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(sealed), "app_name") || !strings.Contains(string(sealed), `"flyx": "encrypted-backup"`) {
+	if strings.Contains(string(sealed), "app_name") || !strings.Contains(string(sealed), `"elyra": "encrypted-backup"`) {
 		t.Fatalf("not an encrypted envelope: %s", sealed)
 	}
 	got, encrypted, err := gistOpen(sealed, "hunter2")

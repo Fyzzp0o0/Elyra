@@ -6,14 +6,13 @@ import ReactDOM from "react-dom/client";
 
 import StatusPage from "./status-page";
 
-import "@/themes/loader";
-import { initThemeSystem } from "@/themes/registry";
+import { initThemeMode } from "@/utils/theme-mode";
 import { ErrorBoundary } from "@/components/error-boundary";
 import "@/styles/globals.css";
 import { loadFlagFont } from "@/utils/flags";
 
 // The panel's look (colour tokens, light/dark) as this browser last chose it.
-initThemeSystem();
+initThemeMode();
 loadFlagFont();
 
 // 池塘背景:与面板同款 ascii-pond 引擎,探针页全站游鱼。

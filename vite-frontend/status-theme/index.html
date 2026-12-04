@@ -16,7 +16,7 @@
         var mode = "";
         try {
           icon = (localStorage.getItem("vite_config_app_favicon") || "").trim() || icon;
-          mode = localStorage.getItem("flyx:theme") || "";
+          mode = localStorage.getItem("elyra:theme") || "";
         } catch (_) {}
         var link = document.createElement("link");
         link.id = "app-favicon";

@@ -91,13 +91,8 @@ resolve_latest_release_tag() {
 
 resolve_version() {
   local version
-  # 优先 ELYRA_VERSION,兼容 FLYX_VERSION / FLUX_VERSION
   if [[ -n "${ELYRA_VERSION:-}" ]]; then
     version="$ELYRA_VERSION"
-  elif [[ -n "${FLYX_VERSION:-}" ]]; then
-    version="$FLYX_VERSION"
-  elif [[ -n "${FLUX_VERSION:-}" ]]; then
-    version="$FLUX_VERSION"
   elif [[ -n "$PINNED_VERSION" ]]; then
     version="$PINNED_VERSION"
   else
@@ -531,7 +526,6 @@ write_panel_env() {
   upsert_env_var "$env_file" "STATUS_THEMES_DIR" "$DEPLOY_DIR/data/themes"
   upsert_env_var "$env_file" "TZ" "Asia/Shanghai"
   upsert_env_var "$env_file" "ELYRA_VERSION" "$version"
-  upsert_env_var "$env_file" "FLYX_VERSION" "$version"
   if [[ -z "$(get_env_var "$env_file" "JWT_SECRET")" ]]; then
     upsert_env_var "$env_file" "JWT_SECRET" "$(generate_random 48)"
   fi
@@ -672,7 +666,7 @@ update_panel() {
   ask_proxy_config
   arch="$(get_architecture)"
   version="$(resolve_version)"
-  current="$(get_env_var "$DEPLOY_DIR/.env" "FLYX_VERSION")"
+  current="$(get_env_var "$DEPLOY_DIR/.env" "ELYRA_VERSION")"
   echo "🏷️  当前版本: ${current:-未知} → 目标版本: $version"
 
   if [[ "$current" == "$version" ]]; then
@@ -692,7 +686,7 @@ update_panel() {
 
   systemctl stop "$PANEL_SERVICE"
   stage_panel_files "$version" "$arch"
-  upsert_env_var "$DEPLOY_DIR/.env" "FLYX_VERSION" "$version"
+  upsert_env_var "$DEPLOY_DIR/.env" "ELYRA_VERSION" "$version"
   systemctl start "$PANEL_SERVICE"
   echo "⏳ 等待后端启动..."
   if ! wait_for_backend_healthy "$backend_port"; then
@@ -911,11 +905,11 @@ configure_https() {
   local origin
   if [[ -n "$domain" ]] && [[ "$choice" == "1" || "$choice" == "2" ]]; then
     origin="https://${domain}"
-    read -r -p "将 Passkey 来源写入 FLYX_WEBAUTHN_ORIGIN=$origin 吗？(Y/n): " pk || pk="y"
+    read -r -p "将 Passkey 来源写入 ELYRA_WEBAUTHN_ORIGIN=$origin 吗？(Y/n): " pk || pk="y"
     case "${pk:-y}" in
       n|N) ;;
       *)
-        upsert_env_var "$DEPLOY_DIR/.env" "FLYX_WEBAUTHN_ORIGIN" "$origin"
+        upsert_env_var "$DEPLOY_DIR/.env" "ELYRA_WEBAUTHN_ORIGIN" "$origin"
         systemctl restart "$PANEL_SERVICE"
         echo "✅ 已写入并重启面板后端，Passkey 登录开箱即用"
         ;;

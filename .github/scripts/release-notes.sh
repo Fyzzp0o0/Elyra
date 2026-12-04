@@ -4,8 +4,8 @@
 # release), the release assets and the install commands.
 #
 # Usage: release-notes.sh VERSION REPO ASSET_PREFIX [SHA]
-#   REPO          owner/name, e.g. kure29/flyx
-#   ASSET_PREFIX  release download base, e.g. https://github.com/kure29/flyx
+#   REPO          owner/name, e.g. Fyzzp0o0/Elyra
+#   ASSET_PREFIX  release download base, e.g. https://github.com/Fyzzp0o0/Elyra
 #   SHA           the commit being released (default HEAD)
 set -euo pipefail
 

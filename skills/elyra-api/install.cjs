@@ -16,7 +16,7 @@ function isSkillPackage(source) {
   if (!source) return false;
   try {
     const { name } = JSON.parse(fs.readFileSync(path.join(source, "package.json")));
-    return name === "@elyra/skill-api" || name === "@flvx/skill-api";
+    return name === "@elyra/skill-api";
   } catch {
     return false;
   }
@@ -38,9 +38,6 @@ function install(action, directory, source = __dirname) {
     if (current !== undefined) fs.unlinkSync(target);
     fs.symlinkSync(source, target, "dir");
   }
-  const legacy = path.join(directory, "flvx-api");
-  const previous = linkTarget(legacy);
-  if (previous === source || isSkillPackage(previous)) fs.unlinkSync(legacy);
 }
 
 if (require.main === module) {

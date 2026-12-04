@@ -45,7 +45,7 @@ const (
 	gistConfigLastError  = "gist_last_error"
 	gistConfigLastHash   = "gist_last_hash"
 
-	gistFileName       = "flyx-backup.json"
+	gistFileName       = "elyra-backup.json"
 	gistMaxBackupBytes = 20 << 20
 	notifyEventBackup  = "backup_failed"
 )
@@ -64,7 +64,7 @@ var (
 
 // gistAPIBase is GitHub's API; FLYX_GIST_API_BASE points tests elsewhere.
 func gistAPIBase() string {
-	if v := strings.TrimRight(strings.TrimSpace(config.IdentityEnv("FLYX_GIST_API_BASE", "FLVX_GIST_API_BASE")), "/"); v != "" {
+	if v := strings.TrimRight(strings.TrimSpace(config.IdentityEnv("ELYRA_GIST_API_BASE")), "/"); v != "" {
 		return v
 	}
 	return "https://api.github.com"
@@ -86,7 +86,7 @@ func gistInt64(cfg map[string]string, key string) int64 {
 // --- encryption ---
 
 type gistEnvelope struct {
-	Format string `json:"flyx"`
+	Format string `json:"elyra"`
 	V      int    `json:"v"`
 	KDF    string `json:"kdf"`
 	N      int    `json:"n"`

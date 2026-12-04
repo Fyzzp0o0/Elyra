@@ -20,12 +20,8 @@ load_script() {
 
 test_version_precedence() (
   load_script panel_install.sh
-  ELYRA_VERSION=elyra FLYX_VERSION=new FLUX_VERSION=old
+  ELYRA_VERSION=elyra
   [[ $(resolve_version) == elyra ]]
-  unset ELYRA_VERSION
-  [[ $(resolve_version) == new ]]
-  unset FLYX_VERSION
-  [[ $(resolve_version) == old ]]
 )
 
 test_panel_service_unit_template() (
