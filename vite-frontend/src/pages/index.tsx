@@ -344,7 +344,42 @@ export default function IndexPage({ onClose }: { onClose?: () => void }) {
                       onKeyDown={handleKeyPress}
                     />
 
-                    <Button
+                    
+        {/* 人机验证:内联于登录小窗(与妙妙屋X一致) */}
+        {showCaptcha && siteKey && (
+          <div className="flex justify-center py-1">
+            <Turnstile
+              options={{
+                theme: (document.documentElement.classList.contains(
+                  "dark",
+                ) ||
+                document.documentElement.getAttribute("data-theme") ===
+                  "dark" ||
+                window.matchMedia("(prefers-color-scheme: dark)").matches
+                  ? "dark"
+                  : "light") as "light" | "dark" | "auto",
+              }}
+              siteKey={siteKey}
+              onError={(code) => {
+                const msg =
+                  code === "110200"
+                    ? t("人机验证密钥与当前域名不匹配,请管理员更换密钥")
+                    : t("验证失败，请刷新重试");
+                toast.error(msg);
+                setLoading(false);
+              }}
+              onExpire={() => {
+                setForm((prev) => ({ ...prev, captchaId: "" }));
+              }}
+              onSuccess={(token) => {
+                setForm((prev) => ({ ...prev, captchaId: token }));
+                void performLogin(token);
+              }}
+            />
+          </div>
+        )}
+
+<Button
                       className="mt-1 h-10 rounded-lg bg-primary text-primary-foreground font-medium"
                       disabled={loading}
                       isLoading={loading}
@@ -398,58 +433,6 @@ export default function IndexPage({ onClose }: { onClose?: () => void }) {
           </Card>
         </div>
 
-        {/* 验证码弹层 */}
-        {showCaptcha && siteKey && (
-          <div className="fixed inset-0 z-[70] flex items-center justify-center">
-            {/* 背景遮罩层 - 模糊效果，暗黑模式下更深 */}
-            <button
-              className="absolute inset-0 bg-black/60 dark:bg-black/80 backdrop-blur-sm captcha-backdrop-enter"
-              type="button"
-              onClick={() => {
-                setShowCaptcha(false);
-                setLoading(false);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  setShowCaptcha(false);
-                  setLoading(false);
-                }
-              }}
-            />
-            {/* 验证码容器 */}
-            <div className="mb-4 relative z-50 rounded-xl border border-divider bg-transparent p-6 shadow-xl">
-              <div className="mb-4 text-center text-sm font-medium text-foreground">
-                {t("请完成安全验证")}
-              </div>
-              <div className="flex justify-center">
-                <Turnstile
-                  options={{
-                    theme: (document.documentElement.classList.contains(
-                      "dark",
-                    ) ||
-                    document.documentElement.getAttribute("data-theme") ===
-                      "dark" ||
-                    window.matchMedia("(prefers-color-scheme: dark)").matches
-                      ? "dark"
-                      : "light") as "light" | "dark" | "auto",
-                  }}
-                  siteKey={siteKey}
-                  onError={() => {
-                    toast.error(t("验证失败，请刷新重试"));
-                    setLoading(false);
-                  }}
-                  onExpire={() => {
-                    setForm((prev) => ({ ...prev, captchaId: "" }));
-                  }}
-                  onSuccess={(token) => {
-                    setForm((prev) => ({ ...prev, captchaId: token }));
-                    void performLogin(token);
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </>
   );
