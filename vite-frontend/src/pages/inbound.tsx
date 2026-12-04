@@ -8,6 +8,7 @@ import type {
 } from "@/api/types";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { applyOrderMoves, type OrderMoveMode } from "@/utils/order-utils";
 import toast from "react-hot-toast";
 import {
   ChevronsDownUp,
@@ -910,6 +911,24 @@ export default function InboundPage() {
   const gridClass = "flex flex-col";
 
   // 拖动排序(仅未分组列表视图):本地重排 + 保存全量顺序。
+  const moveInbounds = (mode: OrderMoveMode) => {
+    const next = applyOrderMoves(
+      inbounds.map((x) => x.id),
+      selectedIds,
+      mode,
+    );
+    setInbounds((prev) => {
+      const byId = new Map(prev.map((x) => [x.id, x]));
+      const ordered = next
+        .map((id) => byId.get(id))
+        .filter((x): x is InboundApiItem => Boolean(x));
+      void updateInboundOrder({
+        inbounds: ordered.map((x, idx) => ({ id: x.id, inx: idx + 1 })),
+      });
+      return ordered;
+    });
+  };
+
   const reorderInbounds = (fromId: number, toId: number) => {
     setInbounds((prev) => {
       const from = prev.findIndex((x) => x.id === fromId);
@@ -1443,6 +1462,18 @@ export default function InboundPage() {
                 {tr("已选 {count} 个", { count: selectedIds.size })}
               </span>
               <div className="ml-auto flex flex-wrap justify-end gap-2">
+                <Button size="sm" variant="flat" isDisabled={selectedIds.size === 0} onPress={() => moveInbounds("top")}>
+                  {tr("置顶")}
+                </Button>
+                <Button size="sm" variant="flat" isDisabled={selectedIds.size === 0} onPress={() => moveInbounds("up")}>
+                  {tr("上移")}
+                </Button>
+                <Button size="sm" variant="flat" isDisabled={selectedIds.size === 0} onPress={() => moveInbounds("down")}>
+                  {tr("下移")}
+                </Button>
+                <Button size="sm" variant="flat" isDisabled={selectedIds.size === 0} onPress={() => moveInbounds("bottom")}>
+                  {tr("置底")}
+                </Button>
                 <Button
                   color="primary"
                   isDisabled={filtered.length === 0}

@@ -16,6 +16,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { SortableTr } from "@/components/sortable-table";
+import { applyOrderMoves, type OrderMoveMode } from "@/utils/order-utils";
 import {
   SortableContext,
   arrayMove,
@@ -944,6 +945,18 @@ export default function TunnelPage({
   };
 
   // 处理拖拽结束
+  const handleOrderMove = (mode: OrderMoveMode) => {
+    if (!tunnelOrder || tunnelOrder.length === 0) return;
+    const next = applyOrderMoves(tunnelOrder, selectedIds, mode);
+    setTunnelOrder(next);
+    saveOrder(TUNNEL_ORDER_KEY, next);
+    void updateTunnelOrder({ tunnels: next.map((id, index) => ({ id, inx: index })) })
+      .then((response) => {
+        if (response.code !== 0) toast.error("保存排序失败：" + (response.msg || "未知错误"));
+      })
+      .catch(() => toast.error("保存排序失败，请重试"));
+  };
+
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
 
@@ -1715,6 +1728,10 @@ export default function TunnelPage({
       {selectMode ? (
         <SelectionBar
           actions={[
+            { key: "move-top", label: tr("置顶"), onPress: () => handleOrderMove("top") },
+            { key: "move-up", label: tr("上移"), onPress: () => handleOrderMove("up") },
+            { key: "move-down", label: tr("下移"), onPress: () => handleOrderMove("down") },
+            { key: "move-bottom", label: tr("置底"), onPress: () => handleOrderMove("bottom") },
             {
               key: "redeploy",
               label: tr("下发"),

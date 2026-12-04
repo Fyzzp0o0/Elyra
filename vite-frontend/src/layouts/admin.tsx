@@ -59,23 +59,23 @@ export default function AdminLayout({
     ? [
         {
           path: "/dashboard",
-          label: t("概览"),
+          label: t("仪表盘"),
           icon: <LayoutGrid className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           path: "/node",
           section: t("线路"),
-          label: t("服务器"),
+          label: t("服务管理"),
           icon: <Server className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           path: "/inbound",
-          label: t("节点"),
+          label: t("节点管理"),
           icon: <Globe className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           path: "/relay",
-          label: t("中转"),
+          label: t("隧道管理"),
           icon: <Link2 className="h-4 w-4" strokeWidth={1.75} />,
         },
         {

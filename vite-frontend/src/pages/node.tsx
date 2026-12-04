@@ -1334,6 +1334,45 @@ export default function NodePage({
     }
   }, []);
 
+  const commitNodeOrder = (reorderedDisplayIds: number[]) => {
+    const displayIdSet = new Set(displayNodes.map((node) => node.id));
+    let reorderedDisplayIndex = 0;
+    const newOrder = nodeOrder.map((id) => {
+      if (!displayIdSet.has(id)) {
+        return id;
+      }
+      const nextId = reorderedDisplayIds[reorderedDisplayIndex];
+      reorderedDisplayIndex += 1;
+      return nextId;
+    });
+    setNodeOrder(newOrder);
+    saveOrder("node-order", newOrder);
+    void updateNodeOrder({
+      nodes: newOrder.map((id, index) => ({ id, inx: index })),
+    })
+      .then((response) => {
+        if (response.code === 0) {
+          setNodeList((prev) =>
+            prev.map((node) => {
+              const updated = newOrder
+                .map((id, index) => ({ id, inx: index }))
+                .find((n) => n.id === node.id);
+              return updated ? { ...node, inx: updated.inx } : node;
+            }),
+          );
+        } else {
+          toast.error("保存排序失败：" + (response.msg || "未知错误"));
+        }
+      })
+      .catch(() => toast.error("保存排序失败，请重试"));
+  };
+
+  const handleOrderMove = (mode: OrderMoveMode) => {
+    const displayNodeIds = displayNodes.map((node) => node.id);
+    const next = applyOrderMoves(displayNodeIds, selectedIds, mode);
+    commitNodeOrder(next);
+  };
+
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
 
@@ -1352,44 +1391,7 @@ export default function NodePage({
     if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
 
     const reorderedDisplayIds = arrayMove(displayNodeIds, oldIndex, newIndex);
-    const displayIdSet = new Set(displayNodeIds);
-    let reorderedDisplayIndex = 0;
-
-    const newOrder = nodeOrder.map((id) => {
-      if (!displayIdSet.has(id)) {
-        return id;
-      }
-
-      const nextId = reorderedDisplayIds[reorderedDisplayIndex];
-
-      reorderedDisplayIndex += 1;
-
-      return nextId;
-    });
-
-    setNodeOrder(newOrder);
-
-    saveOrder("node-order", newOrder);
-
-    // 持久化到数据库
-    try {
-      const nodesToUpdate = newOrder.map((id, index) => ({ id, inx: index }));
-      const response = await updateNodeOrder({ nodes: nodesToUpdate });
-
-      if (response.code === 0) {
-        setNodeList((prev) =>
-          prev.map((node) => {
-            const updated = nodesToUpdate.find((n) => n.id === node.id);
-
-            return updated ? { ...node, inx: updated.inx } : node;
-          }),
-        );
-      } else {
-        toast.error("保存排序失败：" + (response.msg || "未知错误"));
-      }
-    } catch {
-      toast.error("保存排序失败，请重试");
-    }
+    commitNodeOrder(reorderedDisplayIds);
   };
 
   // 批量操作处理函数
@@ -1894,6 +1896,10 @@ export default function NodePage({
       {selectMode ? (
         <SelectionBar
           actions={[
+            { key: "move-top", label: tr("置顶"), onPress: () => handleOrderMove("top") },
+            { key: "move-up", label: tr("上移"), onPress: () => handleOrderMove("up") },
+            { key: "move-down", label: tr("下移"), onPress: () => handleOrderMove("down") },
+            { key: "move-bottom", label: tr("置底"), onPress: () => handleOrderMove("bottom") },
             {
               key: "upgrade",
               label: tr("升级"),
@@ -2598,3 +2604,4 @@ export default function NodePage({
     </PageShell>
   );
 }
+import { applyOrderMoves, type OrderMoveMode } from "@/utils/order-utils";
