@@ -14,16 +14,15 @@ func TestStatusThemeRoutesAuth(t *testing.T) {
 	const secret = "status-theme-contract-secret"
 	router, _ := setupContractRouter(t, secret)
 
+	// 5.1 起首页即状态页:/status 系列永久重定向到 /。
 	for _, path := range []string{"/status", "/status/", "/status/node/1"} {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
-		// 200 with the built-in theme embedded, 503 in a build without it;
-		// never the API's login refusal.
-		if rec.Code != http.StatusOK && rec.Code != http.StatusServiceUnavailable {
+		if rec.Code != http.StatusMovedPermanently && rec.Code != http.StatusFound {
 			t.Fatalf("%s: status %d", path, rec.Code)
 		}
-		if !strings.Contains(rec.Header().Get("Content-Type"), "text/html") {
-			t.Fatalf("%s: content type %q", path, rec.Header().Get("Content-Type"))
+		if got := rec.Header().Get("Location"); got != "/" {
+			t.Fatalf("%s: location %q", path, got)
 		}
 	}
 

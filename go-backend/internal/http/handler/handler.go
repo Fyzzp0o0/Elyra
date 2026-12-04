@@ -226,9 +226,11 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/user/github/unbind", h.githubUnbind)
 	mux.HandleFunc("/api/v1/public/config/get", h.getPublicConfigByName)
 	mux.HandleFunc("/api/v1/public/status", h.publicStatus)
-	mux.HandleFunc("/status/", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/", http.StatusMovedPermanently)
-	})
+	for _, p := range []string{"/status", "/status/"} {
+		mux.HandleFunc(p, func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/", http.StatusMovedPermanently)
+		})
+	}
 	mux.HandleFunc("/api/v1/public/status/history", h.publicStatusHistory)
 	mux.HandleFunc("/api/v1/public/status/ping-history", h.publicStatusPingHistory)
 	mux.HandleFunc("/status", h.serveStatusTheme)
