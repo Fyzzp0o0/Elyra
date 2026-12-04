@@ -14,4 +14,4 @@ func TestCounterIdentityAliases(t *testing.T) {
 }
 
 // A node added after the rename never touches elyra tables: on a server that
-// also runs FLVX they belong to that panel.
+// also runs another panel they belong to that panel.

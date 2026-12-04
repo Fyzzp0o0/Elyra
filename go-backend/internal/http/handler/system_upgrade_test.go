@@ -52,7 +52,7 @@ func setupUpgradeTestEnv(t *testing.T, dir string) (binaryPath, envPath, webPath
 func fakeSystemdEnvironment(t *testing.T, dir string) {
 	t.Helper()
 	t.Setenv(panelDeployDirEnv, dir)
-	t.Setenv(panelServiceUnitEnv, "flyx-panel")
+	t.Setenv(panelServiceUnitEnv, "elyra-panel")
 	originalRoot := systemUpgradeIsRoot
 	systemUpgradeIsRoot = func() bool { return true }
 	t.Cleanup(func() { systemUpgradeIsRoot = originalRoot })
@@ -74,14 +74,14 @@ func TestCapabilityPassesForSystemdDeployment(t *testing.T) {
 	if capability.DeployDir != dir {
 		t.Fatalf("capability.DeployDir = %q, want %q", capability.DeployDir, dir)
 	}
-	if capability.ServiceUnit != "flyx-panel" {
-		t.Fatalf("capability.ServiceUnit = %q, want flyx-panel", capability.ServiceUnit)
+	if capability.ServiceUnit != "elyra-panel" {
+		t.Fatalf("capability.ServiceUnit = %q, want elyra-panel", capability.ServiceUnit)
 	}
 }
 
 func TestCapabilityFailsWithoutSystemdDeployment(t *testing.T) {
 	t.Setenv(panelDeployDirEnv, t.TempDir())
-	t.Setenv(panelServiceUnitEnv, "flyx-panel")
+	t.Setenv(panelServiceUnitEnv, "elyra-panel")
 	// No bin/paneld, no .env, no web, not root: every probe must fail.
 	originalRoot := systemUpgradeIsRoot
 	systemUpgradeIsRoot = func() bool { return false }
@@ -108,7 +108,7 @@ func TestValidateServiceUnitName(t *testing.T) {
 			t.Fatalf("validateServiceUnitName(%q) = nil, want error", value)
 		}
 	}
-	for _, value := range []string{"flyx-panel", "flux-panel-backend", "flyx_panel@1"} {
+	for _, value := range []string{"elyra-panel", "flux-panel-backend", "elyra_panel@1"} {
 		if err := validateServiceUnitName(value); err != nil {
 			t.Fatalf("validateServiceUnitName(%q) = %v, want nil", value, err)
 		}
@@ -121,7 +121,7 @@ func TestValidateDeployDir(t *testing.T) {
 			t.Fatalf("validateDeployDir(%q) = nil, want error", value)
 		}
 	}
-	for _, value := range []string{"/opt/flyx-panel", "/opt/flvx-panel", "/root/panel-1"} {
+	for _, value := range []string{"/opt/elyra-panel", "/opt/flvx-panel", "/root/panel-1"} {
 		if err := validateDeployDir(value); err != nil {
 			t.Fatalf("validateDeployDir(%q) = %v, want nil", value, err)
 		}
@@ -129,7 +129,7 @@ func TestValidateDeployDir(t *testing.T) {
 }
 
 func TestBackendAssetNameMatchesArch(t *testing.T) {
-	exec := &systemUpgradeExecutor{deployDir: "/opt/flyx-panel"}
+	exec := &systemUpgradeExecutor{deployDir: "/opt/elyra-panel"}
 	name := exec.backendAssetName()
 	if name != "paneld-linux-amd64" && name != "paneld-linux-arm64" {
 		t.Fatalf("backendAssetName() = %q", name)
@@ -173,14 +173,14 @@ func TestHelperScriptEmbedsValidatedValues(t *testing.T) {
 	if err := os.WriteFile(envPath, []byte("BACKEND_PORT=7001\n"), 0o600); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
-	exec := &systemUpgradeExecutor{deployDir: dir, serviceUnit: "flyx-panel"}
+	exec := &systemUpgradeExecutor{deployDir: dir, serviceUnit: "elyra-panel"}
 	script, err := exec.helperScript()
 	if err != nil {
 		t.Fatalf("helperScript() error = %v", err)
 	}
 	for _, want := range []string{
 		`DEPLOY_DIR="` + dir + `"`,
-		`SERVICE="flyx-panel"`,
+		`SERVICE="elyra-panel"`,
 		`HEALTH_URL="http://127.0.0.1:7001/flow/test"`,
 		"systemctl stop",
 		"paneld.upgrade.old",
@@ -193,7 +193,7 @@ func TestHelperScriptEmbedsValidatedValues(t *testing.T) {
 		}
 	}
 
-	unsafe := &systemUpgradeExecutor{deployDir: "/bad dir", serviceUnit: "flyx-panel"}
+	unsafe := &systemUpgradeExecutor{deployDir: "/bad dir", serviceUnit: "elyra-panel"}
 	if _, err := unsafe.helperScript(); err == nil {
 		t.Fatal("helperScript() with unsafe dir = nil, want error")
 	}
@@ -280,7 +280,7 @@ func TestUpgradeBackupUsesStablePathAndRestoreRestoresOriginal(t *testing.T) {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 
-	exec := &systemUpgradeExecutor{deployDir: dir, serviceUnit: "flyx-panel"}
+	exec := &systemUpgradeExecutor{deployDir: dir, serviceUnit: "elyra-panel"}
 	backupPath, err := exec.backupFile(path)
 	if err != nil {
 		t.Fatalf("backupFile() error = %v", err)
@@ -311,7 +311,7 @@ func TestRestoreBackupPreservesOriginalFileMode(t *testing.T) {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 
-	exec := &systemUpgradeExecutor{deployDir: dir, serviceUnit: "flyx-panel"}
+	exec := &systemUpgradeExecutor{deployDir: dir, serviceUnit: "elyra-panel"}
 	if _, err := exec.backupFile(path); err != nil {
 		t.Fatalf("backupFile() error = %v", err)
 	}
@@ -494,7 +494,7 @@ func TestSystemUpgradeFailsFastBeforeMutatingFiles(t *testing.T) {
 	dir := t.TempDir()
 	binaryPath, envPath, _ := setupUpgradeTestEnv(t, dir)
 	t.Setenv(panelDeployDirEnv, dir)
-	t.Setenv(panelServiceUnitEnv, "flyx-panel")
+	t.Setenv(panelServiceUnitEnv, "elyra-panel")
 	// Not root and no systemd: capability must fail before anything is touched.
 	originalRoot := systemUpgradeIsRoot
 	systemUpgradeIsRoot = func() bool { return false }
@@ -681,7 +681,7 @@ func TestSystemUpgradeFullFlowWritesNewFilesAndStartsHelper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile(upgrade.sh) error = %v", err)
 	}
-	if !strings.Contains(string(script), `SERVICE="flyx-panel"`) {
+	if !strings.Contains(string(script), `SERVICE="elyra-panel"`) {
 		t.Fatalf("upgrade.sh missing service name: %q", string(script))
 	}
 	if startedScript != filepath.Join(dir, "upgrade.sh") {

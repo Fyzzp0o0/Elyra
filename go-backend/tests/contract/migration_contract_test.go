@@ -101,7 +101,7 @@ func TestCaptchaVerifyLoginContract(t *testing.T) {
 			body := bytes.NewBufferString(`{"username":"admin_user","password":"admin_user","captchaId":""}`)
 			req := httptest.NewRequest(http.MethodPost, "/api/v1/user/login", body)
 			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("X-FLVX-API-Client", client)
+			req.Header.Set("X-ELYX-API-Client", client)
 			resp := httptest.NewRecorder()
 
 			router.ServeHTTP(resp, req)
@@ -118,7 +118,7 @@ func TestCaptchaVerifyLoginContract(t *testing.T) {
 		loginBody := bytes.NewBufferString(`{"username":"admin_user","password":"admin_user","captchaId":"` + verifiedToken + `"}`)
 		loginReq := httptest.NewRequest(http.MethodPost, "/api/v1/user/login", loginBody)
 		loginReq.Header.Set("Content-Type", "application/json")
-		loginReq.Header.Set("X-FLVX-API-Client", "whmcs")
+		loginReq.Header.Set("X-ELYX-API-Client", "whmcs")
 		loginResp := httptest.NewRecorder()
 		router.ServeHTTP(loginResp, loginReq)
 		assertCode(t, loginResp, 0)
@@ -126,7 +126,7 @@ func TestCaptchaVerifyLoginContract(t *testing.T) {
 		replayBody := bytes.NewBufferString(`{"username":"admin_user","password":"admin_user","captchaId":"` + verifiedToken + `"}`)
 		replayReq := httptest.NewRequest(http.MethodPost, "/api/v1/user/login", replayBody)
 		replayReq.Header.Set("Content-Type", "application/json")
-		replayReq.Header.Set("X-FLVX-API-Client", "whmcs")
+		replayReq.Header.Set("X-ELYX-API-Client", "whmcs")
 		replayResp := httptest.NewRecorder()
 		router.ServeHTTP(replayResp, replayReq)
 		assertCodeMsg(t, replayResp, -1, "验证码校验失败")
@@ -137,7 +137,7 @@ func TestPublicConfigGetAndAuthConfigContract(t *testing.T) {
 	router, r := setupContractRouter(t, "contract-jwt-secret")
 
 	for name, value := range map[string]string{
-		"app_name":              "FLYX Public",
+		"app_name":              "Elyra Public",
 		"app_logo":              "logo",
 		"app_favicon":           "favicon",
 		"app_bg_image":          "bg",

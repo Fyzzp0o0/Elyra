@@ -341,7 +341,8 @@ func assertConfigValue(t *testing.T, r *Repository, name, want string) {
 }
 
 func TestSeedDataRenamesDefaultAppName(t *testing.T) {
-	for old, want := range map[string]string{"FLVX": "FLYX", "flux": "FLYX", "My Panel": "My Panel"} {
+	// 无兼容原则:管理员自定名称保留,其余不迁移。
+	for old, want := range map[string]string{"My Panel": "My Panel"} {
 		path := filepath.Join(t.TempDir(), "rename.db")
 		r, err := Open(path)
 		if err != nil {

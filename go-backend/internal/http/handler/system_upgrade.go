@@ -208,9 +208,6 @@ func (e *systemUpgradeExecutor) backendAssetName() string {
 
 const frontendAssetName = "elyra-frontend.tar.gz"
 
-// legacyFrontendAssetName is the asset name used by releases before 4.2.2.
-const legacyFrontendAssetName = "flyx-frontend.tar.gz"
-
 // healthURL derives the backend health endpoint the helper probes from the
 // BACKEND_PORT entry of .env (a bare port, or a host:port listen address).
 func (e *systemUpgradeExecutor) healthURL() string {
@@ -623,13 +620,6 @@ func (h *Handler) verifyReleaseChecksum(version, filename string, data []byte) e
 
 // downloadAndVerifyAsset downloads an asset and its published checksum, and
 // verifies the two match.
-// tryLegacyFrontendAsset reports whether the target release carries the
-// legacy frontend asset name (releases before 4.2.2); nil means it does.
-func (h *Handler) tryLegacyFrontendAsset(version string) error {
-	_, err := h.downloadReleaseAsset(version, legacyFrontendAssetName+".sha256")
-	return err
-}
-
 func (h *Handler) downloadAndVerifyAsset(version, filename string) ([]byte, error) {
 	data, err := h.downloadReleaseAsset(version, filename)
 	if err != nil {
@@ -821,18 +811,9 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 	systemUpgradeProgress.beginAsset(frontendAssetName, 1, 2)
 	frontendData, err := h.downloadAndVerifyAsset(version, frontendAssetName)
 	if err != nil {
-		// 4.2.2 之前的 release 资产仍叫 flyx-frontend.tar.gz。
-		if legacyErr := h.tryLegacyFrontendAsset(version); legacyErr != nil {
-			systemUpgradeProgress.fail("下载或校验 " + frontendAssetName + " 失败: " + err.Error())
-			response.WriteJSON(w, response.Err(-2, err.Error()))
-			return
-		}
-		frontendData, err = h.downloadAndVerifyAsset(version, legacyFrontendAssetName)
-		if err != nil {
-			systemUpgradeProgress.fail("下载或校验 " + legacyFrontendAssetName + " 失败: " + err.Error())
-			response.WriteJSON(w, response.Err(-2, err.Error()))
-			return
-		}
+		systemUpgradeProgress.fail("下载或校验 " + frontendAssetName + " 失败: " + err.Error())
+		response.WriteJSON(w, response.Err(-2, err.Error()))
+		return
 	}
 	systemUpgradeProgress.set(upgradePhaseWriting, "", "写入新版本文件", 95)
 

@@ -461,12 +461,7 @@ stage_panel_files() {
 
   download_and_verify "$version" "paneld-linux-${arch}" "$tmp/paneld"
   chmod 0755 "$tmp/paneld"
-  # 4.2.2 起前端资产改名 elyra-frontend.tar.gz;旧版本沿用 flyx 名。
-  local frontend_asset="elyra-frontend.tar.gz"
-  if ! curl -fsIL --connect-timeout 10 "$(release_asset_url "$version" "$frontend_asset")" >/dev/null 2>&1; then
-    frontend_asset="flyx-frontend.tar.gz"
-  fi
-  download_and_verify "$version" "$frontend_asset" "$tmp/frontend.tar.gz"
+  download_and_verify "$version" "elyra-frontend.tar.gz" "$tmp/frontend.tar.gz"
   tar -xzf "$tmp/frontend.tar.gz" -C "$DEPLOY_DIR/web.new"
   if [[ ! -f "$DEPLOY_DIR/web.new/index.html" ]]; then
     echo "❌ 前端包内容无效（缺少 index.html）" >&2

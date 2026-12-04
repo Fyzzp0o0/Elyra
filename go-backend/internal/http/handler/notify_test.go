@@ -117,7 +117,7 @@ func TestNoUserRemindersAndDailyReport(t *testing.T) {
 	exec(`INSERT INTO user(user, pwd, role_id, exp_time, flow, in_flow, out_flow, flow_reset_time, num, created_time, status)
 		VALUES('bob', 'x', 1, ?, 100, 0, 0, 0, 10, ?, 1)`, now.Add(24*time.Hour).UnixMilli(), now.UnixMilli())
 
-	// FLYX is single-user: accounts an older version left behind have no
+	// Elyra is single-user: accounts an older version left behind have no
 	// quota or expiry to remind about.
 	h.checkUserReminders(now)
 	if msgs := sent(); len(msgs) != 0 {
