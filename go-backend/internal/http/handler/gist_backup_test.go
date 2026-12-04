@@ -8,7 +8,7 @@ import (
 )
 
 func TestGistEncryptRoundTrip(t *testing.T) {
-	plain := []byte(`{"version":"1.0","configs":{"app_name":"FLYX"}}`)
+	plain := []byte(`{"version":"1.0","configs":{"app_name":"Elyra"}}`)
 	sealed, err := gistEncrypt(plain, "hunter2")
 	if err != nil {
 		t.Fatal(err)

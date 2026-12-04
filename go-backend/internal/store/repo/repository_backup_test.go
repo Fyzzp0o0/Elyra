@@ -177,7 +177,7 @@ func TestExportAllOmitsSensitiveConfigs(t *testing.T) {
 	}
 	defer r.Close()
 
-	seedConfig(t, r, "app_name", "FLYX")
+	seedConfig(t, r, "app_name", "Elyra")
 	seedConfig(t, r, "app_logo", "logo")
 	seedConfig(t, r, "app_favicon", "favicon")
 	seedConfig(t, r, "app_bg_image", "bg")
@@ -202,7 +202,7 @@ func TestExportAllOmitsSensitiveConfigs(t *testing.T) {
 			if err != nil {
 				t.Fatalf("export backup: %v", err)
 			}
-			if backup.Configs["app_name"] != "FLYX" {
+			if backup.Configs["app_name"] != "Elyra" {
 				t.Fatalf("expected public config in export, got %+v", backup.Configs)
 			}
 			if backup.Configs["cloudflare_site_key"] != "site-key" {

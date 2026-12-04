@@ -121,7 +121,7 @@ func TestValidateDeployDir(t *testing.T) {
 			t.Fatalf("validateDeployDir(%q) = nil, want error", value)
 		}
 	}
-	for _, value := range []string{"/opt/elyra-panel", "/opt/flvx-panel", "/root/panel-1"} {
+	for _, value := range []string{"/opt/elyra-panel", "/opt/evil-panel", "/root/panel-1"} {
 		if err := validateDeployDir(value); err != nil {
 			t.Fatalf("validateDeployDir(%q) = %v, want nil", value, err)
 		}

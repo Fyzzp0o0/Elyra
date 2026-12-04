@@ -326,5 +326,5 @@ func TestUpdateNodeWithoutForwardModePreservesExistingMode(t *testing.T) {
 	}
 }
 
-// Nodes configured before the upgrade may own flvx tables; nodes added
-// afterwards never do, since on a shared server FLVX uses those names.
+// Legacy note removed: only the elyra table exists now.
+

@@ -53,7 +53,7 @@ cat <<EOF
 ## 📦 发布资源（systemd 裸机部署）
 
 - \`paneld-linux-amd64\` / \`paneld-linux-arm64\` —— 面板后端二进制（含内置状态页主题）
-- \`flyx-frontend.tar.gz\` —— 面板前端静态资源
+- \`elyra-frontend.tar.gz\` —— 面板前端静态资源
 - \`gost-amd64\` / \`gost-arm64\` —— 节点 Agent 二进制
 - \`panel_install.sh\` —— 面板安装 / 维护脚本（systemd + nginx + PostgreSQL/SQLite）
 - \`install.sh\` —— 节点 Agent 安装脚本（systemd / OpenRC）

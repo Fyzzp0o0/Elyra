@@ -62,7 +62,7 @@ var (
 	gistMu            sync.Mutex
 )
 
-// gistAPIBase is GitHub's API; FLYX_GIST_API_BASE points tests elsewhere.
+// gistAPIBase is GitHub's API; ELYRA_GIST_API_BASE points tests elsewhere.
 func gistAPIBase() string {
 	if v := strings.TrimRight(strings.TrimSpace(config.IdentityEnv("ELYRA_GIST_API_BASE")), "/"); v != "" {
 		return v
