@@ -16,6 +16,7 @@ import {
   LayoutGrid,
   List,
   Table2,
+  GripVertical,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -300,8 +301,8 @@ export default function InboundPage() {
     "",
   );
   const [rawViewMode, setViewMode] = useLocalStorageState<InboundViewMode>(
-    "inbound-view-mode",
-    "cards",
+    "inbound-view-mode-v2",
+    "list",
   );
   const viewMode: InboundViewMode =
     rawViewMode === "table" || rawViewMode === "list" ? rawViewMode : "cards";
@@ -1069,6 +1070,7 @@ export default function InboundPage() {
         className={`list-row group flex w-full cursor-pointer items-center gap-3 border-b border-divider px-2 py-3 text-left transition-colors ${
           selected ? "bg-default-100" : "hover:bg-default-50"
         }`}
+        title={tr("按住拖动可排序")}
         data-selected={selected ? "true" : undefined}
         role="button"
         tabIndex={0}
@@ -1094,6 +1096,10 @@ export default function InboundPage() {
             />
           </div>
         )}
+        <GripVertical
+          aria-hidden
+          className="h-4 w-4 shrink-0 cursor-grab text-default-300 opacity-0 transition-opacity group-hover:opacity-100"
+        />
         <span
           className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`}
           title={stateText}
@@ -1621,7 +1627,37 @@ export default function InboundPage() {
                     />
                     {!folded && (
                       <div className={gridClass}>
-                        {g.items.map(renderInbound)}
+                        {g.items.map((i) => (
+                          <div
+                            key={i.id}
+                            draggable
+                            className="transition-transform"
+                            onDragStart={(e) => {
+                              dragIdRef.current = i.id;
+                              e.dataTransfer.effectAllowed = "move";
+                              const el = e.currentTarget;
+                              e.dataTransfer.setDragImage(el, 24, 24);
+                            }}
+                            onDragEnd={() => {
+                              dragIdRef.current = null;
+                            }}
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              if (dragIdRef.current != null && dragIdRef.current !== i.id) {
+                                e.dataTransfer.dropEffect = "move";
+                              }
+                            }}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              const from = dragIdRef.current;
+                              if (from != null && from !== i.id) {
+                                reorderInbounds(from, i.id);
+                              }
+                            }}
+                          >
+                            {renderInbound(i)}
+                          </div>
+                        ))}
                       </div>
                     )}
                   </div>
