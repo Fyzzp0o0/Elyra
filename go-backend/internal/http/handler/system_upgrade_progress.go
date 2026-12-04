@@ -13,6 +13,9 @@ import (
 
 // Upgrade progress phases reported to the settings UI.
 const (
+	// guarddStatePath is the guardian's status file, mirrored by the panel
+	// after a restart to rebuild the upgrade progress.
+	guarddStatePath      = "/run/elyra-guard/status.json"
 	upgradePhaseIdle     = ""
 	upgradePhaseDownload = "downloading"
 	upgradePhaseVerify   = "verifying"
@@ -110,6 +113,25 @@ func (p *upgradeProgress) snapshot() map[string]interface{} {
 					out[k] = v
 				}
 			}
+		}
+	}
+	// guardd 升级:面板重启后从守护状态文件重建进度(state→phase)。
+	if raw, err := os.ReadFile(guarddStatePath); err == nil {
+		var gs struct {
+			State     string `json:"state"`
+			Message   string `json:"message"`
+			Percent   int    `json:"percent"`
+			Version   string `json:"version"`
+			UpdatedAt int64  `json:"updatedAt"`
+		}
+		if json.Unmarshal(raw, &gs) == nil && gs.State != "" && gs.State != "idle" {
+			out["phase"] = gs.State
+			out["message"] = gs.Message
+			out["percent"] = gs.Percent
+			if gs.Version != "" {
+				out["targetVersion"] = gs.Version
+			}
+			out["updatedAt"] = gs.UpdatedAt
 		}
 	}
 	return out

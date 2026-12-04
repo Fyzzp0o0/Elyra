@@ -150,10 +150,12 @@ func (g *Guard) swap(staging, version string) error {
 	webDir := filepath.Join(deploy, "web")
 	newBin := filepath.Join(staging, "bin", "paneld")
 	newWeb := filepath.Join(staging, "web")
+	newEnv := filepath.Join(staging, "env")
 
 	hasBin := fileExists(newBin)
 	hasWeb := isDir(newWeb)
-	if !hasBin && !hasWeb {
+	hasEnv := fileExists(newEnv)
+	if !hasBin && !hasWeb && !hasEnv {
 		return errors.New("暂存目录没有可切换的文件")
 	}
 
@@ -177,6 +179,13 @@ func (g *Guard) swap(staging, version string) error {
 				_ = os.RemoveAll(webDir + ".failed")
 				_ = os.Rename(webDir, webDir+".failed")
 				_ = os.Rename(webDir+".upgrade.old", webDir)
+			}
+		}
+		if hasEnv {
+			envPath := filepath.Join(deploy, ".env")
+			if fileExists(envPath + ".upgrade.old") {
+				_ = os.Rename(envPath, envPath+".failed")
+				_ = os.Rename(envPath+".upgrade.old", envPath)
 			}
 		}
 		_ = command("systemctl", "start", g.cfg.service)
@@ -209,6 +218,18 @@ func (g *Guard) swap(staging, version string) error {
 			return err
 		}
 	}
+	if hasEnv {
+		envPath := filepath.Join(deploy, ".env")
+		_ = os.Remove(envPath + ".upgrade.old")
+		if err := os.Rename(envPath, envPath+".upgrade.old"); err != nil {
+			rollback("备份 .env 失败: " + err.Error())
+			return err
+		}
+		if err := os.Rename(newEnv, envPath); err != nil {
+			rollback("安装新 .env 失败: " + err.Error())
+			return err
+		}
+	}
 
 	g.setStatus("swapping", "启动面板服务并等待健康检查", 94)
 	if err := command("systemctl", "start", g.cfg.service); err != nil {
@@ -224,6 +245,7 @@ func (g *Guard) swap(staging, version string) error {
 	// 成功:清理备份
 	_ = os.Remove(filepath.Join(binDir, "paneld.upgrade.old"))
 	_ = os.RemoveAll(webDir + ".upgrade.old")
+	_ = os.Remove(filepath.Join(deploy, ".env.upgrade.old"))
 	g.setStatus("done", "升级完成", 100)
 	return nil
 }

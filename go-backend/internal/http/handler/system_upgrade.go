@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	osexec "os/exec"
@@ -207,6 +208,10 @@ func (e *systemUpgradeExecutor) backendAssetName() string {
 }
 
 const frontendAssetName = "elyra-frontend.tar.gz"
+
+// guarddSocketPath is the upgrade guardian's unix socket; when it answers,
+// the swap/restart/rollback lifecycle is delegated to guardd.
+const guarddSocketPath = "/run/elyra-guard/guard.sock"
 
 // healthURL derives the backend health endpoint the helper probes from the
 // BACKEND_PORT entry of .env (a bare port, or a host:port listen address).
@@ -620,6 +625,90 @@ func (h *Handler) verifyReleaseChecksum(version, filename string, data []byte) e
 
 // downloadAndVerifyAsset downloads an asset and its published checksum, and
 // verifies the two match.
+// guarddClient returns an HTTP client speaking over the guardian's unix socket.
+func guarddClient() *http.Client {
+	return &http.Client{
+		Timeout: 5 * time.Second,
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, "unix", guarddSocketPath)
+			},
+		},
+	}
+}
+
+// guarddAlive reports whether the guardian answers on its socket.
+func guarddAlive() bool {
+	resp, err := guarddClient().Get("http://guardd/status")
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
+}
+
+// guarddSubmitSwap hands the prepared staging directory to the guardian.
+func guarddSubmitSwap(staging, version string) error {
+	body, _ := json.Marshal(map[string]string{"version": version, "staging": staging})
+	resp, err := guarddClient().Post("http://guardd/swap", "application/json", strings.NewReader(string(body)))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("guardd /swap: %d", resp.StatusCode)
+	}
+	return nil
+}
+
+// prepareGuarddStaging assembles <deployDir>/staging/{bin/paneld,web,env}
+// from the files the panel already wrote and verified. The .env keeps its
+// current version values and only bumps the version key in the staged copy.
+func prepareGuarddStaging(exec *systemUpgradeExecutor, version string) error {
+	staging := filepath.Join(exec.deployDir, "staging")
+	if err := os.RemoveAll(staging); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Join(staging, "bin"), 0o755); err != nil {
+		return err
+	}
+	if err := os.Rename(exec.newBinaryPath(), filepath.Join(staging, "bin", "paneld")); err != nil {
+		return err
+	}
+	if err := os.Rename(exec.newWebDir(), filepath.Join(staging, "web")); err != nil {
+		return err
+	}
+	envData, err := os.ReadFile(exec.envPath())
+	if err != nil {
+		return err
+	}
+	updated := setEnvVersionValue(string(envData), "ELYRA_VERSION", version)
+	if err := os.WriteFile(filepath.Join(staging, "env"), []byte(updated), 0o600); err != nil {
+		return err
+	}
+	return nil
+}
+
+// setEnvVersionValue upserts key=version into a .env-style document.
+func setEnvVersionValue(envText, key, version string) string {
+	trimmed := strings.TrimSuffix(envText, "\n")
+	var lines []string
+	if trimmed != "" {
+		lines = strings.Split(trimmed, "\n")
+	}
+	found := false
+	for i, line := range lines {
+		if strings.HasPrefix(line, key+"=") {
+			lines[i] = key + "=" + version
+			found = true
+		}
+	}
+	if !found {
+		lines = append(lines, key+"="+version)
+	}
+	return strings.Join(lines, "\n") + "\n"
+}
+
 func (h *Handler) downloadAndVerifyAsset(version, filename string) ([]byte, error) {
 	data, err := h.downloadReleaseAsset(version, filename)
 	if err != nil {
@@ -878,6 +967,29 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 		rollback()
 		response.WriteJSON(w, response.Err(-2, "前端包内容无效（缺少 index.html）"))
 		return
+	}
+
+	// 优先交给 guardd:组装 staging(二进制/前端/新 .env),提交切换;
+	// 面板重启期间由 guardd 维护进度并自动回滚。
+	if guarddAlive() {
+		if err := prepareGuarddStaging(exec, version); err != nil {
+			rollback()
+			response.WriteJSON(w, response.Err(-2, "准备升级暂存目录失败: "+err.Error()))
+			return
+		}
+		if err := guarddSubmitSwap(filepath.Join(exec.deployDir, "staging"), version); err == nil {
+			response.WriteJSON(w, response.OK(systemUpgradeRunData{
+				Version:       version,
+				Channel:       channel,
+				BackendAsset:  backendAsset,
+				FrontendAsset: frontendAssetName,
+				HelperUnit:    "guardd",
+				Message:       systemUpgradeMessage,
+			}))
+			return
+		}
+		// guardd 提交失败:清理暂存,回退到 helper 流程。
+		_ = os.RemoveAll(filepath.Join(exec.deployDir, "staging"))
 	}
 
 	if err := exec.updateEnvVersion(envPath, version); err != nil {
