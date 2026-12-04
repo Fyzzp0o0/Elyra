@@ -456,7 +456,7 @@ export function NodeArchiveModal({
                       size="sm"
                       variant="flat"
                     >
-                      {item.kind === "inbound" ? t("入站节点") : t("服务器")}
+                      {item.kind === "inbound" ? t("入站节点") : t("服务")}
                     </Chip>
                   </div>
                   <div className="mt-0.5 text-[11px] text-default-500">

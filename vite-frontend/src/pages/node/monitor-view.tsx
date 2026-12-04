@@ -1507,7 +1507,7 @@ export function MonitorView({
           {/* Historical server traffic (24h / 30d / 12m) */}
           <Card>
             <CardHeader>
-              <h3 className="text-base font-semibold">{t("服务器历史流量")}</h3>
+              <h3 className="text-base font-semibold">{t("服务历史流量")}</h3>
             </CardHeader>
             <CardBody>
               <TrafficHistoryChart

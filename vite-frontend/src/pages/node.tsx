@@ -270,7 +270,7 @@ export default function NodePage({
   const protocolControlsDisabled = protocolDisabled || isNftablesMode;
   const protocolControlsReason = isNftablesMode
     ? "nftables 模式不支持 agent 协议开关"
-    : protocolDisabledReason || "等待服务器上线后再设置";
+    : protocolDisabledReason || "等待服务上线后再设置";
 
   const [selectMode, setSelectMode] = useState(false);
   const [sheetNodeId, setSheetNodeId] = useState<number | null>(null);
@@ -534,7 +534,7 @@ export default function NodePage({
         }
       } else {
         if (!silent) {
-          toast.error(res.msg || "加载服务器列表失败");
+          toast.error(res.msg || "加载服务列表失败");
         }
       }
     } catch {
@@ -689,11 +689,11 @@ export default function NodePage({
     const newErrors: Record<string, string> = {};
 
     if (!form.name.trim()) {
-      newErrors.name = "请输入服务器名称";
+      newErrors.name = "请输入服务名称";
     } else if (form.name.trim().length < 2) {
-      newErrors.name = "服务器名称长度至少2位";
+      newErrors.name = "服务名称长度至少2位";
     } else if (form.name.trim().length > 50) {
-      newErrors.name = "服务器名称长度不能超过50位";
+      newErrors.name = "服务名称长度不能超过50位";
     }
 
     if (
@@ -772,12 +772,12 @@ export default function NodePage({
 
   // 新增节点
   const handleAdd = () => {
-    setDialogTitle("新增服务器");
+    setDialogTitle("新增服务");
     setIsEdit(false);
     setDialogVisible(true);
     resetForm();
     setProtocolDisabled(true);
-    setProtocolDisabledReason("服务器未在线，等待服务器上线后再设置");
+    setProtocolDisabledReason("服务未在线，等待服务上线后再设置");
   };
 
   useEffect(() => {
@@ -787,7 +787,7 @@ export default function NodePage({
 
   // 编辑节点
   const handleEdit = useCallback((node: Node) => {
-    setDialogTitle("编辑服务器");
+    setDialogTitle("编辑服务");
     setIsEdit(true);
 
     const legacy = (node.serverIp || "").trim();
@@ -848,7 +848,7 @@ export default function NodePage({
       node.forwardMode === "nftables"
         ? "nftables 模式不支持 agent 协议开关"
         : offline
-          ? "服务器未在线，等待服务器上线后再设置"
+          ? "服务未在线，等待服务上线后再设置"
           : "",
     );
     setDialogVisible(true);
@@ -1005,7 +1005,7 @@ export default function NodePage({
   const handleResetSecret = async (node: Node) => {
     if (
       !window.confirm(
-        `确定重置服务器「${node.name}」的密钥吗？\n在线节点将自动换钥重连;离线节点的旧密钥会立即作废,需重新生成安装命令重装。`,
+        `确定重置服务「${node.name}」的密钥吗？\n在线节点将自动换钥重连;离线节点的旧密钥会立即作废,需重新生成安装命令重装。`,
       )
     )
       return;
@@ -1072,7 +1072,7 @@ export default function NodePage({
       });
 
       if (selectedLocalIds.length === 0) {
-        toast.error("请选择本地服务器进行升级");
+        toast.error("请选择本地服务进行升级");
         setUpgradeModalOpen(false);
 
         return;
@@ -1089,7 +1089,7 @@ export default function NodePage({
 
         if (res.code === 0) {
           toast.success(
-            `批量升级命令已发送到 ${selectedLocalIds.length} 个服务器`,
+            `批量升级命令已发送到 ${selectedLocalIds.length} 个服务`,
           );
         } else {
           toast.error(res.msg || "批量升级失败");
@@ -1120,7 +1120,7 @@ export default function NodePage({
       const res = await rollbackNode(node.id);
 
       if (res.code === 0) {
-        toast.success(`服务器 ${node.name} 回退命令已发送，服务器将自动重启`);
+        toast.success(`服务 ${node.name} 回退命令已发送，服务器将自动重启`);
       } else {
         toast.error(res.msg || "回退失败");
       }
@@ -1435,13 +1435,13 @@ export default function NodePage({
 
       if (res.code === 0) {
         const r = res.data;
-        const parts = [`已删除 ${r?.deleted ?? selectedIds.size} 个服务器`];
+        const parts = [`已删除 ${r?.deleted ?? selectedIds.size} 个服务`];
 
         if (r?.uninstalled) parts.push(`${r.uninstalled} 个正在卸载 agent`);
         if (r?.pending)
           parts.push(`${r.pending} 个离线，将在下次连接面板时卸载`);
         toast.success(parts.join("，"), { duration: 6000 });
-        if (r?.failed) toast.error(`${r.failed} 个服务器删除失败`);
+        if (r?.failed) toast.error(`${r.failed} 个服务删除失败`);
         showDeleteWarnings(r?.warnings);
         setNodeList((prev) => prev.filter((n) => !selectedIds.has(n.id)));
         setSelectedIds(new Set());
@@ -1870,7 +1870,7 @@ export default function NodePage({
       {!embedded && (
         <PageHeader
           description={tr("装了 agent 的机器：搭建节点和中转、看状态和监控")}
-          primary={{ key: "add", label: tr("新建服务器"), onPress: handleAdd }}
+          primary={{ key: "add", label: tr("新建服务"), onPress: handleAdd }}
           title={tr("服务管理")}
         />
       )}
@@ -1879,7 +1879,7 @@ export default function NodePage({
           tabs={[
             {
               key: "local",
-              label: tr("本地服务器"),
+              label: tr("本地服务"),
               badge: localNodes.length,
             },
             {
@@ -1960,12 +1960,12 @@ export default function NodePage({
           ]}
           placeholder={
             activeTab === "remote"
-              ? tr("搜索远程服务器名称或 IP")
+              ? tr("搜索远程服务名称或 IP")
               : tr("搜索名称或 IP")
           }
           primary={
             embedded
-              ? { key: "add", label: tr("新建服务器"), onPress: handleAdd }
+              ? { key: "add", label: tr("新建服务"), onPress: handleAdd }
               : undefined
           }
           search={currentSearchKeyword}
@@ -2164,7 +2164,7 @@ export default function NodePage({
         <PageLoadingState message="正在加载..." />
       ) : nodeList.length === 0 ? (
         <EmptyHint
-          action={{ key: "add", label: tr("新建服务器"), onPress: handleAdd }}
+          action={{ key: "add", label: tr("新建服务"), onPress: handleAdd }}
           text={tr(
             "还没有服务器。新建后在服务器上运行安装命令，服务器就会连上面板",
           )}
@@ -2176,7 +2176,7 @@ export default function NodePage({
               ? tr("没有匹配的服务器")
               : activeTab === "remote"
                 ? tr("暂无远程服务器")
-                : tr("暂无本地服务器")
+                : tr("暂无本地服务")
           }
         />
       ) : viewMode === "table" ? (

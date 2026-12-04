@@ -86,7 +86,7 @@ export function LatencyTargetsModal({
 
         return;
       }
-      toast.success(batch ? `已设置 ${nodes.length} 个服务器` : "已保存");
+      toast.success(batch ? `已设置 ${nodes.length} 个服务` : "已保存");
       onSaved();
       onClose();
     } catch {
@@ -124,7 +124,7 @@ export function LatencyTargetsModal({
       <ModalContent>
         <ModalHeader className="flex flex-col gap-0.5">
           <h2 className="text-base font-semibold">
-            {batch ? `为 ${nodes.length} 个服务器设置测试点` : "测试点"}
+            {batch ? `为 ${nodes.length} 个服务设置测试点` : "测试点"}
           </h2>
           <p className="truncate text-xs font-normal text-default-400">
             {nodes.map((n) => n.name).join("、")}

@@ -137,7 +137,7 @@ export function DeleteNodeModal({
             </ModalHeader>
             <ModalBody>
               <p>
-                确定要删除服务器{" "}
+                确定要删除服务{" "}
                 <strong>&quot;{nodeToDelete?.name}&quot;</strong> 吗？
               </p>
               <p className="text-small text-default-500">
@@ -205,7 +205,7 @@ export function BatchDeleteNodesModal({
             <ModalBody>
               <p>
                 确定要删除选中的 <strong>{selectedIds.size}</strong>{" "}
-                个服务器吗？
+                个服务吗？
               </p>
               <p className="text-small text-default-500">
                 此操作不可恢复，请谨慎操作。

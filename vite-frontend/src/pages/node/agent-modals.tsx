@@ -294,7 +294,7 @@ export function UpgradeNodeModal({
             <ModalHeader className="flex flex-col gap-1">
               <h2 className="text-lg font-semibold">
                 {upgradeTarget === "batch"
-                  ? t("批量升级 ({count} 个服务器)", {
+                  ? t("批量升级 ({count} 个服务)", {
                       count: selectedIds.size,
                     })
                   : t("升级服务器")}

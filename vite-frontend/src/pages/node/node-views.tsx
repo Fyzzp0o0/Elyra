@@ -489,7 +489,7 @@ export function NodeTable({
         <thead className="border-b border-divider bg-default-50/70 text-default-500">
           <tr>
             {selectMode && <th className="w-9 px-3 py-2.5" />}
-            <th className="px-3 py-2.5 font-medium">{t("服务器")}</th>
+            <th className="px-3 py-2.5 font-medium">{t("服务")}</th>
             <th className="px-3 py-2.5 font-medium">{t("分组")}</th>
             <th className="px-3 py-2.5 font-medium">
               {t("CPU / 内存 / 磁盘")}
