@@ -41,7 +41,7 @@ func TestPrepareGuarddStaging(t *testing.T) {
 	if err := os.WriteFile(exec.envPath(), []byte("JWT_SECRET=keep\nELYRA_VERSION=1.0.0\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := prepareGuarddStaging(exec, "5.2.0"); err != nil {
+	if err := prepareGuarddStaging(exec, "5.2.0", nil); err != nil {
 		t.Fatal(err)
 	}
 	staging := filepath.Join(dir, "staging")

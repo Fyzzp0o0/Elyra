@@ -153,9 +153,10 @@ func (g *Guard) swap(staging, version string) error {
 	newEnv := filepath.Join(staging, "env")
 
 	hasBin := fileExists(newBin)
+	hasGuard := fileExists(filepath.Join(staging, "bin", "guardd"))
 	hasWeb := isDir(newWeb)
 	hasEnv := fileExists(newEnv)
-	if !hasBin && !hasWeb && !hasEnv {
+	if !hasBin && !hasGuard && !hasWeb && !hasEnv {
 		return errors.New("暂存目录没有可切换的文件")
 	}
 
