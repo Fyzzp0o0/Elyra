@@ -134,13 +134,33 @@ const ProtectedRoute = ({
 };
 
 // 登录页面路由组件 - 已登录则按角色重定向
-/** 首页:公开探针页 + 右上角登录小窗。 */
+/** 水庭模式:未登录访客只看到池塘与右上角登录按钮。 */
+const ZenHome = ({ onLogin }: { onLogin: () => void }) => {
+  return (
+    <div className="fixed right-4 top-4 z-50 flex items-center gap-1.5">
+      <button
+        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background/85 px-3 text-[13px] font-medium shadow-xs backdrop-blur transition-colors hover:bg-default-100"
+        type="button"
+        onClick={onLogin}
+      >
+        登录
+      </button>
+    </div>
+  );
+};
+
+/** 首页:公开探针页(水庭模式时仅池塘)+ 右上角登录小窗。 */
 const HomePage = () => {
   const [loginOpen, setLoginOpen] = useState(false);
+  const zen = !isLoggedIn() && localStorage.getItem("vite_config_pond_zen_mode") === "true";
 
   return (
     <>
-      <StatusPage onLogin={() => setLoginOpen(true)} />
+      {zen ? (
+        <ZenHome onLogin={() => setLoginOpen(true)} />
+      ) : (
+        <StatusPage onLogin={() => setLoginOpen(true)} />
+      )}
       {loginOpen && <IndexPage onClose={() => setLoginOpen(false)} />}
     </>
   );

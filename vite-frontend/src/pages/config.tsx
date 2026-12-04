@@ -169,6 +169,30 @@ const CONFIG_ITEMS: ConfigItem[] = [
     type: "input",
   },
   {
+    key: "pond_fish_density",
+    label: "游鱼密度",
+    description: "全站游鱼数量;保存后立即生效",
+    type: "select",
+    options: [
+      { label: "少(6 条)", value: "low" },
+      { label: "标准(自适应)", value: "auto" },
+      { label: "多(24 条)", value: "high" },
+    ],
+  },
+  {
+    key: "pond_pellet_color",
+    label: "鱼食颜色",
+    placeholder: "如 #D09A3E",
+    description: "点击撒鱼食的颜色(十六进制);留空用默认色",
+    type: "input",
+  },
+  {
+    key: "pond_zen_mode",
+    label: "水庭模式",
+    description: "开启后未登录访客看到的首页只有池塘与登录按钮,不显示服务器状态",
+    type: "switch",
+  },
+  {
     key: "hide_footer_brand",
     label: "隐藏底部 Elyra 版权",
     description: "开启后页面底部不再显示 Powered by Elyra",
@@ -1857,6 +1881,11 @@ export default function ConfigPage() {
             </Field>
             <div className="border-t border-divider/70 pt-3 [&_[data-slot=card-content]]:p-0! [&_h2]:hidden [&>[data-slot=card]]:rounded-none! [&>[data-slot=card]]:border-0! [&>[data-slot=card]]:bg-none! [&>[data-slot=card]]:shadow-none! [&>[data-slot=card]]:backdrop-blur-none!">
               <ThemeSettings />
+          <div className="border-t border-divider/70 pt-3">
+            {renderItem("pond_fish_density")}
+            {renderItem("pond_pellet_color")}
+            {renderItem("pond_zen_mode")}
+          </div>
             </div>
           </ConfigCard>
           <ConfigCard title={tr("背景与界面偏好")}>
