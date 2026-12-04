@@ -5,7 +5,6 @@ import { Checkbox } from "@/shadcn-bridge/heroui/checkbox";
 import { Input } from "@/shadcn-bridge/heroui/input";
 import { Switch } from "@/shadcn-bridge/heroui/switch";
 import { Field, SubHeading } from "@/pages/config/section";
-import { StatusThemeManager } from "@/pages/config/status-theme-manager";
 
 interface StatusPageSettingsProps {
   configs: Record<string, string>;
@@ -23,7 +22,7 @@ const hiddenIds = (configs: Record<string, string>) =>
       .filter((n) => Number.isInteger(n) && n > 0),
   );
 
-const statusPageUrl = () => `${window.location.origin}/status/`;
+const statusPageUrl = () => `${window.location.origin}/`;
 
 /** One line for the collapsed section, e.g. "已开启 · 隐藏 2 台". */
 export function statusPageSummary(configs: Record<string, string>): string {
@@ -182,8 +181,6 @@ export function StatusPageSettings({
       </Field>
 
       <SubHeading>主题</SubHeading>
-      <StatusThemeManager />
-
       <SubHeading>显示哪些服务器</SubHeading>
       {nodes.length === 0 ? (
         <p className="text-xs text-default-500">还没有服务器</p>

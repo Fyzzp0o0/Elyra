@@ -46,8 +46,6 @@ jobs:
       - name: Build
         run: pnpm run build
 
-      - name: Build status page theme
-        run: pnpm run build:status-theme
 
   backend:
     name: Build and Test Go Backend
@@ -79,7 +77,6 @@ jobs:
       - name: Test
         run: go test -count=1 ./...
 
-  # The release builds the panel binary with the built-in status page theme
   # compiled in (internal/statustheme/builtin/dist). Build it here and run
   # the binary directly — the same way the systemd unit runs it — so a broken
   # theme build shows up before a release.
@@ -103,9 +100,7 @@ jobs:
       - name: Install pnpm
         run: npm install -g pnpm@10.28.1
 
-      - name: Build the status page theme into the backend
         run: |
-          make status-theme
         working-directory: go-backend
 
       - name: Build the panel binary

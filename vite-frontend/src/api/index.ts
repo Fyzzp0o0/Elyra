@@ -50,9 +50,7 @@ import type {
 import axios from "axios";
 
 import Network from "./network";
-import { extractApiErrorMessage } from "./error-message";
 
-import { getToken } from "@/utils/session";
 
 export type ReleaseChannel = "stable" | "dev";
 
@@ -1646,92 +1644,3 @@ export const getPublicStatus = () =>
 // ---------------------------------------------------------------- status page themes
 
 /** A status page theme as the panel lists it (theme.json plus state). */
-export interface StatusTheme {
-  name: string;
-  short: string;
-  description: string;
-  version: string;
-  author: string;
-  url: string;
-  apiVersion: number;
-  /** The settings form declared in theme.json, passed through unparsed. */
-  config?: unknown;
-  selected: boolean;
-  builtin: boolean;
-  preview: boolean;
-}
-
-export interface StatusThemeList {
-  themes: StatusTheme[];
-  apiVersion: number;
-}
-
-// Installing from GitHub downloads the package: allow for a slow link.
-const THEME_FETCH_TIMEOUT = 150_000;
-
-export const listStatusThemes = () =>
-  Network.post<StatusThemeList>("/status-theme/list");
-export const selectStatusTheme = (short: string) =>
-  Network.post<null>("/status-theme/select", { short });
-export const deleteStatusTheme = (short: string) =>
-  Network.post<null>("/status-theme/delete", { short });
-export const installStatusTheme = (url: string) =>
-  Network.post<StatusTheme>(
-    "/status-theme/install",
-    { url },
-    { timeout: THEME_FETCH_TIMEOUT },
-  );
-export const updateStatusTheme = (short: string) =>
-  Network.post<{ updated: boolean; version: string; theme: StatusTheme }>(
-    "/status-theme/update",
-    { short },
-    { timeout: THEME_FETCH_TIMEOUT },
-  );
-
-export const getStatusThemeConfig = (short: string) =>
-  Network.post<{ theme: string; values: unknown }>("/status-theme/config/get", {
-    short,
-  });
-export const saveStatusThemeConfig = (
-  short: string,
-  values: Record<string, unknown>,
-) => Network.post<null>("/status-theme/config/save", { short, values });
-
-/** Uploads a theme.tar.gz (multipart, so not through Network.post). */
-export async function uploadStatusTheme(
-  file: File,
-): Promise<{ code: number; msg: string; data: StatusTheme | null }> {
-  const form = new FormData();
-
-  form.append("file", file);
-  try {
-    const res = await axios.post("/status-theme/upload", form, {
-      timeout: THEME_FETCH_TIMEOUT,
-      headers: { Authorization: getToken() ?? "" },
-    });
-
-    return res.data;
-  } catch (error) {
-    return { code: -1, msg: extractApiErrorMessage(error), data: null };
-  }
-}
-
-/** A theme's thumbnail as an object URL (the endpoint needs the token). */
-export async function fetchStatusThemePreview(
-  short: string,
-): Promise<string | null> {
-  try {
-    const res = await axios.get<Blob>("/status-theme/preview", {
-      params: { short },
-      responseType: "blob",
-      timeout: 30_000,
-      headers: { Authorization: getToken() ?? "" },
-    });
-
-    return res.data.type.startsWith("image/")
-      ? URL.createObjectURL(res.data)
-      : null;
-  } catch {
-    return null;
-  }
-}

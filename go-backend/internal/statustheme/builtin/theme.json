@@ -1,9 +1,0 @@
-{
-  "name": "Elyra 默认",
-  "short": "default",
-  "description": "Elyra 内置状态页：服务器卡片 / 列表、资源与连接数、延迟与回程、30 天可用率和历史图表",
-  "version": "2.0.0",
-  "author": "Elyra Team",
-  "url": "https://github.com/Fyzzp0o0/Elyra",
-  "apiVersion": 1
-}

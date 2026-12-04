@@ -93,9 +93,7 @@ jobs:
       - name: Install pnpm
         run: npm install -g pnpm@10.28.1
 
-      - name: Build the status page theme into the backend
         working-directory: ./go-backend
-        run: make status-theme
 
       - name: Build panel binary (AMD64)
         working-directory: ./go-backend

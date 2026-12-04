@@ -24,7 +24,6 @@ import (
 	"go-backend/internal/monitoring"
 	runtimenft "go-backend/internal/runtime/nftables"
 	"go-backend/internal/security"
-	"go-backend/internal/statustheme"
 	"go-backend/internal/store/repo"
 	"go-backend/internal/ws"
 )
@@ -79,14 +78,11 @@ type Handler struct {
 	statusCache *statusPageCache
 	// statusHistory serves the status page's history charts.
 	statusHistory *statusHistoryCache
-	// statusThemes holds the status page's installed themes.
-	statusThemes *statustheme.Store
 	// geoip finds the country of a node's address; nil when detection is off.
 	geoip *geoip.DB
 	// regionNudge asks the region loop to look at the nodes again now.
-	regionNudge       chan struct{}
-	statusThemeChoice statusThemeChoiceCache
-	subOnlineIPs      *subOnlineIPStore
+	regionNudge  chan struct{}
+	subOnlineIPs *subOnlineIPStore
 }
 
 const monitorTunnelQualityEnabledConfigKey = "monitor_tunnel_quality_enabled"
@@ -155,7 +151,6 @@ func New(repo *repo.Repository, jwtSecret string) *Handler {
 		statusLive:               newStatusLiveStore(),
 		statusCache:              &statusPageCache{},
 		statusHistory:            &statusHistoryCache{},
-		statusThemes:             &statustheme.Store{},
 		regionNudge:              make(chan struct{}, 1),
 		subOnlineIPs:             newSubOnlineIPStore(),
 	}
@@ -233,16 +228,6 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("/api/v1/public/status/history", h.publicStatusHistory)
 	mux.HandleFunc("/api/v1/public/status/ping-history", h.publicStatusPingHistory)
-	mux.HandleFunc("/api/v1/status-theme/list", h.statusThemeList)
-	mux.HandleFunc("/api/v1/status-theme/select", h.statusThemeSelect)
-	mux.HandleFunc("/api/v1/status-theme/delete", h.statusThemeDelete)
-	mux.HandleFunc("/api/v1/status-theme/upload", h.statusThemeUpload)
-	mux.HandleFunc("/api/v1/status-theme/install", h.statusThemeInstall)
-	mux.HandleFunc("/api/v1/status-theme/update", h.statusThemeUpdate)
-	mux.HandleFunc("/api/v1/status-theme/preview", h.statusThemePreview)
-	mux.HandleFunc("/api/v1/status-theme/config/get", h.statusThemeConfigGet)
-	mux.HandleFunc("/api/v1/status-theme/config/save", h.statusThemeConfigSave)
-	mux.HandleFunc("/api/v1/public/status/theme-config", h.publicStatusThemeConfig)
 	mux.HandleFunc("/api/v1/config/get", h.getConfigByName)
 	mux.HandleFunc("/api/v1/config/list", h.getConfigs)
 	mux.HandleFunc("/api/v1/config/update", h.updateConfigs)
