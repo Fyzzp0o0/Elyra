@@ -88,7 +88,7 @@ export function uptimeShort(seconds: number | undefined): string {
 }
 
 /** The node's page under this theme: /status/node/<position>. */
-export const nodeHref = (id: number) => `${import.meta.env.BASE_URL}node/${id}`;
+export const nodeHref = (id: number) => `${import.meta.env.BASE_URL}probe/${id}`;
 
 /** "Debian 12 · x86_64 · kvm", when the admin shows system information. */
 export function hostLine(node: PublicStatusNode): string {
@@ -304,9 +304,11 @@ function ThemeToggle() {
 /** The top bar and the page column both pages sit in. */
 export function Shell({
   title,
+  onLogin,
   children,
 }: {
   title: string;
+  onLogin?: () => void;
   children: React.ReactNode;
 }) {
   const home = import.meta.env.BASE_URL;
@@ -323,9 +325,19 @@ export function Shell({
           </a>
           <div className="flex-1" />
           <ThemeToggle />
-          <a className={buttonClass} href={isLoggedIn() ? "/dashboard" : "/"}>
-            {isLoggedIn() ? "进入面板" : "登录"}
-          </a>
+          {isLoggedIn() ? (
+            <a className={buttonClass} href="/dashboard">
+              进入面板
+            </a>
+          ) : onLogin ? (
+            <button className={buttonClass} type="button" onClick={onLogin}>
+              登录
+            </button>
+          ) : (
+            <a className={buttonClass} href="/">
+              登录
+            </a>
+          )}
         </div>
       </header>
       <main className="mx-auto flex max-w-[87.5rem] flex-col gap-4 px-4 py-6 sm:px-8 sm:py-8">

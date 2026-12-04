@@ -2,13 +2,12 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Turnstile } from "@marsidev/react-turnstile";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, X } from "lucide-react";
 
 import { Card, CardBody, CardHeader } from "@/shadcn-bridge/heroui/card";
 import { Input } from "@/shadcn-bridge/heroui/input";
 import { Button } from "@/shadcn-bridge/heroui/button";
 import { siteConfig } from "@/config/site";
-import { VersionFooter } from "@/components/version-footer";
 import { BrandLogo } from "@/components/brand-logo";
 import { LanguageToggle } from "@/components/language-toggle";
 import { useI18n } from "@/i18n";
@@ -35,7 +34,7 @@ interface LoginForm {
   captchaId: string;
 }
 
-export default function IndexPage() {
+export default function IndexPage({ onClose }: { onClose?: () => void }) {
   const { t } = useI18n();
   const [form, setForm] = useState<LoginForm>({
     username: "",
@@ -49,7 +48,6 @@ export default function IndexPage() {
   const [siteKey, setSiteKey] = useState("");
   const [passkeyEnabled, setPasskeyEnabled] = useState(false);
   const [githubEnabled, setGithubEnabled] = useState(false);
-  const [statusPageEnabled, setStatusPageEnabled] = useState(false);
   // null until known, so the password form does not flash in and out.
   const [passwordAllowed, setPasswordAllowed] = useState<boolean | null>(null);
   const [userPasswordAllowed, setUserPasswordAllowed] = useState(false);
@@ -77,14 +75,6 @@ export default function IndexPage() {
         setUserPasswordAllowed(Boolean(res.data.userPassword));
       })
       .catch(() => setPasswordAllowed(true));
-  }, []);
-
-  useEffect(() => {
-    getPublicConfigByName("status_page_enabled")
-      .then((res) =>
-        setStatusPageEnabled(res.code === 0 && res.data?.value === "true"),
-      )
-      .catch(() => setStatusPageEnabled(false));
   }, []);
 
   const handleGithubLogin = async () => {
@@ -264,16 +254,30 @@ export default function IndexPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-transparent overflow-hidden">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(120,120,120,0.08),transparent_60%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.05),transparent_55%)]"
-      />
-      <div className="fixed right-4 top-4 z-20 safe-top">
-        <LanguageToggle variant="pill" />
-      </div>
-      <section className="flex flex-col items-center justify-center flex-1 w-full p-4">
-        <div className="ui-fade-in w-full max-w-[392px] px-2 sm:px-0">
+    <>
+      {onClose && (
+        <button
+          aria-label={t("关闭")}
+          className="fixed inset-0 z-[60] cursor-default bg-black/30 backdrop-blur-[2px]"
+          type="button"
+          onClick={onClose}
+        />
+      )}
+      <div className="fixed right-3 top-16 z-[61] w-[min(92vw,392px)]">
+        <div className="mb-2 flex items-center justify-between px-1">
+          <LanguageToggle variant="pill" />
+          {onClose && (
+            <button
+              aria-label={t("关闭")}
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-divider bg-background/80 text-default-500 backdrop-blur transition-colors hover:text-foreground"
+              type="button"
+              onClick={onClose}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+        <div className="ui-fade-in w-full">
           <Card className="w-full rounded-2xl border border-divider bg-transparent p-1 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.08)] dark:shadow-[0_12px_40px_-12px_rgba(0,0,0,0.35)]">
             <CardHeader className="pb-1 pt-7 px-6 flex-col items-center">
               <BrandLogo className="w-10 h-10 mb-3.5" size={40} />
@@ -395,33 +399,14 @@ export default function IndexPage() {
                       {t("普通用户账号密码登录")}
                     </button>
                   )}
-                {statusPageEnabled && (
-                  // The status page is a separate app (a theme) the panel
-                  // serves at /status/, not a route of this one.
-                  <a
-                    className="text-center text-sm text-default-500 transition-colors hover:text-foreground"
-                    href="/status/"
-                  >
-                    {t("查看服务器状态 →")}
-                  </a>
-                )}
               </div>
             </CardBody>
           </Card>
         </div>
 
-        {/* 版权信息 - 文档流底部，避免矮屏遮挡登录卡片 */}
-        <VersionFooter
-          containerClassName="w-full text-center py-4 safe-bottom"
-          poweredClassName="text-xs text-default-400"
-          updateBadgeClassName="ml-1.5 text-foreground"
-          version={isWebView ? siteConfig.app_version : siteConfig.version}
-          versionClassName="text-xs text-default-400 mt-1"
-        />
-
         {/* 验证码弹层 */}
         {showCaptcha && siteKey && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="fixed inset-0 z-[70] flex items-center justify-center">
             {/* 背景遮罩层 - 模糊效果，暗黑模式下更深 */}
             <button
               className="absolute inset-0 bg-black/60 dark:bg-black/80 backdrop-blur-sm captcha-backdrop-enter"
@@ -471,7 +456,7 @@ export default function IndexPage() {
             </div>
           </div>
         )}
-      </section>
-    </div>
+      </div>
+    </>
   );
 }

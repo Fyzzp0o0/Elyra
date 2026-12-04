@@ -276,7 +276,7 @@ const loadFmt = (v: number) => v.toFixed(2);
 const msFmt = (v: number) => `${Math.round(v)} ms`;
 
 /** One server's history: /status/node/<its id on the page>. */
-export default function NodeDetail({ id }: { id: number }) {
+export default function NodeDetail({ id, onLogin }: { id: number; onLogin?: () => void }) {
   const [range, setRange] = useState<PublicStatusRange>("1h");
   const [status, setStatus] = useState<PublicStatus | null>(null);
   const [metrics, setMetrics] = useState<PublicStatusMetricHistory | null>(
@@ -434,7 +434,7 @@ export default function NodeDetail({ id }: { id: number }) {
   }
 
   return (
-    <Shell title={title}>
+    <Shell title={title} onLogin={onLogin}>
       {loading && !metrics ? (
         <div className="flex min-h-[40vh] items-center justify-center">
           <Spinner label="加载中..." size="lg" />

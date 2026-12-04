@@ -582,7 +582,7 @@ function storedView(): View {
 }
 
 /** The public status page: served without a login while the admin has it on. */
-export default function StatusPage() {
+export default function StatusPage({ onLogin }: { onLogin?: () => void } = {}) {
   const [data, setData] = useState<PublicStatus | null>(null);
   const [error, setError] = useState("");
   // The panel answered that the page is off, as opposed to failing to answer.
@@ -694,7 +694,7 @@ export default function StatusPage() {
   const [bwV, bwU] = splitBytes(t ? t.speedUp + t.speedDown : 0);
 
   return (
-    <Shell title={title}>
+    <Shell title={title} onLogin={onLogin}>
       {loading && !data ? (
         <div className="flex min-h-[40vh] items-center justify-center">
           <Spinner label="加载中..." size="lg" />

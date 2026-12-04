@@ -3,11 +3,14 @@ import {
   Routes,
   useLocation,
   useNavigate,
+  useParams,
   Navigate,
 } from "react-router-dom";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 
 import IndexPage from "@/pages/index";
+import StatusPage from "@/status-theme/status-page";
+import NodeDetail from "@/status-theme/node-detail";
 import AdminLayout from "@/layouts/admin";
 import H5Layout from "@/layouts/h5";
 import H5SimpleLayout from "@/layouts/h5-simple";
@@ -131,21 +134,33 @@ const ProtectedRoute = ({
 };
 
 // 登录页面路由组件 - 已登录则按角色重定向
-const LoginRoute = () => {
-  const authenticated = isLoggedIn();
-  const navigate = useNavigate();
+/** 首页:公开探针页 + 右上角登录小窗。 */
+const HomePage = () => {
+  const [loginOpen, setLoginOpen] = useState(false);
 
-  useEffect(() => {
-    if (authenticated) {
-      navigate(defaultHomePath(), { replace: true });
-    }
-  }, [authenticated, navigate]);
+  return (
+    <>
+      <StatusPage onLogin={() => setLoginOpen(true)} />
+      {loginOpen && <IndexPage onClose={() => setLoginOpen(false)} />}
+    </>
+  );
+};
 
-  if (authenticated) {
-    return <Navigate replace to={defaultHomePath()} />;
+const ProbeNodePage = () => {
+  const [loginOpen, setLoginOpen] = useState(false);
+  const { id } = useParams<{ id: string }>();
+  const nodeId = Number(id);
+
+  if (!Number.isFinite(nodeId) || nodeId <= 0) {
+    return <Navigate replace to="/" />;
   }
 
-  return <IndexPage />;
+  return (
+    <>
+      <NodeDetail id={nodeId} onLogin={() => setLoginOpen(true)} />
+      {loginOpen && <IndexPage onClose={() => setLoginOpen(false)} />}
+    </>
+  );
 };
 
 function App() {
@@ -243,7 +258,9 @@ function App() {
     <>
       <PondBackdrop />
       <Routes location={location}>
-      <Route element={<LoginRoute />} path="/" />
+      <Route element={<HomePage />} path="/" />
+      <Route element={<ProbeNodePage />} path="/probe/:id" />
+      <Route element={<Navigate replace to="/" />} path="/status/*" />
       <Route
         element={
           <Suspense fallback={<PageLoadingState message="正在加载..." />}>
