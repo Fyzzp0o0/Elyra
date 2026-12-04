@@ -60,7 +60,7 @@ function StatStrip({ items }: { items: StatItem[] }) {
   // one row on a desktop.
   return (
     <div
-      className={`${cardClass} grid grid-cols-2 gap-px overflow-hidden bg-border dark:bg-border ${
+      className={`${cardClass} grid grid-cols-2 gap-px overflow-hidden bg-border dark:bg-border sm:grid-cols-4 ${
         items.length > 2 ? "lg:grid-cols-4" : ""
       }`}
     >
