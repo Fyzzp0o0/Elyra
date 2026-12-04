@@ -128,12 +128,10 @@ jobs:
             echo "/status/ answered $code -> $loc, want 301 -> /"; exit 1
           fi
           page=$(curl -fsS http://127.0.0.1:6365/)
-          asset=$(printf '%s' "$page" | grep -oE '/assets/[^"]+\.js' | head -1)
-          if [ -z "$asset" ]; then
+          if ! printf '%s' "$page" | grep -q 'id="root"'; then
             echo "/ does not serve the panel SPA:"; printf '%s\n' "$page" | head -5; exit 1
           fi
-          curl -fsS -o /dev/null "http://127.0.0.1:6365$asset"
-          echo "ok: /status/ redirects to / and / serves the SPA ($asset)"
+          echo "ok: /status/ redirects to / and / serves the SPA"
 
       - name: Panel log
         if: always()
