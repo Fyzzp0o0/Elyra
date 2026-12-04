@@ -617,6 +617,11 @@ func (h *Handler) nodeList(w http.ResponseWriter, r *http.Request) {
 		if p, ok := h.nodeLatency.get(id); ok {
 			item["latency"] = h.withRoutes(id, p)
 		}
+		if h.wsServer != nil {
+			via, since := h.wsServer.FallbackInfo(id)
+			item["fallbackVia"] = via
+			item["fallbackSince"] = since
+		}
 	}
 
 	response.WriteJSON(w, response.OK(items))

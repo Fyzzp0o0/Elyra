@@ -42,6 +42,7 @@ type nodeSession struct {
 	secret string
 	conn   *connWrap
 	crypto *security.AESCrypto // 缓存的 AES 加密器，避免每条消息重建
+	via    int                 // 0=主控地址,>0=第 via 个备用地址
 }
 
 type adminSession struct {
@@ -94,6 +95,9 @@ type Server struct {
 	// a page that connects between agent reports shows metrics right away
 	// instead of waiting for the next report.
 	lastMetric map[int64]string
+	// fallbackSince records when each online node switched to a backup
+	// master address (via > 0); cleared when it reconnects to the primary.
+	fallbackSince map[int64]int64
 }
 
 type SystemInfo struct {
@@ -166,6 +170,19 @@ func (s *Server) NodeSessionSecret(nodeID int64) string {
 	return ""
 }
 
+// FallbackInfo reports the node's current connection route: via=0 means the
+// primary master address, via>0 means backup address #via, with the switch
+// time in Unix milliseconds (0 when on the primary).
+func (s *Server) FallbackInfo(nodeID int64) (via int, since int64) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if ns, ok := s.nodes[nodeID]; ok {
+		via = ns.via
+	}
+	since = s.fallbackSince[nodeID]
+	return
+}
+
 func (s *Server) IsNodeOnline(nodeID int64) bool {
 	if s == nil {
 		return false
@@ -192,11 +209,12 @@ func NewServer(repo *repo.Repository, jwtSecret string) *Server {
 		upgrader: websocket.Upgrader{
 			CheckOrigin: func(r *http.Request) bool { return true },
 		},
-		admins:     make(map[*adminSession]struct{}),
-		nodes:      make(map[int64]*nodeSession),
-		byConn:     make(map[*websocket.Conn]*nodeSession),
-		pending:    make(map[string]pendingRequest),
-		lastMetric: make(map[int64]string),
+		admins:        make(map[*adminSession]struct{}),
+		nodes:         make(map[int64]*nodeSession),
+		byConn:        make(map[*websocket.Conn]*nodeSession),
+		pending:       make(map[string]pendingRequest),
+		lastMetric:    make(map[int64]string),
+		fallbackSince: make(map[int64]int64),
 	}
 }
 
@@ -332,6 +350,7 @@ func (s *Server) handleNodeWithHeader(w http.ResponseWriter, r *http.Request, no
 	go startKeepalive(cw, done, nil)
 
 	version := r.URL.Query().Get("version")
+	viaVal := parseIntDefault(r.URL.Query().Get("via"), 0)
 	httpVal := parseIntDefault(r.URL.Query().Get("http"), 0)
 	tlsVal := parseIntDefault(r.URL.Query().Get("tls"), 0)
 	socksVal := parseIntDefault(r.URL.Query().Get("socks"), 0)
@@ -346,7 +365,12 @@ func (s *Server) handleNodeWithHeader(w http.ResponseWriter, r *http.Request, no
 	if strings.TrimSpace(secret) != "" {
 		nodeCrypto, _ = security.NewAESCrypto(secret)
 	}
-	ns := &nodeSession{nodeID: nodeID, secret: secret, conn: cw, crypto: nodeCrypto}
+	ns := &nodeSession{nodeID: nodeID, secret: secret, conn: cw, crypto: nodeCrypto, via: viaVal}
+	if viaVal > 0 {
+		s.fallbackSince[nodeID] = time.Now().UnixMilli()
+	} else {
+		delete(s.fallbackSince, nodeID)
+	}
 	s.nodes[nodeID] = ns
 	s.byConn[conn] = ns
 	s.mu.Unlock()
@@ -373,6 +397,7 @@ func (s *Server) handleNodeWithHeader(w http.ResponseWriter, r *http.Request, no
 		delete(s.byConn, conn)
 		if needOfflineBroadcast {
 			delete(s.lastMetric, nodeID)
+			delete(s.fallbackSince, nodeID)
 		}
 		s.mu.Unlock()
 		if needOfflineBroadcast {

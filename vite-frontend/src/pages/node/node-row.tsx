@@ -149,6 +149,17 @@ const NodeRowContent = memo(function NodeRowContent({
               {t("迁移中")}
             </Chip>
           )}
+          {(node as { fallbackVia?: number }).fallbackVia ? (
+            <Chip
+              className="shrink-0"
+              color="warning"
+              size="sm"
+              title={t("主控地址不可达,当前经备用地址连接")}
+              variant="flat"
+            >
+              {t("备用连接")}
+            </Chip>
+          ) : null}
           {showExpiry && (
             <Chip
               className="shrink-0"
