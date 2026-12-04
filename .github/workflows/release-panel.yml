@@ -103,11 +103,21 @@ jobs:
         working-directory: ./go-backend
         run: CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X go-backend/internal/http/handler.githubRepo=${{ env.PANEL_REPO }} -X go-backend/internal/http/handler.githubAgentRepo=${{ env.AGENT_REPO }}" -o paneld-linux-arm64 ./cmd/paneld
 
+      - name: Build upgrade guardian (AMD64)
+        working-directory: ./go-backend
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o guardd-linux-amd64 ./cmd/guardd
+
+      - name: Build upgrade guardian (ARM64)
+        working-directory: ./go-backend
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o guardd-linux-arm64 ./cmd/guardd
+
       - name: Generate SHA256 checksums
         working-directory: ./go-backend
         run: |
           sha256sum paneld-linux-amd64 > paneld-linux-amd64.sha256
           sha256sum paneld-linux-arm64 > paneld-linux-arm64.sha256
+          sha256sum guardd-linux-amd64 > guardd-linux-amd64.sha256
+          sha256sum guardd-linux-arm64 > guardd-linux-arm64.sha256
 
       - name: Upload panel binaries and checksums
         uses: actions/upload-artifact@v6
@@ -116,8 +126,12 @@ jobs:
           path: |
             ./go-backend/paneld-linux-amd64
             ./go-backend/paneld-linux-arm64
+            ./go-backend/guardd-linux-amd64
+            ./go-backend/guardd-linux-arm64
             ./go-backend/paneld-linux-amd64.sha256
             ./go-backend/paneld-linux-arm64.sha256
+            ./go-backend/guardd-linux-amd64.sha256
+            ./go-backend/guardd-linux-arm64.sha256
           retention-days: 1
 
   build-frontend-dist:
@@ -245,6 +259,10 @@ jobs:
           gh release upload "${VERSION}" ./artifacts/paneld-linux-amd64.sha256.sig --clobber
           gh release upload "${VERSION}" ./artifacts/paneld-linux-arm64.sha256 --clobber
           gh release upload "${VERSION}" ./artifacts/paneld-linux-arm64.sha256.sig --clobber
+          gh release upload "${VERSION}" ./artifacts/guardd-linux-amd64 --clobber
+          gh release upload "${VERSION}" ./artifacts/guardd-linux-arm64 --clobber
+          gh release upload "${VERSION}" ./artifacts/guardd-linux-amd64.sha256 --clobber
+          gh release upload "${VERSION}" ./artifacts/guardd-linux-arm64.sha256 --clobber
 
           echo "📤 上传前端静态包..."
           gh release upload "${VERSION}" ./artifacts/elyra-frontend.tar.gz --clobber

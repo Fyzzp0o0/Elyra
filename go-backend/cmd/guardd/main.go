@@ -174,6 +174,13 @@ func (g *Guard) swap(staging, version string) error {
 				_ = os.Rename(filepath.Join(binDir, "paneld.upgrade.old"), filepath.Join(binDir, "paneld"))
 			}
 		}
+		if hasGuard {
+			guardPath := filepath.Join(binDir, "guardd")
+			if fileExists(guardPath + ".upgrade.old") {
+				_ = os.Rename(guardPath, guardPath+".failed")
+				_ = os.Rename(guardPath+".upgrade.old", guardPath)
+			}
+		}
 		if hasWeb {
 			if isDir(webDir + ".upgrade.old") {
 				_ = os.RemoveAll(webDir + ".failed")
@@ -244,6 +251,7 @@ func (g *Guard) swap(staging, version string) error {
 
 	// 成功:清理备份
 	_ = os.Remove(filepath.Join(binDir, "paneld.upgrade.old"))
+	_ = os.Remove(filepath.Join(binDir, "guardd.upgrade.old"))
 	_ = os.RemoveAll(webDir + ".upgrade.old")
 	_ = os.Remove(filepath.Join(deploy, ".env.upgrade.old"))
 	g.setStatus("done", "升级完成", 100)

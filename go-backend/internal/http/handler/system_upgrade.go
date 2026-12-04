@@ -209,6 +209,16 @@ func (e *systemUpgradeExecutor) backendAssetName() string {
 
 const frontendAssetName = "elyra-frontend.tar.gz"
 
+// guarddAssetName returns the guardian's release asset for this arch.
+func guarddAssetName() string {
+	switch runtime.GOARCH {
+	case "arm64":
+		return "guardd-linux-arm64"
+	default:
+		return "guardd-linux-amd64"
+	}
+}
+
 // guarddSocketPath is the upgrade guardian's unix socket; when it answers,
 // the swap/restart/rollback lifecycle is delegated to guardd.
 const guarddSocketPath = "/run/elyra-guard/guard.sock"
@@ -664,7 +674,7 @@ func guarddSubmitSwap(staging, version string) error {
 // prepareGuarddStaging assembles <deployDir>/staging/{bin/paneld,web,env}
 // from the files the panel already wrote and verified. The .env keeps its
 // current version values and only bumps the version key in the staged copy.
-func prepareGuarddStaging(exec *systemUpgradeExecutor, version string) error {
+func prepareGuarddStaging(exec *systemUpgradeExecutor, version string, guarddData []byte) error {
 	staging := filepath.Join(exec.deployDir, "staging")
 	if err := os.RemoveAll(staging); err != nil {
 		return err
@@ -674,6 +684,11 @@ func prepareGuarddStaging(exec *systemUpgradeExecutor, version string) error {
 	}
 	if err := os.Rename(exec.newBinaryPath(), filepath.Join(staging, "bin", "paneld")); err != nil {
 		return err
+	}
+	if len(guarddData) > 0 {
+		if err := os.WriteFile(filepath.Join(staging, "bin", "guardd"), guarddData, 0o755); err != nil {
+			return err
+		}
 	}
 	if err := os.Rename(exec.newWebDir(), filepath.Join(staging, "web")); err != nil {
 		return err
@@ -904,6 +919,13 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}
+
+	// guardd 资产随版本发布;老版本没有时跳过(不阻断升级)。
+	guarddAsset := guarddAssetName()
+	var guarddData []byte
+	if data, gerr := h.downloadAndVerifyAsset(version, guarddAsset); gerr == nil {
+		guarddData = data
+	}
 	systemUpgradeProgress.set(upgradePhaseWriting, "", "写入新版本文件", 95)
 
 	binaryPath := exec.binaryPath()
@@ -972,7 +994,7 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 	// 优先交给 guardd:组装 staging(二进制/前端/新 .env),提交切换;
 	// 面板重启期间由 guardd 维护进度并自动回滚。
 	if guarddAlive() {
-		if err := prepareGuarddStaging(exec, version); err != nil {
+		if err := prepareGuarddStaging(exec, version, guarddData); err != nil {
 			rollback()
 			response.WriteJSON(w, response.Err(-2, "准备升级暂存目录失败: "+err.Error()))
 			return

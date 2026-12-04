@@ -419,6 +419,32 @@ apply_nginx_site() {
   systemctl reload nginx || systemctl restart nginx
 }
 
+write_guardd_unit() {
+  cat > "${ELYRA_SYSTEMD_DIR:-/etc/systemd/system}/elyra-guardd.service" <<UNITEOF
+[Unit]
+Description=Elyra Upgrade Guardian
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=${DEPLOY_DIR}/bin/guardd
+EnvironmentFile=${DEPLOY_DIR}/.env
+Environment=PANEL_DEPLOY_DIR=${DEPLOY_DIR}
+Environment=PANEL_SERVICE=${PANEL_SERVICE}
+Environment=HEALTH_URL=http://127.0.0.1:${BACKEND_PORT}/flow/test
+RuntimeDirectory=elyra-guard
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=15
+KillMode=mixed
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
+UNITEOF
+  systemctl daemon-reload
+}
+
 write_systemd_unit() {
   cat > "${ELYRA_SYSTEMD_DIR:-/etc/systemd/system}/${PANEL_SERVICE}.service" <<UNITEOF
 [Unit]
@@ -461,6 +487,13 @@ stage_panel_files() {
 
   download_and_verify "$version" "paneld-linux-${arch}" "$tmp/paneld"
   chmod 0755 "$tmp/paneld"
+  if download_and_verify "$version" "guardd-linux-${arch}" "$tmp/guardd" 2>/dev/null; then
+    chmod 0755 "$tmp/guardd"
+    install -m 755 "$tmp/guardd" "$DEPLOY_DIR/bin/guardd"
+    HAS_GUARDD=1
+  else
+    HAS_GUARDD=0
+  fi
   download_and_verify "$version" "elyra-frontend.tar.gz" "$tmp/frontend.tar.gz"
   tar -xzf "$tmp/frontend.tar.gz" -C "$DEPLOY_DIR/web.new"
   if [[ ! -f "$DEPLOY_DIR/web.new/index.html" ]]; then
@@ -615,6 +648,11 @@ install_panel() {
 
   # systemd 服务
   write_systemd_unit
+  if [[ "${HAS_GUARDD:-0}" == "1" ]] || [[ -x "$DEPLOY_DIR/bin/guardd" ]]; then
+    write_guardd_unit
+    systemctl enable elyra-guardd 2>/dev/null || true
+    systemctl restart elyra-guardd 2>/dev/null || true
+  fi
   systemctl enable "$PANEL_SERVICE" 2>/dev/null || true
   systemctl restart "$PANEL_SERVICE"
   echo "⏳ 等待后端启动..."
