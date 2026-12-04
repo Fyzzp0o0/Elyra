@@ -264,7 +264,7 @@ export default function IndexPage() {
   };
 
   return (
-    <div className="relative flex flex-col min-h-screen bg-transparent overflow-hidden">
+    <div className="flex flex-col min-h-screen bg-transparent overflow-hidden">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(120,120,120,0.08),transparent_60%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.05),transparent_55%)]"
@@ -272,9 +272,9 @@ export default function IndexPage() {
       <div className="fixed right-4 top-4 z-20 safe-top">
         <LanguageToggle variant="pill" />
       </div>
-      <section className="flex flex-col items-center justify-center flex-1 w-full p-4 relative z-10">
+      <section className="flex flex-col items-center justify-center flex-1 w-full p-4">
         <div className="ui-fade-in w-full max-w-[392px] px-2 sm:px-0">
-          <Card className="w-full rounded-2xl border border-divider bg-content1/90 p-1 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.1)] backdrop-blur-md dark:bg-default-50/90 dark:shadow-[0_12px_40px_-12px_rgba(0,0,0,0.45)]">
+          <Card className="w-full rounded-2xl border border-divider bg-transparent p-1 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.08)] dark:shadow-[0_12px_40px_-12px_rgba(0,0,0,0.35)]">
             <CardHeader className="pb-1 pt-7 px-6 flex-col items-center">
               <BrandLogo className="w-10 h-10 mb-3.5" size={40} />
               <h1 className="text-2xl font-bold tracking-tight text-foreground">
@@ -412,7 +412,7 @@ export default function IndexPage() {
 
         {/* 版权信息 - 文档流底部，避免矮屏遮挡登录卡片 */}
         <VersionFooter
-          containerClassName="relative z-10 w-full text-center py-4 safe-bottom"
+          containerClassName="w-full text-center py-4 safe-bottom"
           poweredClassName="text-xs text-default-400"
           updateBadgeClassName="ml-1.5 text-foreground"
           version={isWebView ? siteConfig.app_version : siteConfig.version}
@@ -438,7 +438,7 @@ export default function IndexPage() {
               }}
             />
             {/* 验证码容器 */}
-            <div className="mb-4 relative z-50 rounded-xl border border-divider bg-content1 p-6 shadow-xl">
+            <div className="mb-4 relative z-50 rounded-xl border border-divider bg-transparent p-6 shadow-xl">
               <div className="mb-4 text-center text-sm font-medium text-foreground">
                 {t("请完成安全验证")}
               </div>

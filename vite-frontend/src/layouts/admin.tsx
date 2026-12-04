@@ -221,7 +221,7 @@ export default function AdminLayout({
 
   return (
     <div
-      className={`desktop-shell relative z-10 flex ${isMobile ? "min-h-screen" : "h-screen overflow-hidden"}`}
+      className={`desktop-shell flex ${isMobile ? "min-h-screen" : "h-screen overflow-hidden"}`}
     >
       {/* 移动端遮罩层 */}
       {isMobile && mobileMenuVisible && (
@@ -239,7 +239,7 @@ export default function AdminLayout({
         ${isMobile ? "fixed top-0 left-0 h-screen" : "relative h-full"}
         ${isMobile && !mobileMenuVisible ? "-translate-x-full" : "translate-x-0"}
         ${isMobile ? "w-60" : collapsed ? "w-16" : "w-56"}
-        z-50 flex flex-shrink-0 flex-col border-r border-divider bg-default-50/70 dark:bg-default-50/40
+        z-50 flex flex-shrink-0 flex-col border-r border-divider bg-transparent
         transition-[width,transform] duration-250 ease-[cubic-bezier(0.32,0.72,0,1)]`}
       >
         {/* Logo 区域 */}
@@ -405,7 +405,7 @@ export default function AdminLayout({
         className={`relative flex flex-1 flex-col ${isMobile ? "min-h-0" : "h-full overflow-hidden"}`}
       >
         {isMobile && (
-          <header className="flex h-12 items-center gap-2 border-b border-divider px-3">
+          <header className="flex h-12 items-center gap-2 border-b border-divider bg-background/90 px-3 backdrop-blur">
             <button
               aria-label={t("打开菜单")}
               className="flex h-8 w-8 items-center justify-center rounded-md text-foreground hover:bg-default-100 active:scale-95 transition-transform"

@@ -89,7 +89,7 @@ export default function H5Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="h5-shell flex flex-col min-h-screen bg-transparent">
       {/* 顶部导航栏：与灰色页面同色，像 iOS 的大标题页 */}
-      <header className="h-14 safe-top flex-shrink-0 flex items-center justify-between px-4 relative z-10">
+      <header className="h-14 safe-top flex-shrink-0 flex items-center justify-between bg-background/90 px-4 backdrop-blur">
         <div className="flex items-center gap-2">
           <BrandLogo size={20} />
           <h1 className="text-sm font-bold text-foreground">
@@ -113,7 +113,7 @@ export default function H5Layout({ children }: { children: React.ReactNode }) {
       <div aria-hidden className="h-[calc(5rem+var(--safe-area-bottom))]" />
 
       {/* 底部悬浮 Tabbar：圆角胶囊，选中项带底色。纯色不加模糊，滚动更流畅 */}
-      <nav className="fixed inset-x-3 bottom-[calc(0.5rem+var(--safe-area-bottom))] z-30 flex h-[3.75rem] items-center gap-0.5 rounded-[1.75rem] border border-divider bg-content1 p-1 shadow-[0_6px_24px_rgba(0,0,0,0.08)] dark:bg-default-50 dark:shadow-none">
+      <nav className="fixed inset-x-3 bottom-[calc(0.5rem+var(--safe-area-bottom))] z-50 flex h-[3.75rem] items-center gap-0.5 rounded-[1.75rem] border border-divider bg-content1 p-1 shadow-[0_6px_24px_rgba(0,0,0,0.08)] dark:bg-default-50 dark:shadow-none">
         {tabItems.map((item) => {
           const isActive =
             location.pathname === item.path ||

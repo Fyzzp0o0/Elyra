@@ -15,6 +15,7 @@ const MEDIA = "(prefers-color-scheme: dark)";
 let mode: ThemeMode = readMode();
 let listeners = new Set<() => void>();
 let mediaQuery: MediaQueryList | null = null;
+let systemListener: (() => void) | null = null;
 
 function readMode(): ThemeMode {
   try {
@@ -43,14 +44,16 @@ function applyClass() {
 function watchSystem() {
   if (mode === "system" && !mediaQuery) {
     mediaQuery = window.matchMedia(MEDIA);
-    const onChange = () => {
+    systemListener = () => {
       applyClass();
+      snapshotRev += 1;
       listeners.forEach((l) => l());
     };
-    mediaQuery.addEventListener?.("change", onChange);
+    mediaQuery.addEventListener?.("change", systemListener);
   }
   if (mode !== "system" && mediaQuery) {
-    mediaQuery.removeEventListener?.("change", () => {});
+    if (systemListener) mediaQuery.removeEventListener?.("change", systemListener);
+    systemListener = null;
     mediaQuery = null;
   }
 }
@@ -64,6 +67,7 @@ function saveMode(next: ThemeMode) {
   }
   watchSystem();
   applyClass();
+  snapshotRev += 1;
   listeners.forEach((l) => l());
 }
 
