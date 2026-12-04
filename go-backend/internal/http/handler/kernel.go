@@ -656,6 +656,31 @@ func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 	response.WriteJSON(w, response.OK(views))
 }
 
+// inboundUpdateOrder persists a manual drag order for the inbound list.
+func (h *Handler) inboundUpdateOrder(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		response.WriteJSON(w, response.ErrDefault("请求失败"))
+		return
+	}
+	var req struct {
+		Inbounds []struct {
+			ID  int64 `json:"id"`
+			Inx int   `json:"inx"`
+		} `json:"inbounds"`
+	}
+	if err := decodeJSON(r.Body, &req); err != nil {
+		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
+		return
+	}
+	for _, n := range req.Inbounds {
+		if n.ID <= 0 {
+			continue
+		}
+		_ = h.repo.UpdateInboundOrder(n.ID, n.Inx)
+	}
+	response.WriteJSON(w, response.OKEmpty())
+}
+
 func (h *Handler) inboundCreate(w http.ResponseWriter, r *http.Request) {
 	h.inboundSave(w, r, false)
 }

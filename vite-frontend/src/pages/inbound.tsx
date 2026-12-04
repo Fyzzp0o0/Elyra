@@ -34,6 +34,7 @@ import {
   regenerateInbound,
   resetInboundTraffic,
   toggleInbound,
+  updateInboundOrder,
 } from "@/api";
 import {
   AnimatedPage,
@@ -271,6 +272,7 @@ export default function InboundPage() {
   const location = useLocation();
   // A revisit shows the last data at once and reloads in the background.
   const [loading, setLoading] = useState(() => !pageCached(PAGE));
+  const dragIdRef = useRef<number | null>(null);
   const [caps, setCaps] = useCachedState<KernelCapabilitiesApiData | null>(
     PAGE,
     "caps",
@@ -910,6 +912,22 @@ export default function InboundPage() {
 
   const gridClass = "flex flex-col";
 
+  // 拖动排序(仅未分组列表视图):本地重排 + 保存全量顺序。
+  const reorderInbounds = (fromId: number, toId: number) => {
+    setInbounds((prev) => {
+      const from = prev.findIndex((x) => x.id === fromId);
+      const to = prev.findIndex((x) => x.id === toId);
+      if (from < 0 || to < 0 || from === to) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      void updateInboundOrder({
+        inbounds: next.map((x, idx) => ({ id: x.id, inx: idx + 1 })),
+      });
+      return next;
+    });
+  };
+
   const renderInbound = (item: InboundApiItem) => {
     const probe = item.probe?.skipped ? undefined : item.probe;
     const kernelBad =
@@ -1546,7 +1564,36 @@ export default function InboundPage() {
           ) : !grouped ? (
             <StaggerList className={gridClass}>
               {filtered.map((i) => (
-                <StaggerItem key={i.id}>{renderInbound(i)}</StaggerItem>
+                <StaggerItem key={i.id}>
+                  <div
+                    draggable
+                    className="transition-transform"
+                    onDragStart={(e) => {
+                      dragIdRef.current = i.id;
+                      e.dataTransfer.effectAllowed = "move";
+                      const el = e.currentTarget;
+                      e.dataTransfer.setDragImage(el, 24, 24);
+                    }}
+                    onDragEnd={() => {
+                      dragIdRef.current = null;
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragIdRef.current != null && dragIdRef.current !== i.id) {
+                        e.dataTransfer.dropEffect = "move";
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const from = dragIdRef.current;
+                      if (from != null && from !== i.id) {
+                        reorderInbounds(from, i.id);
+                      }
+                    }}
+                  >
+                    {renderInbound(i)}
+                  </div>
+                </StaggerItem>
               ))}
             </StaggerList>
           ) : (

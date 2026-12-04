@@ -296,6 +296,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/kernel/logs", h.kernelLogs)
 	mux.HandleFunc("/api/v1/inbound/list", h.inboundList)
 	mux.HandleFunc("/api/v1/inbound/create", h.inboundCreate)
+	mux.HandleFunc("/api/v1/inbound/update-order", h.inboundUpdateOrder)
 	mux.HandleFunc("/api/v1/inbound/update", h.inboundUpdate)
 	mux.HandleFunc("/api/v1/inbound/delete", h.inboundDelete)
 	mux.HandleFunc("/api/v1/inbound/batch-delete", h.inboundBatchDelete)

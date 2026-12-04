@@ -202,6 +202,9 @@ export const getNodeInstallCommands = (
 export const updateNodeOrder = (data: {
   nodes: Array<{ id: number; inx: number }>;
 }) => Network.post("/node/update-order", data);
+export const updateInboundOrder = (data: {
+  inbounds: Array<{ id: number; inx: number }>;
+}) => Network.post("/inbound/update-order", data);
 export const dismissNodeExpiryReminder = (id: number) =>
   Network.post("/node/dismiss-expiry-reminder", { id });
 export const checkNodeStatus = (nodeId?: number) => {

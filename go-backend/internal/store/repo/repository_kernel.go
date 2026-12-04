@@ -200,6 +200,15 @@ func (r *Repository) ListNodeInbounds() ([]model.NodeInbound, error) {
 	return rows, nil
 }
 
+// UpdateInboundOrder moves an inbound to the given position; the list is
+// served ORDER BY inx ASC, id ASC.
+func (r *Repository) UpdateInboundOrder(id int64, inx int) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	return r.db.Model(&model.NodeInbound{}).Where("id = ?", id).Update("inx", inx).Error
+}
+
 func (r *Repository) ListNodeInboundsByKernel(kernelID int64) ([]model.NodeInbound, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")
