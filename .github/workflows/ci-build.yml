@@ -125,6 +125,11 @@ jobs:
           # 前端 SPA 由 nginx 直接服务,后端只负责 /status 系列的重定向。
           echo "ok: /status/ redirects to /"
 
+      - name: Run the E2E chain (login → node → agent → online/fallback)
+        working-directory: go-backend
+        run: |
+          ELYRA_E2E_BASE=http://127.0.0.1:6365 go test -count=1 -v ./tests/e2e/
+
       - name: Panel log
         if: always()
         run: tail -50 /tmp/paneld.log || true
