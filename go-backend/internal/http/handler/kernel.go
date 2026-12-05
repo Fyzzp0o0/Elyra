@@ -314,9 +314,6 @@ func (h *Handler) kernelNodeEligible(nodeID int64) (*model.Node, error) {
 	if node.IsRemote == 1 {
 		return nil, errors.New("远程服务器不支持部署内核")
 	}
-	if isNftablesForwardMode(node.ForwardMode) {
-		return nil, errors.New("nftables 模式服务器不支持部署内核")
-	}
 	return node, nil
 }
 

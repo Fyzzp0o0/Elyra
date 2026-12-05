@@ -1,6 +1,10 @@
 package handler
 
 import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"go-backend/internal/store/repo"
@@ -47,4 +51,17 @@ func mustQueryInt64Int64Int(t *testing.T, r *repo.Repository, query string, args
 		t.Fatalf("query int64+int64+int failed: %v (query=%q)", err, query)
 	}
 	return a, b, c
+}
+
+func postJSONToHandler(t *testing.T, fn http.HandlerFunc, body interface{}) *httptest.ResponseRecorder {
+	t.Helper()
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatalf("marshal body: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/test", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	fn(rec, req)
+	return rec
 }

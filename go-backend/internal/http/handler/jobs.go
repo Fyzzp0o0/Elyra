@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-var nftablesTrafficCollectInterval = 30 * time.Second
 
 func (h *Handler) StartBackgroundJobs() {
 	if h == nil || h.repo == nil {
@@ -33,7 +32,6 @@ func (h *Handler) StartBackgroundJobs() {
 	go h.runMetricsIngestion(ctx)
 	go h.runHealthChecks(ctx)
 	go h.runTunnelQualityProber(ctx)
-	go h.runNftablesTrafficCollectLoop(ctx)
 	go h.runFederationCleanupRetryLoop(ctx)
 	go h.runKernelStatusLoop(ctx)
 	go h.runReachProbeLoop(ctx)
@@ -135,53 +133,7 @@ func (h *Handler) runTunnelQualityProber(ctx context.Context) {
 	h.qualityProber.Start(ctx)
 }
 
-func (h *Handler) runNftablesTrafficCollectLoop(ctx context.Context) {
-	defer h.jobsWG.Done()
-	h.runNftablesStartupReconcile(ctx)
-	select {
-	case <-ctx.Done():
-		return
-	default:
-		h.runNftablesTrafficCollectJob(time.Now())
-	}
 
-	interval := nftablesTrafficCollectInterval
-	if interval <= 0 {
-		interval = 30 * time.Second
-	}
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			h.runNftablesTrafficCollectJob(time.Now())
-		}
-	}
-}
-
-func (h *Handler) runNftablesStartupReconcile(ctx context.Context) {
-	if h == nil || h.repo == nil {
-		return
-	}
-	nodes, err := h.repo.ListNftablesNodesForCollection()
-	if err != nil {
-		log.Printf("nftables startup reconcile failed op=list_nodes err=%v", err)
-		return
-	}
-	for _, node := range nodes {
-		select {
-		case <-ctx.Done():
-			return
-		default:
-		}
-		if err := h.syncNftablesNode(node.NodeID); err != nil {
-			log.Printf("nftables startup reconcile failed node_id=%d err=%v", node.NodeID, err)
-		}
-	}
-}
 
 func (h *Handler) runDailyMaintenanceLoop(ctx context.Context) {
 	defer h.jobsWG.Done()

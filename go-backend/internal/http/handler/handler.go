@@ -22,7 +22,6 @@ import (
 	"go-backend/internal/http/response"
 	"go-backend/internal/metrics"
 	"go-backend/internal/monitoring"
-	runtimenft "go-backend/internal/runtime/nftables"
 	"go-backend/internal/security"
 	"go-backend/internal/store/repo"
 	"go-backend/internal/ws"
@@ -36,7 +35,6 @@ type Handler struct {
 	wsServer        *ws.Server
 	metrics         *metrics.IngestionService
 	healthCheck     *health.Checker
-	nftablesManager nftablesRuntimeManager
 
 	quotaControlMu    sync.Mutex
 	quotaPauseAcks    map[int64]time.Time
@@ -132,7 +130,6 @@ func New(repo *repo.Repository, jwtSecret string) *Handler {
 		wsServer:                 ws.NewServer(repo, jwtSecret),
 		metrics:                  metrics.NewIngestionService(repo),
 		healthCheck:              nil,
-		nftablesManager:          runtimenft.NewManager(nil),
 		captchaTokens:            make(map[string]int64),
 		passkeyPending:           make(map[string]passkeyCeremony),
 		githubPending:            make(map[string]githubState),

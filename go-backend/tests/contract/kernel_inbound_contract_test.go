@@ -266,19 +266,6 @@ func TestKernelInboundLifecycleContract(t *testing.T) {
 	})
 }
 
-func TestKernelRejectsIneligibleNodesContract(t *testing.T) {
-	secret := "contract-jwt-secret"
-	router, r := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
-	nodeID := seedKernelNode(t, r, "nft")
-	if err := r.DB().Exec(`UPDATE node SET forward_mode = 'nftables' WHERE id = ?`, nodeID).Error; err != nil {
-		t.Fatal(err)
-	}
-	out := kernelContractPost(t, router, admin, "/api/v1/kernel/install", `{"nodeId":`+jsonInt64(nodeID)+`,"kernelType":"xray"}`)
-	if out.Code == 0 || !strings.Contains(out.Msg, "nftables") {
-		t.Fatalf("nftables node must be rejected: %+v", out)
-	}
-}
 
 func TestNodeDeleteRemovesKernelsContract(t *testing.T) {
 	_, r := setupContractRouter(t, "contract-jwt-secret")
