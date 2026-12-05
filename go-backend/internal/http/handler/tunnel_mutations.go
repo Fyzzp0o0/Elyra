@@ -174,36 +174,24 @@ func (h *Handler) tunnelCreate(w http.ResponseWriter, r *http.Request) {
 		tunnelProtocol = strings.TrimSpace(runtimeState.InNodes[0].Protocol)
 	}
 	tunnelSecret := newTunnelSecret()
-	if runtimeState.Shell == "reality" {
-		material, merr := generateRealityMaterial(runtimeState.TunnelID)
-		if merr != nil {
-			response.WriteJSON(w, response.Err(-2, "生成 Reality 密钥失败: "+merr.Error()))
-			return
-		}
-		runtimeState.RealityMaterial = material
-	}
 	tunnel := model.Tunnel{
-		Name:              name,
-		TrafficRatio:      trafficRatio,
-		Type:              typeVal,
-		Protocol:          tunnelProtocol,
-		Flow:              flow,
-		CreatedTime:       now,
-		UpdatedTime:       now,
-		Status:            status,
-		InIP:              tunnelInIP,
-		Inx:               inx,
-		IPPreference:      ipPreference,
-		ProbeTargetHost:   probeTargetHost,
-		ProbeTargetPort:   probeTargetPort,
-		Engine:            engine,
-		Secret:            tunnelSecret,
-		Transport:         runtimeState.Transport,
-		Shape:             runtimeState.Shape,
-		Shell:             runtimeState.Shell,
-		RealityPrivateKey: realityKeyOf(runtimeState),
-		RealityShortID:    realityShortIDOf(runtimeState),
-		RealityServerName: realityServerNameOf(runtimeState),
+		Name:            name,
+		TrafficRatio:    trafficRatio,
+		Type:            typeVal,
+		Protocol:        tunnelProtocol,
+		Flow:            flow,
+		CreatedTime:     now,
+		UpdatedTime:     now,
+		Status:          status,
+		InIP:            tunnelInIP,
+		Inx:             inx,
+		IPPreference:    ipPreference,
+		ProbeTargetHost: probeTargetHost,
+		ProbeTargetPort: probeTargetPort,
+		Engine:          engine,
+		Secret:          tunnelSecret,
+		Transport:       runtimeState.Transport,
+		Shape:           runtimeState.Shape,
 	}
 	if err := tx.Create(&tunnel).Error; err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
@@ -509,19 +497,7 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}
-	if err := h.repo.UpdateTunnelShell(validationTx, id, runtimeState.Shell); err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	if runtimeState.Shell == "reality" && runtimeState.RealityMaterial != nil {
-		if err := h.repo.UpdateTunnelRealityMaterial(validationTx, id,
-			runtimeState.RealityMaterial.PrivateKey,
-			runtimeState.RealityMaterial.ShortID,
-			runtimeState.RealityMaterial.ServerName); err != nil {
-			response.WriteJSON(w, response.Err(-2, err.Error()))
-			return
-		}
-	}
+
 	if err := h.validateTunnelChainReplacementTx(validationTx, runtimeState); err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return

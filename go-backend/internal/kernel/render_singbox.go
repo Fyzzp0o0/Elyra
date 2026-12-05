@@ -29,9 +29,7 @@ func renderSingbox(inbounds []Inbound, opts RenderOptions) (string, error) {
 	if inboundList == nil {
 		inboundList = []interface{}{}
 	}
-	inboundList = append(inboundList, opts.ExtraInbounds...)
-	outbounds := append([]interface{}{}, opts.ExtraOutbounds...)
-	outbounds = append(outbounds, obj{"type": "direct", "tag": "direct"})
+	outbounds := append([]interface{}{}, obj{"type": "direct", "tag": "direct"})
 	logLevel := "warn"
 	if opts.TrackOnlineIPs {
 		logLevel = "info"
@@ -61,7 +59,6 @@ func renderSingbox(inbounds []Inbound, opts RenderOptions) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	rules = append(append([]interface{}{}, opts.ExtraRoutes...), rules...)
 	outbounds = append(cfg["outbounds"].([]interface{}), chained...)
 	// Each user leaves through a direct outbound whose sockets carry the
 	// user's mark (see UserMark); the first outbound stays the default.

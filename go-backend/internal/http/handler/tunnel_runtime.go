@@ -42,12 +42,11 @@ func (h *Handler) applyTunnelRuntimeWithMode(state *tunnelCreateState, upsert bo
 		} else {
 			targets = h.orderBestExitTargets(state.TunnelID, inNode.NodeID, targets)
 		}
-		chainData, err := buildTunnelChainConfig(state.TunnelID, inNode.NodeID, inNode.Port, targets, state.Nodes, state.IPPreference, state.Secret, state.Transport, state.Shape, state.Shell)
+		chainData, err := buildTunnelChainConfig(state.TunnelID, inNode.NodeID, targets, state.Nodes, state.IPPreference, state.Secret, state.Transport, state.Shape)
 		if err != nil {
 			return createdChains, createdServices, err
 		}
 		if err := h.applyTunnelChainOnNode(inNode.NodeID, chainData, upsert); err != nil {
-			h.reapplyNodeKernelsBestEffort(inNode.NodeID)
 			if shouldDeferTunnelRuntimeApplyError(err) {
 				continue
 			}
@@ -68,7 +67,7 @@ func (h *Handler) applyTunnelRuntimeWithMode(state *tunnelCreateState, upsert bo
 			if node != nil && (node.IsRemote == 1 || node.Status != 1) {
 				continue
 			}
-			chainData, err := buildTunnelChainConfig(state.TunnelID, chainNode.NodeID, chainNode.Port, nextTargets, state.Nodes, state.IPPreference, state.Secret, state.Transport, state.Shape, state.Shell)
+			chainData, err := buildTunnelChainConfig(state.TunnelID, chainNode.NodeID, nextTargets, state.Nodes, state.IPPreference, state.Secret, state.Transport, state.Shape)
 			if err != nil {
 				return createdChains, createdServices, err
 			}
@@ -80,7 +79,7 @@ func (h *Handler) applyTunnelRuntimeWithMode(state *tunnelCreateState, upsert bo
 			}
 			createdChains = append(createdChains, chainNode.NodeID)
 
-			serviceData := buildTunnelChainServiceConfig(state.TunnelID, chainNode, state.Nodes[chainNode.NodeID], len(nextTargets), state.Secret, state.Transport, state.Shape, state.Shell)
+			serviceData := buildTunnelChainServiceConfig(state.TunnelID, chainNode, state.Nodes[chainNode.NodeID], len(nextTargets), state.Secret, state.Transport, state.Shape)
 			if err := h.addTunnelServiceOnNodeWithMode(chainNode.NodeID, state.TunnelID, serviceData, upsert); err != nil {
 				if shouldDeferTunnelRuntimeApplyError(err) {
 					continue
@@ -96,7 +95,7 @@ func (h *Handler) applyTunnelRuntimeWithMode(state *tunnelCreateState, upsert bo
 		if node != nil && (node.IsRemote == 1 || node.Status != 1) {
 			continue
 		}
-		serviceData := buildTunnelChainServiceConfig(state.TunnelID, outNode, state.Nodes[outNode.NodeID], 1, state.Secret, state.Transport, state.Shape, state.Shell)
+		serviceData := buildTunnelChainServiceConfig(state.TunnelID, outNode, state.Nodes[outNode.NodeID], 1, state.Secret, state.Transport, state.Shape)
 		if err := h.addTunnelServiceOnNodeWithMode(outNode.NodeID, state.TunnelID, serviceData, upsert); err != nil {
 			if shouldDeferTunnelRuntimeApplyError(err) {
 				continue
@@ -156,7 +155,7 @@ func (h *Handler) applyBestExitChainOrder(tunnelID, ownerNodeID int64, outNodes 
 	if t, err := h.getTunnelRecord(tunnelID); err == nil && t != nil {
 		secret = t.Secret
 	}
-	chainData, err := buildTunnelChainConfig(tunnelID, ownerNodeID, 0, targets, nodes, ipPreference, secret, "tcp", false, "off")
+	chainData, err := buildTunnelChainConfig(tunnelID, ownerNodeID, targets, nodes, ipPreference, secret, "tcp", false)
 	if err != nil {
 		log.Printf("best_exit: build chain failed tunnel=%d owner=%d err=%v", tunnelID, ownerNodeID, err)
 		return err
@@ -363,7 +362,7 @@ func isNodeOfflineOrTimeoutError(err error) bool {
 	return shouldDeferTunnelRuntimeApplyError(err)
 }
 
-func buildTunnelChainConfig(tunnelID int64, fromNodeID int64, fromPort int, targets []tunnelRuntimeNode, nodes map[int64]*nodeRecord, ipPreference string, secret string, transport string, shape bool, shell string) (map[string]interface{}, error) {
+func buildTunnelChainConfig(tunnelID int64, fromNodeID int64, targets []tunnelRuntimeNode, nodes map[int64]*nodeRecord, ipPreference string, secret string, transport string, shape bool) (map[string]interface{}, error) {
 	fromNode := nodes[fromNodeID]
 	if fromNode == nil {
 		return nil, errors.New("服务器不存在")
@@ -397,14 +396,9 @@ func buildTunnelChainConfig(tunnelID int64, fromNodeID int64, fromPort int, targ
 		if len(connectorMetadata) > 0 {
 			connector["metadata"] = connectorMetadata
 		}
-		hopAddr := processServerAddress(fmt.Sprintf("%s:%d", host, port))
-		if shell == "reality" {
-			// Reality 壳:拨号走本机 sing-box 回环入站(→ Reality 出站)。
-			hopAddr = processServerAddress(fmt.Sprintf("127.0.0.1:%d", fromPort+10000))
-		}
 		nodeItems = append(nodeItems, map[string]interface{}{
 			"name":      fmt.Sprintf("node_%d", idx+1),
-			"addr":      hopAddr,
+			"addr":      processServerAddress(fmt.Sprintf("%s:%d", host, port)),
 			"connector": connector,
 			"dialer":    buildTunnelDialerConfigWithTransport(protocol, secret, tunnelRuleID(tunnelID), transport, shape),
 		})
@@ -448,7 +442,7 @@ func runtimeStrategyForTargets(owner tunnelRuntimeNode, targets []tunnelRuntimeN
 	return runtimeTunnelStrategy(strategy)
 }
 
-func buildTunnelChainServiceConfig(tunnelID int64, chainNode tunnelRuntimeNode, node *nodeRecord, nextHopCandidateCount int, secret string, transport string, shape bool, shell string) []map[string]interface{} {
+func buildTunnelChainServiceConfig(tunnelID int64, chainNode tunnelRuntimeNode, node *nodeRecord, nextHopCandidateCount int, secret string, transport string, shape bool) []map[string]interface{} {
 	if node == nil {
 		return nil
 	}
@@ -467,14 +461,9 @@ func buildTunnelChainServiceConfig(tunnelID int64, chainNode tunnelRuntimeNode, 
 	if nextHopCandidateCount > 1 {
 		handlerCfg["retries"] = nextHopCandidateCount - 1
 	}
-	listenAddr := processServerAddress(fmt.Sprintf("%s:%d", defaultString(strings.TrimSpace(chainNode.ConnectIP), node.TCPListenAddr), chainNode.Port))
-	if shell == "reality" {
-		// Reality 壳:Reality 入站占公开端口,GOST 监听改绑回环。
-		listenAddr = processServerAddress(fmt.Sprintf("127.0.0.1:%d", chainNode.Port+20000))
-	}
 	service := map[string]interface{}{
 		"name":     fmt.Sprintf("tunnel_%d", tunnelID),
-		"addr":     listenAddr,
+		"addr":     processServerAddress(fmt.Sprintf("%s:%d", defaultString(strings.TrimSpace(chainNode.ConnectIP), node.TCPListenAddr), chainNode.Port)),
 		"handler":  handlerCfg,
 		"listener": buildTunnelListenerConfig(protocol, secret, tunnelRuleID(tunnelID), transport, shape),
 	}

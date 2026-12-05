@@ -824,28 +824,6 @@ export function TunnelFormModal({
                             <SelectItem key="on">开启</SelectItem>
                           </Select>
 
-                          {/* 特征壳 - 重档(Reality 借壳) */}
-                          <Select
-                            classNames={{
-                              label: "text-xs",
-                              value: "text-sm",
-                            }}
-                            description="Reality 借壳：隧道流量伪装成访问真实网站（重档特征隐藏）"
-                            label="特征壳"
-                            selectedKeys={[form.shell === "reality" ? "reality" : "off"]}
-                            variant="bordered"
-                            onSelectionChange={(keys) => {
-                              const selectedKey = Array.from(keys)[0] as string;
-                              setForm((prev) => ({
-                                ...prev,
-                                shell: selectedKey as "off" | "reality",
-                              }));
-                            }}
-                          >
-                            <SelectItem key="off">关闭</SelectItem>
-                            <SelectItem key="reality">Reality 壳</SelectItem>
-                          </Select>
-
                           {/* 连接IP - 出口节点 */}
                           <Select
                             classNames={{

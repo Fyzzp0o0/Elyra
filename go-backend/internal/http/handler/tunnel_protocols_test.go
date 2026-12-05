@@ -75,7 +75,7 @@ func TestSecureChainConfigMetadata(t *testing.T) {
 	targets := []tunnelRuntimeNode{
 		{NodeID: 2, Protocol: "secure", Port: 10001},
 	}
-	chain, err := buildTunnelChainConfig(7, 1, 0, targets, nodes, "", "secret-hex", "tcp", false, "off")
+	chain, err := buildTunnelChainConfig(7, 1, targets, nodes, "", "secret-hex", "tcp", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestSecureChainConfigMetadata(t *testing.T) {
 		t.Fatalf("dialer missing %s: %+v", tunnelMetadataRuleIDKey, dialer)
 	}
 
-	services := buildTunnelChainServiceConfig(7, targets[0], nodes[2], 1, "secret-hex", "tcp", false, "off")
+	services := buildTunnelChainServiceConfig(7, targets[0], nodes[2], 1, "secret-hex", "tcp", false)
 	svc := services[0]
 	handlerCfg := svc["handler"].(map[string]interface{})
 	if handlerCfg["metadata"].(map[string]interface{})[tunnelMetadataSecretKey] != "secret-hex" {
@@ -122,7 +122,7 @@ func TestNonSecureChainConfigOmitsMetadata(t *testing.T) {
 	targets := []tunnelRuntimeNode{
 		{NodeID: 2, Protocol: "tls", Port: 10001},
 	}
-	chain, err := buildTunnelChainConfig(7, 1, 0, targets, nodes, "", "secret-hex", "tcp", false, "off")
+	chain, err := buildTunnelChainConfig(7, 1, targets, nodes, "", "secret-hex", "tcp", false)
 	if err != nil {
 		t.Fatal(err)
 	}
