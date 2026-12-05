@@ -173,3 +173,22 @@ nonce = 0x00000000 || 8B 计数器(96 位,WG 同款派生)
 - **自适应开关**(PairConn 监控器):active = KCP 且连续丢包 ≥ 3 → 开;
   连续 3 个周期零丢包 → 关。TCP 链路恒关(TCP 自身可靠);
 - 带宽代价 50% 仅在高丢包窗口内发生;恢复后自动关。
+
+### E4 Reality 壳(细化设计)
+
+- **目标**:隧道每一跳的 TCP 流量 = 包在 sing-box 的 **VLESS+Reality**
+  借壳 TLS 1.3 内("看起来是访问真实网站"),ElyraX 帧照常承载其中;
+- **架构(每跳)**:
+  - **响应侧**:面板渲染 sing-box 入站(`vless+reality`,监听跳端口,
+    借用域名/证书 + x25519 密钥 + shortId)→ 转发到本机 `127.0.0.1`
+    上的 ElyraX 监听器(gost 服务改绑回环随机端口);
+  - **拨号侧**:链 hop 的 dialer 改为 sing-box `vless+reality` 出站
+    (目标 = 下一跳 `节点:端口`,serverName/公钥/shortId 一致);
+  - ElyraX 握手/帧/自适应全部不变,只是外面多一层壳;
+- **密钥材料**:面板每隧道生成 x25519 密钥对 + shortId + 从配置的
+  真实站点列表选 serverName,随运行时下发给链路各节点;
+- **降级**:shell 开启的隧道若某节点 sing-box 内核缺失/异常 →
+  该跳回退裸 ElyraX(面板诊断提示),不阻断链路;
+- **开关**:隧道级字段 `shell`(off/reality),UI 与「流量整形」并列;
+- **实施拆分**:E4a 面板 shell 字段全链路(模型/状态/持久化/UI) →
+  E4b sing-box 入站+出站渲染 → E4c 密钥材料与回退 → E4d E2E。
