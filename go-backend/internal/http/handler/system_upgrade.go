@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -882,20 +883,112 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
 		return
 	}
-	channel := normalizeReleaseChannel(req.Channel)
-	exec := newSystemUpgradeExecutor()
-	capability := exec.capability(r.Context())
-	if !capability.Capable {
-		response.WriteJSON(w, response.ErrDefault("当前环境不支持面板自升级: "+strings.Join(capability.Reasons, "; ")))
+	data, err := h.performSystemUpgrade(r.Context(), normalizeReleaseChannel(req.Channel), strings.TrimSpace(req.Version))
+	if err != nil {
+		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}
-	version := strings.TrimSpace(req.Version)
+	response.WriteJSON(w, response.OK(data))
+}
+
+// StartAutoUpgradeLoop runs the automatic upgrade window (MMWX-style):
+// when enabled, a ticker checks every 2 minutes whether the local time is
+// inside the configured window and a newer stable release exists, then
+// upgrades through the same lifecycle as the manual flow.
+func (h *Handler) StartAutoUpgradeLoop() {
+	go func() {
+		ticker := time.NewTicker(2 * time.Minute)
+		defer ticker.Stop()
+		for range ticker.C {
+			h.autoUpgradeTick()
+		}
+	}()
+}
+
+func (h *Handler) autoUpgradeTick() {
+	cfg, err := h.repo.GetConfigByName("auto_upgrade_enabled")
+	if err != nil || cfg == nil || strings.TrimSpace(cfg.Value) != "true" {
+		return
+	}
+	winCfg, _ := h.repo.GetConfigByName("auto_upgrade_window")
+	window := "03:00-06:00"
+	if winCfg != nil && strings.TrimSpace(winCfg.Value) != "" {
+		window = strings.TrimSpace(winCfg.Value)
+	}
+	if !autoUpgradeInWindow(window, time.Now()) {
+		return
+	}
+	if !h.systemUpgradeMu.TryLock() {
+		return
+	}
+	defer h.systemUpgradeMu.Unlock()
+
+	latest, err := h.resolveSystemUpgradeLatestReleaseByChannel(releaseChannelStable)
+	if err != nil {
+		log.Printf("自动升级:获取最新版本失败: %v", err)
+		return
+	}
+	if !releaseIsNewer(currentPanelVersion(), latest) {
+		return
+	}
+	log.Printf("自动升级:时段 %s 内发现新版本 %s,开始升级", window, latest)
+	if _, err := h.performSystemUpgrade(context.Background(), releaseChannelStable, latest); err != nil {
+		log.Printf("自动升级失败: %v", err)
+	}
+}
+
+// autoUpgradeInWindow reports whether now falls inside a HH:MM-HH:MM window
+// (the panel's local time, same-day window).
+func autoUpgradeInWindow(window string, now time.Time) bool {
+	parts := strings.SplitN(window, "-", 2)
+	if len(parts) != 2 {
+		return false
+	}
+	parse := func(s string) (int, int, bool) {
+		hp := strings.SplitN(strings.TrimSpace(s), ":", 2)
+		if len(hp) != 2 {
+			return 0, 0, false
+		}
+		var h, m int
+		if _, err := fmt.Sscanf(hp[0]+":"+hp[1], "%d:%d", &h, &m); err != nil {
+			return 0, 0, false
+		}
+		return h, m, true
+	}
+	sh, sm, ok1 := parse(parts[0])
+	eh, em, ok2 := parse(parts[1])
+	if !ok1 || !ok2 {
+		return false
+	}
+	mins := now.Hour()*60 + now.Minute()
+	start := sh*60 + sm
+	end := eh*60 + em
+	if end <= start {
+		end += 24 * 60 // 跨零点窗口
+	}
+	if mins >= start && mins < end {
+		return true
+	}
+	if end > 24*60 && mins < end-24*60 {
+		return true
+	}
+	return false
+}
+
+// performSystemUpgrade runs the full self-upgrade lifecycle. It is shared by
+// the manual endpoint and the automatic upgrade window.
+func (h *Handler) performSystemUpgrade(ctx context.Context, channel, requestedVersion string) (systemUpgradeRunData, error) {
+	exec := newSystemUpgradeExecutor()
+	capability := exec.capability(ctx)
+	if !capability.Capable {
+		return systemUpgradeRunData{}, fmt.Errorf("当前环境不支持面板自升级: %s", strings.Join(capability.Reasons, "; "))
+	}
+	version := strings.TrimSpace(requestedVersion)
 	if version == "" {
 		var err error
 		version, err = h.resolveSystemUpgradeLatestReleaseByChannel(channel)
 		if err != nil {
-			response.WriteJSON(w, response.Err(-2, fmt.Sprintf("获取最新%s失败: %v", releaseChannelLabel(channel), err)))
-			return
+			return systemUpgradeRunData{}, fmt.Errorf("获取最新%s失败: %v", releaseChannelLabel(channel), err)
 		}
 	}
 
@@ -909,15 +1002,13 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 	backendData, err := h.downloadAndVerifyAsset(version, backendAsset)
 	if err != nil {
 		systemUpgradeProgress.fail("下载或校验 " + backendAsset + " 失败: " + err.Error())
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
+		return systemUpgradeRunData{}, err
 	}
 	systemUpgradeProgress.beginAsset(frontendAssetName, 1, 2)
 	frontendData, err := h.downloadAndVerifyAsset(version, frontendAssetName)
 	if err != nil {
 		systemUpgradeProgress.fail("下载或校验 " + frontendAssetName + " 失败: " + err.Error())
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
+		return systemUpgradeRunData{}, err
 	}
 
 	// guardd 资产随版本发布;老版本没有时跳过(不阻断升级)。
@@ -934,13 +1025,11 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 
 	backedUp := make([]string, 0, 2)
 	if _, err := exec.backupFile(binaryPath); err != nil {
-		response.WriteJSON(w, response.Err(-2, "备份面板二进制失败: "+err.Error()))
-		return
+		return systemUpgradeRunData{}, fmt.Errorf("备份面板二进制失败: %w", err)
 	}
 	backedUp = append(backedUp, binaryPath)
 	if _, err := exec.backupFile(envPath); err != nil {
-		response.WriteJSON(w, response.Err(-2, "备份.env失败: "+err.Error()))
-		return
+		return systemUpgradeRunData{}, fmt.Errorf("备份.env失败: %w", err)
 	}
 	backedUp = append(backedUp, envPath)
 
@@ -952,43 +1041,36 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := os.MkdirAll(exec.binDir(), 0o755); err != nil {
-		response.WriteJSON(w, response.Err(-2, "创建bin目录失败: "+err.Error()))
-		return
+		return systemUpgradeRunData{}, fmt.Errorf("创建bin目录失败: %w", err)
 	}
 	if err := writeFileWithMode(exec.newBinaryPath(), backendData, 0o755); err != nil {
 		rollback()
-		response.WriteJSON(w, response.Err(-2, "写入新二进制失败: "+err.Error()))
-		return
+		return systemUpgradeRunData{}, fmt.Errorf("写入新二进制失败: %w", err)
 	}
 
 	// Extract the frontend tarball (which holds the dist files directly)
 	// into web.new; the helper swaps the directories after the panel stops.
 	if err := os.RemoveAll(newWebDir); err != nil {
 		rollback()
-		response.WriteJSON(w, response.Err(-2, "清理临时前端目录失败: "+err.Error()))
-		return
+		return systemUpgradeRunData{}, fmt.Errorf("清理临时前端目录失败: %w", err)
 	}
 	if err := os.MkdirAll(newWebDir, 0o755); err != nil {
 		rollback()
-		response.WriteJSON(w, response.Err(-2, "创建临时前端目录失败: "+err.Error()))
-		return
+		return systemUpgradeRunData{}, fmt.Errorf("创建临时前端目录失败: %w", err)
 	}
 	tarballPath := newWebDir + ".tar.gz"
 	if err := writeFileWithMode(tarballPath, frontendData, 0o600); err != nil {
 		rollback()
-		response.WriteJSON(w, response.Err(-2, "写入前端包失败: "+err.Error()))
-		return
+		return systemUpgradeRunData{}, fmt.Errorf("写入前端包失败: %w", err)
 	}
 	defer os.Remove(tarballPath)
-	if out, err := osexec.CommandContext(r.Context(), "tar", "-xzf", tarballPath, "-C", newWebDir).CombinedOutput(); err != nil {
+	if out, err := osexec.CommandContext(ctx, "tar", "-xzf", tarballPath, "-C", newWebDir).CombinedOutput(); err != nil {
 		rollback()
-		response.WriteJSON(w, response.Err(-2, fmt.Sprintf("解压前端包失败: %v: %s", err, strings.TrimSpace(string(out)))))
-		return
+		return systemUpgradeRunData{}, fmt.Errorf("解压前端包失败: %v: %s", err, strings.TrimSpace(string(out)))
 	}
 	if info, err := os.Stat(filepath.Join(newWebDir, "index.html")); err != nil || info.IsDir() {
 		rollback()
-		response.WriteJSON(w, response.Err(-2, "前端包内容无效（缺少 index.html）"))
-		return
+		return systemUpgradeRunData{}, fmt.Errorf("前端包内容无效（缺少 index.html）")
 	}
 
 	// 优先交给 guardd:组装 staging(二进制/前端/新 .env),提交切换;
@@ -996,19 +1078,17 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 	if guarddAlive() {
 		if err := prepareGuarddStaging(exec, version, guarddData); err != nil {
 			rollback()
-			response.WriteJSON(w, response.Err(-2, "准备升级暂存目录失败: "+err.Error()))
-			return
+			return systemUpgradeRunData{}, fmt.Errorf("准备升级暂存目录失败: %w", err)
 		}
 		if err := guarddSubmitSwap(filepath.Join(exec.deployDir, "staging"), version); err == nil {
-			response.WriteJSON(w, response.OK(systemUpgradeRunData{
+			return systemUpgradeRunData{
 				Version:       version,
 				Channel:       channel,
 				BackendAsset:  backendAsset,
 				FrontendAsset: frontendAssetName,
 				HelperUnit:    "guardd",
 				Message:       systemUpgradeMessage,
-			}))
-			return
+			}, nil
 		}
 		// guardd 提交失败:清理暂存,回退到 helper 流程。
 		_ = os.RemoveAll(filepath.Join(exec.deployDir, "staging"))
@@ -1016,36 +1096,32 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 
 	if err := exec.updateEnvVersion(envPath, version); err != nil {
 		rollback()
-		response.WriteJSON(w, response.Err(-2, "更新版本配置失败: "+err.Error()))
-		return
+		return systemUpgradeRunData{}, fmt.Errorf("更新版本配置失败: %w", err)
 	}
 
 	script, err := exec.helperScript()
 	if err != nil {
 		rollback()
-		response.WriteJSON(w, response.Err(-2, "生成升级脚本失败: "+err.Error()))
-		return
+		return systemUpgradeRunData{}, fmt.Errorf("生成升级脚本失败: %w", err)
 	}
 	if err := writeFileWithMode(exec.upgradeScriptPath(), []byte(script), 0o755); err != nil {
 		rollback()
-		response.WriteJSON(w, response.Err(-2, "写入升级脚本失败: "+err.Error()))
-		return
+		return systemUpgradeRunData{}, fmt.Errorf("写入升级脚本失败: %w", err)
 	}
 
 	helperUnit := fmt.Sprintf("elyra-panel-upgrade-%d", time.Now().Unix())
-	startedUnit, err := systemUpgradeStartHelper(r.Context(), helperUnit, exec.upgradeScriptPath())
+	startedUnit, err := systemUpgradeStartHelper(ctx, helperUnit, exec.upgradeScriptPath())
 	if err != nil {
 		rollback()
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
+		return systemUpgradeRunData{}, err
 	}
 
-	response.WriteJSON(w, response.OK(systemUpgradeRunData{
+	return systemUpgradeRunData{
 		Version:       version,
 		Channel:       channel,
 		BackendAsset:  backendAsset,
 		FrontendAsset: frontendAssetName,
 		HelperUnit:    startedUnit,
 		Message:       systemUpgradeMessage,
-	}))
+	}, nil
 }

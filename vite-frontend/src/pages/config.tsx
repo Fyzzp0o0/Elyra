@@ -193,6 +193,19 @@ const CONFIG_ITEMS: ConfigItem[] = [
     type: "switch",
   },
   {
+    key: "auto_upgrade_enabled",
+    label: "自动升级",
+    description: "开启后,有新版本时面板会在下面设置的时段内(本机时间)自动升级到最新稳定版",
+    type: "switch",
+  },
+  {
+    key: "auto_upgrade_window",
+    label: "自动升级时段",
+    placeholder: "03:00-06:00",
+    description: "HH:MM-HH:MM,默认凌晨 3-6 点;支持跨零点(如 23:00-02:00)",
+    type: "input",
+  },
+  {
     key: "hide_footer_brand",
     label: "隐藏底部 Elyra 版权",
     description: "开启后页面底部不再显示 Powered by Elyra",
@@ -2089,6 +2102,8 @@ export default function ConfigPage() {
           </ConfigCard>
 
           <ConfigCard title={tr("面板自升级")}>
+            {renderItem("auto_upgrade_enabled")}
+            {renderItem("auto_upgrade_window")}
             {systemUpgradeLoading ? (
               <div className="flex items-center gap-2 text-sm text-default-500">
                 <Spinner size="sm" />

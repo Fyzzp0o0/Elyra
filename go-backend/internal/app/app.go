@@ -49,6 +49,7 @@ func New(cfg config.Config) (*App, error) {
 	}
 
 	h := handler.New(r, cfg.JWTSecret)
+	h.StartAutoUpgradeLoop()
 	h.SetGeoIP(geoIPFromConfig(cfg))
 	router := httpserver.NewRouter(h, cfg.JWTSecret)
 
