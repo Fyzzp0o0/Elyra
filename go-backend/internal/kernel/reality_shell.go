@@ -123,3 +123,80 @@ func (s *RealityShellSpec) Outbound(serverHost string) obj {
 		},
 	}
 }
+
+// PublicKeyOf derives the base64 public key of a raw private key.
+func PublicKeyOf(privB64 string) (string, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(privB64)
+	if err != nil {
+		return "", err
+	}
+	if len(raw) != 32 {
+		return "", fmt.Errorf("reality: bad private key length %d", len(raw))
+	}
+	pub, err := curve25519.X25519(raw, curve25519.Basepoint)
+	if err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(pub), nil
+}
+
+// RealityInboundWithMaterial builds the responder-side inbound from stored
+// material.
+func RealityInboundWithMaterial(port, destPort int, serverName, privKey, shortID string) obj {
+	s := &RealityShellSpec{
+		Port: port, DestPort: destPort, ServerName: serverName,
+		PrivateKey: privKey, ShortID: shortID,
+	}
+	return s.Inbound()
+}
+
+// RealityTargetOutbound builds the direct outbound to the loopback ElyraX
+// listener plus its route.
+func RealityTargetOutbound(destPort int) (obj, obj) {
+	s := &RealityShellSpec{DestPort: destPort}
+	return s.TargetOutbound()
+}
+
+// RealityLoopbackInbound is the local mixed inbound the GOST dialer hits.
+func RealityLoopbackInbound(loopPort int, outboundTag string) obj {
+	return obj{
+		"type":        "mixed",
+		"tag":         "tunnel-reality-dial-" + outboundTag,
+		"listen":      "127.0.0.1",
+		"listen_port": loopPort,
+	}
+}
+
+// RealityOutboundWithMaterial builds the dialing-side Reality outbound.
+func RealityOutboundWithMaterial(tag, serverHost string, serverPort int, serverName, pubKey, shortID string) obj {
+	return obj{
+		"type":        "vless",
+		"tag":         tag,
+		"server":      serverHost,
+		"server_port": serverPort,
+		"uuid":        "00000000-0000-0000-0000-000000000000",
+		"flow":        "xtls-rprx-vision",
+		"tls": obj{
+			"enabled":     true,
+			"server_name": serverName,
+			"reality": obj{
+				"enabled":    true,
+				"public_key": pubKey,
+				"short_id":   shortID,
+			},
+			"utls": obj{
+				"enabled":     true,
+				"fingerprint": "chrome",
+			},
+		},
+	}
+}
+
+// RealityLoopbackRoute routes the loopback mixed inbound into the Reality
+// outbound.
+func RealityLoopbackRoute(outboundTag string) obj {
+	return obj{
+		"inbound":  []string{"tunnel-reality-dial-" + outboundTag},
+		"outbound": outboundTag,
+	}
+}

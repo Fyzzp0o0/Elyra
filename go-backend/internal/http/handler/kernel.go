@@ -1604,6 +1604,10 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 	if enabled, proxyURL := h.getGithubProxyConfig(); enabled {
 		proxy = proxyURL
 	}
+	extraIn, extraOut, extraRoutes, extraErr := h.realityShellExtras(k.NodeID)
+	if extraErr != nil {
+		return nil, "", fmt.Errorf("Reality 壳渲染失败: %v", extraErr)
+	}
 	rendered, err := kernel.RenderWith(k.KernelType, inbounds, kernel.RenderOptions{
 		RuleSetMirror:      proxy,
 		SingboxHTTPClient:  kernelCaps(k.Version).SingboxHTTPClient,
@@ -1611,6 +1615,9 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 		SingboxPreferGoDNS: kernelCaps(k.Version).SingboxPreferGoDNS,
 		NoUserMarks:        node != nil && nftCannotMark(node.NftError),
 		TrackOnlineIPs:     trackOnlineIPs,
+		ExtraInbounds:      extraIn,
+		ExtraOutbounds:     extraOut,
+		ExtraRoutes:        extraRoutes,
 	})
 	if err != nil {
 		return nil, "", err

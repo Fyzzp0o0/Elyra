@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"fmt"
 	"strings"
 
 	"go-backend/internal/kernel"
@@ -69,4 +70,63 @@ func realityServerNameOf(st *tunnelCreateState) string {
 		return ""
 	}
 	return st.RealityMaterial.ServerName
+}
+
+// realityShellExtras builds the sing-box extra pieces for every Reality
+// tunnel hop hosted on the node (inbound → loopback ElyraX;loopback
+// mixed inbound → Reality outbound → next hop).
+func (h *Handler) realityShellExtras(nodeID int64) (inbounds, outbounds, routes []interface{}, err error) {
+	hops, err := h.repo.ListRealityTunnelHops(nodeID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	for _, hop := range hops {
+		if hop.Port <= 0 || hop.PrivateKey == "" || hop.ServerName == "" {
+			continue
+		}
+		// 响应侧:Reality 入站(公开端口 → 127.0.0.1:port+20000)
+		destPort := hop.Port + 20000
+		key := hop.PrivateKey
+		pub, perr := kernel.PublicKeyOf(key)
+		if perr != nil {
+			return nil, nil, nil, perr
+		}
+		inbound := kernel.RealityInboundWithMaterial(hop.Port, destPort, hop.ServerName, key, hop.ShortID)
+		targetOut, targetRoute := kernel.RealityTargetOutbound(destPort)
+		inbounds = append(inbounds, inbound)
+		outbounds = append(outbounds, targetOut)
+		routes = append(routes, targetRoute)
+
+		// 拨号侧:本机回环 mixed 入站 → Reality 出站 → 下一跳
+		if hop.NextHost != "" && hop.NextPort > 0 {
+			tag := fmt.Sprintf("tunnel-reality-out-%d", hop.TunnelID)
+			loopPort := hop.Port + 10000
+			mixedIn := kernel.RealityLoopbackInbound(loopPort, tag)
+			out := kernel.RealityOutboundWithMaterial(tag, hop.NextHost, hop.NextPort, hop.ServerName, pub, hop.ShortID)
+			route := kernel.RealityLoopbackRoute(tag)
+			inbounds = append(inbounds, mixedIn)
+			outbounds = append(outbounds, out)
+			routes = append(routes, route)
+		}
+	}
+	return
+}
+
+// reapplyNodeKernelsBestEffort re-renders and re-applies the node's
+// sing-box kernels so Reality shell pieces enter the config.
+func (h *Handler) reapplyNodeKernelsBestEffort(nodeID int64) {
+	kernels, err := h.repo.ListNodeKernels(nodeID)
+	if err != nil {
+		return
+	}
+	for _, k := range kernels {
+		if k.Enabled != 1 {
+			continue
+		}
+		payload, _, perr := h.buildKernelApplyPayloadWith(&k, nil)
+		if perr != nil {
+			continue
+		}
+		_, _ = h.sendNodeCommandWithTimeout(k.NodeID, "KernelApply", payload, kernelApplyTimeout, false, false)
+	}
 }

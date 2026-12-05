@@ -47,6 +47,7 @@ func (h *Handler) applyTunnelRuntimeWithMode(state *tunnelCreateState, upsert bo
 			return createdChains, createdServices, err
 		}
 		if err := h.applyTunnelChainOnNode(inNode.NodeID, chainData, upsert); err != nil {
+			h.reapplyNodeKernelsBestEffort(inNode.NodeID)
 			if shouldDeferTunnelRuntimeApplyError(err) {
 				continue
 			}
