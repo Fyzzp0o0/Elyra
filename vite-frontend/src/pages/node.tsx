@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Button } from "@/shadcn-bridge/heroui/button";
+import { Modal, ModalBody, ModalContent, ModalHeader } from "@/shadcn-bridge/heroui/modal";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import {
@@ -317,6 +318,7 @@ export default function NodePage({
   const [selectedVersion, setSelectedVersion] = useState("");
   const [batchUpgradeLoading, setBatchUpgradeLoading] = useState(false);
   // MMWX 风格批量升级:逐台、间隔、失败即停(重试/跳过/停止)。
+  const [upgradeLogNode, setUpgradeLogNode] = useState<number | null>(null);
   const [batchRun, setBatchRun] = useState<{
     running: boolean;
     queue: number[];
@@ -600,7 +602,7 @@ export default function NodePage({
                           [nodeId]: [
                             ...(prev.log[nodeId] ?? []),
                             progress.message || "",
-                          ].slice(-6),
+                          ].slice(-40),
                         },
                       }
                     : prev,
@@ -2771,8 +2773,9 @@ export default function NodePage({
               return (
                 <span
                   key={nid}
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${tone}`}
-                  title={(batchRun.log[nid] ?? []).join("\n")}
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${tone}`}
+                  title={tr("点击查看升级日志")}
+                  onClick={() => setUpgradeLogNode(nid)}
                 >
                   {label}
                   <span className="opacity-70">·</span>
@@ -2783,6 +2786,23 @@ export default function NodePage({
           </div>
         </div>
       )}
+
+      {/* 升级日志弹层 */}
+      <Modal isOpen={upgradeLogNode !== null} onOpenChange={(o) => !o && setUpgradeLogNode(null)}>
+        <ModalContent>
+          <ModalHeader>
+            {(() => {
+              const n = nodeList.find((x) => x.id === upgradeLogNode);
+              return n ? `${tr("升级日志")} · ${n.name}` : tr("升级日志");
+            })()}
+          </ModalHeader>
+          <ModalBody>
+            <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-lg bg-default-50 p-3 text-xs leading-relaxed text-default-700 dark:bg-default-100/40">
+              {(batchRun?.log[upgradeLogNode ?? 0] ?? []).join("\n") || tr("暂无日志")}
+            </pre>
+          </ModalBody>
+        </ModalContent>
+      </Modal>
 
       {/* 批量删除确认模态框 */}
       <BatchDeleteNodesModal
