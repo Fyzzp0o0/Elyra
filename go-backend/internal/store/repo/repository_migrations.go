@@ -111,7 +111,7 @@ func prepareSQLiteNftablesColumns(db *gorm.DB) error {
 
 // ─── Migration ───────────────────────────────────────────────────────
 
-const currentSchemaVersion = 8
+const currentSchemaVersion = 9
 
 var ensurePostgresIDDefaultsFn = ensurePostgresIDDefaults
 var migrateViteConfigValueColumnTypeFn = migrateViteConfigValueColumnType
@@ -202,6 +202,12 @@ func migrateSchema(db *gorm.DB) error {
 
 	if ver < 8 {
 		if err := migrateTunnelProtocolToElyraXFn(db); err != nil {
+			return err
+		}
+	}
+
+	if ver < 9 {
+		if err := migrateTunnelTransportAdaptiveFn(db); err != nil {
 			return err
 		}
 	}
@@ -661,3 +667,22 @@ func migrateTunnelProtocolToElyraX(db *gorm.DB) error {
 }
 
 var migrateTunnelProtocolToElyraXFn = migrateTunnelProtocolToElyraX
+
+// migrateTunnelTransportAdaptive flips legacy default transports (tcp,
+// which used to be the create-time default) to the new adaptive default.
+// Explicit "kcp" choices are preserved.
+func migrateTunnelTransportAdaptive(db *gorm.DB) error {
+	err := db.Model(&model.Tunnel{}).
+		Where("transport IN ?", []string{"tcp", ""}).
+		Update("transport", "adaptive").Error
+	if err == nil {
+		return nil
+	}
+	msg := strings.ToLower(err.Error())
+	if strings.Contains(msg, "no such table") || (strings.Contains(msg, "relation") && strings.Contains(msg, "does not exist")) {
+		return nil
+	}
+	return err
+}
+
+var migrateTunnelTransportAdaptiveFn = migrateTunnelTransportAdaptive

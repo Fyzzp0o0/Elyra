@@ -319,7 +319,7 @@ type Tunnel struct {
 	TrafficRatio float64 `gorm:"column:traffic_ratio;not null;default:1.0"`
 	Type         int     `gorm:"not null"`
 	Protocol     string  `gorm:"type:varchar(10);not null;default:'tls'"`
-	// Transport 是链路传输:tcp(默认)或 kcp(UDP/KCP 数据面)。
+	// Transport 是链路传输:adaptive(默认,竞速+质量切换)/tcp/kcp。
 	Transport       string         `gorm:"type:varchar(10);not null;default:'tcp'"`
 	Flow            int64          `gorm:"not null"`
 	CreatedTime     int64          `gorm:"column:created_time;not null"`
