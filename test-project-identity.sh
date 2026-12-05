@@ -41,22 +41,15 @@ test_panel_service_unit_template() (
   grep -Fq "WantedBy=multi-user.target" "$unit"
 )
 
-test_panel_nginx_site() (
+test_panel_env_has_web_dir_and_no_frontend_port() (
   load_script panel_install.sh
   root=$(mktemp -d)
   trap 'rm -rf "$root"' EXIT
-  ELYRA_NGINX_DIR="$root"
-  DEPLOY_DIR="/opt/elyra-panel"
-  write_nginx_site 6365 6366
-  conf="$root/elyra-panel"
-  [[ -f "$conf" ]]
-  grep -Fq "listen 6366" "$conf"
-  grep -Fq "root /opt/elyra-panel/web" "$conf"
-  grep -Fq "proxy_pass http://127.0.0.1:6365/api/v1/" "$conf"
-  grep -Fq "proxy_pass http://127.0.0.1:6365/system-info" "$conf"
-  grep -Fq "location = /status" "$conf"
-  grep -Fq "client_max_body_size 33m" "$conf"
-  grep -Fq 'proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;' "$conf"
+  DEPLOY_DIR="$root"
+  write_panel_env sqlite 6365 5.6.1
+  grep -Fq "PANEL_WEB_DIR=$root/web" "$root/.env"
+  grep -Fq "SERVER_ADDR=:6365" "$root/.env"
+  ! grep -Fq "FRONTEND_PORT" "$root/.env" || fail "FRONTEND_PORT 应已移除"
 )
 
 test_panel_default_repo_points_to_elyra() (
@@ -64,7 +57,7 @@ test_panel_default_repo_points_to_elyra() (
   [[ "$REPO" == "Fyzzp0o0/Elyra" ]] || fail "REPO 应指向 Fyzzp0o0/Elyra,实际: $REPO"
 )
 
-for test_fn in   test_version_precedence   test_panel_service_unit_template   test_panel_nginx_site   test_panel_default_repo_points_to_elyra; do
+for test_fn in test_version_precedence test_panel_service_unit_template test_panel_env_has_web_dir_and_no_frontend_port test_panel_default_repo_points_to_elyra; do
   if $test_fn; then
     echo "PASS: $test_fn"
   else

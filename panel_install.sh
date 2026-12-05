@@ -254,6 +254,30 @@ ensure_apt_packages() {
   done
 }
 
+write_systemd_unit() {
+  cat > "${ELYRA_SYSTEMD_DIR:-/etc/systemd/system}/${PANEL_SERVICE}.service" <<UNITEOF
+[Unit]
+Description=Elyra Panel (backend)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=${DEPLOY_DIR}/bin/paneld
+EnvironmentFile=${DEPLOY_DIR}/.env
+WorkingDirectory=${DEPLOY_DIR}
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+KillMode=mixed
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
+UNITEOF
+  systemctl daemon-reload
+}
+
 # 写入 .env
 write_panel_env() {
   local db_type="$1" backend_port="$2" version="$3"
