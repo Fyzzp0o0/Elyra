@@ -5,6 +5,7 @@ import type {
 } from "@/api/types";
 
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { rotateTunnelSecret } from "@/api";
 import toast from "react-hot-toast";
 import {
   DndContext,
@@ -445,6 +446,25 @@ export default function TunnelPage({
   };
 
   // 删除隧道
+  const handleRotateSecret = async (tunnel: Tunnel) => {
+    if (
+      !window.confirm(
+        `确定轮换「${tunnel.name}」的密钥吗？\n\n新密钥将下发到链路全部节点;现有连接用旧密钥跑完,新连接自动使用新密钥,无需重启。`,
+      )
+    )
+      return;
+    try {
+      const res = await rotateTunnelSecret(tunnel.id);
+      if (res.code === 0) {
+        toast.success("密钥已轮换并重新下发");
+      } else {
+        toast.error(res.msg || "轮换失败");
+      }
+    } catch {
+      toast.error("网络错误，请重试");
+    }
+  };
+
   const handleDelete = async (tunnel: Tunnel) => {
     setTunnelToDelete(tunnel);
     setDeleteModalOpen(true);
@@ -2026,6 +2046,11 @@ export default function TunnelPage({
                   key: "diagnose",
                   label: tr("诊断"),
                   onPress: () => handleDiagnose(sheetTunnel),
+                },
+                {
+                  key: "rotate-secret",
+                  label: tr("轮换密钥"),
+                  onPress: () => handleRotateSecret(sheetTunnel),
                 },
                 {
                   key: "delete",

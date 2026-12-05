@@ -428,6 +428,8 @@ export const diagnoseTunnel = (tunnelId: number) =>
 export const updateTunnelOrder = (data: {
   tunnels: Array<{ id: number; inx: number }>;
 }) => Network.post("/tunnel/update-order", data);
+export const rotateTunnelSecret = (id: number) =>
+  Network.post("/tunnel/rotate-secret", { id });
 
 export const batchAssignUserTunnel = (data: {
   userId: number;
