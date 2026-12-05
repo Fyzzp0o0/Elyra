@@ -369,8 +369,6 @@ server {
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_read_timeout 300s;
         proxy_send_timeout 300s;
-        proxy_read_timeout 300s;
-        proxy_send_timeout 300s;
         proxy_pass http://127.0.0.1:${backend_port}/api/v1/;
     }
 
