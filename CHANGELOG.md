@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.6.0(2026-12-06)
+- 端口转发类型完整剥离:
+  - 前端:类型下拉/转发引擎/类型筛选/分组/徽标/诊断分支删除,
+    表单恒「隧道转发」
+  - 后端:realm 引擎整套、engine 列、type==1 分支、分享端口
+    能力(federation + PeerShareRuntime forward 角色)、
+    nftables 模式(校验/流量采集/SSH 下发)全部删除
+  - 迁移 v10:type=1 隧道级联清理、realm 内核行删除、
+    forward_mode 归一化 agent
+- Agent:realm 适配与 nftables 支持删除(agent-v5.6.0)
+
 ## 5.5.0(2026-12-06)
 - ElyraX 完全体:
   - 隧道密钥轮换(手动按钮,新密钥全链下发零断流)
