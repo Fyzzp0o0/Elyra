@@ -1140,9 +1140,8 @@ export default function NodePage({
           p.stage === "installing" &&
           node &&
           node.connectionStatus === "online" &&
-          node.version &&
-          version &&
-          (node.version === version ||
+          (!version || !node.version ||
+            node.version === version ||
             node.version.replace(/^v/, "") === version.replace(/^v/, ""))
         ) {
           return true;
@@ -1160,6 +1159,13 @@ export default function NodePage({
           ? { ...prev, status: { ...prev.status, [id]: "upgrading" } }
           : prev,
       );
+      // 清除旧进度,避免上一次的失败信息让本轮立即误判失败
+      setUpgradeProgress((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      delete upgradeProgressRef.current[id];
       try {
         const res = await upgradeNode(id, version, releaseChannel);
         if (res.code !== 0) {
