@@ -97,7 +97,7 @@ func TestSecureChainConfigMetadata(t *testing.T) {
 		t.Fatalf("dialer missing %s: %+v", tunnelMetadataRuleIDKey, dialer)
 	}
 
-	services := buildTunnelChainServiceConfig(7, targets[0], nodes[2], 1, "secret-hex")
+	services := buildTunnelChainServiceConfig(7, targets[0], nodes[2], 1, "secret-hex", "tcp", false, "off")
 	svc := services[0]
 	handlerCfg := svc["handler"].(map[string]interface{})
 	if handlerCfg["metadata"].(map[string]interface{})[tunnelMetadataSecretKey] != "secret-hex" {
