@@ -112,7 +112,7 @@ const isValidProbeTargetHost = (host: string) => {
 export const createTunnelFormDefaults = () => {
   return {
     name: "",
-    type: 1,
+    type: 2,
     inNodeId: [],
     outNodeId: [],
     chainNodes: [],

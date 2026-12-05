@@ -13,7 +13,6 @@ import {
 import { Chip } from "@/shadcn-bridge/heroui/chip";
 import { Divider } from "@/shadcn-bridge/heroui/divider";
 import { Accordion, AccordionItem } from "@/shadcn-bridge/heroui/accordion";
-import { getTunnelForwardMode } from "@/pages/tunnel/helpers";
 import { ChainTunnel, Node, TunnelForm } from "@/pages/tunnel/types";
 
 export interface TunnelFormModalProps {
@@ -51,7 +50,7 @@ export function TunnelFormModal({
   getCommonIpOptions,
   getSelectedChainNodeIds,
   handleSubmit,
-  handleTypeChange,
+  handleTypeChange: _handleTypeChange,
   isEdit,
   mergeOrderedNodes,
   modalOpen,
@@ -105,63 +104,18 @@ export function TunnelFormModal({
                 />
 
                 <Select
-                  description={isEdit ? "编辑时无法修改隧道类型" : undefined}
-                  errorMessage={errors.type}
-                  isDisabled={isEdit}
-                  isInvalid={!!errors.type}
-                  label="隧道类型"
-                  placeholder="请选择隧道类型"
-                  selectedKeys={[form.type.toString()]}
-                  variant="bordered"
-                  onSelectionChange={(keys) => {
-                    const selectedKey = Array.from(keys)[0] as string;
-
-                    if (selectedKey) {
-                      handleTypeChange(parseInt(selectedKey));
-                    }
+                  classNames={{
+                    label: "text-xs",
+                    value: "text-sm",
+                    trigger: "opacity-100 data-[disabled=true]:opacity-100",
                   }}
+                  isDisabled
+                  label="隧道类型"
+                  selectedKeys={["2"]}
+                  variant="bordered"
                 >
-                  <SelectItem key="1">端口转发</SelectItem>
                   <SelectItem key="2">隧道转发</SelectItem>
                 </Select>
-
-                {form.type === 1 &&
-                  (getTunnelForwardMode(form.inNodeId, nodes) === "nftables" ? (
-                    <p className="text-small text-default-500">
-                      入口是 nftables 服务器，由 nftables
-                      转发（在服务器的转发模式里设置）
-                    </p>
-                  ) : (
-                    <Select
-                      description={
-                        form.engine === "realm"
-                          ? "入口服务器自动安装 realm 运行这条隧道的转发；不支持限速和连接数限制，服务器 agent 需 3.3.26 及以上"
-                          : "服务器 agent 直接转发，支持限速和连接数限制"
-                      }
-                      label="转发引擎"
-                      selectedKeys={[
-                        form.engine === "realm" ? "realm" : "agent",
-                      ]}
-                      variant="bordered"
-                      onSelectionChange={(keys) => {
-                        const selectedKey = Array.from(keys)[0] as string;
-
-                        if (selectedKey) {
-                          setForm((prev) => ({
-                            ...prev,
-                            engine: selectedKey === "realm" ? "realm" : "",
-                          }));
-                        }
-                      }}
-                    >
-                      <SelectItem key="agent">
-                        面板转发（默认，功能最全）
-                      </SelectItem>
-                      <SelectItem key="realm">
-                        realm（占用低，不支持限速）
-                      </SelectItem>
-                    </Select>
-                  ))}
 
                 <Divider />
                 <h3 className="text-lg font-semibold">入口配置</h3>
