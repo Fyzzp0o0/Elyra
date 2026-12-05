@@ -2779,16 +2779,17 @@ export default function NodePage({
                       ? tr("升级中…")
                       : tr("等待中");
               return (
-                <span
+                <button
                   key={nid}
-                  className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${tone}`}
+                  type="button"
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${tone}`}
                   title={tr("点击查看升级日志")}
                   onClick={() => setUpgradeLogNode(nid)}
                 >
                   {label}
                   <span className="opacity-70">·</span>
                   {text}
-                </span>
+                </button>
               );
             })}
           </div>
