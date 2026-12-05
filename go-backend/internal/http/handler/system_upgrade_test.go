@@ -52,7 +52,7 @@ func setupUpgradeTestEnv(t *testing.T, dir string) (binaryPath, envPath, webPath
 func fakeSystemdEnvironment(t *testing.T, dir string) {
 	t.Helper()
 	t.Setenv(panelDeployDirEnv, dir)
-	t.Setenv(panelServiceUnitEnv, "elyra-panel")
+	t.Setenv(panelServiceUnitEnv, "Elyra-Panel")
 	originalRoot := systemUpgradeIsRoot
 	systemUpgradeIsRoot = func() bool { return true }
 	t.Cleanup(func() { systemUpgradeIsRoot = originalRoot })
@@ -74,14 +74,14 @@ func TestCapabilityPassesForSystemdDeployment(t *testing.T) {
 	if capability.DeployDir != dir {
 		t.Fatalf("capability.DeployDir = %q, want %q", capability.DeployDir, dir)
 	}
-	if capability.ServiceUnit != "elyra-panel" {
-		t.Fatalf("capability.ServiceUnit = %q, want elyra-panel", capability.ServiceUnit)
+	if capability.ServiceUnit != "Elyra-Panel" {
+		t.Fatalf("capability.ServiceUnit = %q, want Elyra-Panel", capability.ServiceUnit)
 	}
 }
 
 func TestCapabilityFailsWithoutSystemdDeployment(t *testing.T) {
 	t.Setenv(panelDeployDirEnv, t.TempDir())
-	t.Setenv(panelServiceUnitEnv, "elyra-panel")
+	t.Setenv(panelServiceUnitEnv, "Elyra-Panel")
 	// No bin/paneld, no .env, no web, not root: every probe must fail.
 	originalRoot := systemUpgradeIsRoot
 	systemUpgradeIsRoot = func() bool { return false }
@@ -108,7 +108,7 @@ func TestValidateServiceUnitName(t *testing.T) {
 			t.Fatalf("validateServiceUnitName(%q) = nil, want error", value)
 		}
 	}
-	for _, value := range []string{"elyra-panel", "flux-panel-backend", "elyra_panel@1"} {
+	for _, value := range []string{"Elyra-Panel", "flux-panel-backend", "elyra_panel@1"} {
 		if err := validateServiceUnitName(value); err != nil {
 			t.Fatalf("validateServiceUnitName(%q) = %v, want nil", value, err)
 		}
@@ -121,7 +121,7 @@ func TestValidateDeployDir(t *testing.T) {
 			t.Fatalf("validateDeployDir(%q) = nil, want error", value)
 		}
 	}
-	for _, value := range []string{"/opt/elyra-panel", "/opt/evil-panel", "/root/panel-1"} {
+	for _, value := range []string{"/opt/Elyra-Panel", "/opt/evil-panel", "/root/panel-1"} {
 		if err := validateDeployDir(value); err != nil {
 			t.Fatalf("validateDeployDir(%q) = %v, want nil", value, err)
 		}
@@ -494,7 +494,7 @@ func TestSystemUpgradeFailsFastBeforeMutatingFiles(t *testing.T) {
 	dir := t.TempDir()
 	binaryPath, envPath, _ := setupUpgradeTestEnv(t, dir)
 	t.Setenv(panelDeployDirEnv, dir)
-	t.Setenv(panelServiceUnitEnv, "elyra-panel")
+	t.Setenv(panelServiceUnitEnv, "Elyra-Panel")
 	// Not root and no systemd: capability must fail before anything is touched.
 	originalRoot := systemUpgradeIsRoot
 	systemUpgradeIsRoot = func() bool { return false }
@@ -681,13 +681,13 @@ func TestSystemUpgradeFullFlowWritesNewFilesAndStartsHelper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile(upgrade.sh) error = %v", err)
 	}
-	if !strings.Contains(string(script), `SERVICE="elyra-panel"`) {
+	if !strings.Contains(string(script), `SERVICE="Elyra-Panel"`) {
 		t.Fatalf("upgrade.sh missing service name: %q", string(script))
 	}
 	if startedScript != filepath.Join(dir, "upgrade.sh") {
 		t.Fatalf("helper started with %q, want %q", startedScript, filepath.Join(dir, "upgrade.sh"))
 	}
-	if !strings.HasPrefix(startedUnit, "elyra-panel-upgrade-") {
+	if !strings.HasPrefix(startedUnit, "Elyra-Panel-upgrade-") {
 		t.Fatalf("helper unit = %q", startedUnit)
 	}
 }
