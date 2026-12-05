@@ -743,7 +743,7 @@ export default function TunnelPage({
 
       const data = {
         ...form,
-        shell: form.shell === "reality" ? "reality" : "off",
+        shell: (form.shell === "reality" ? "reality" : "off") as "off" | "reality",
         forwardMode: getTunnelForwardMode(form.inNodeId, nodes),
         inIp: inIpString,
         outNodeId: cleanedOutNodeId,
