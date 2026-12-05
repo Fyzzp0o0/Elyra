@@ -62,9 +62,36 @@ jobs:
             fi
           fi
 
+  verify-backend:
+    name: Verify Backend (vet + full tests)
+    needs: check-version
+    if: needs.check-version.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.25'
+      - name: Cache Go dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-backend-${{ hashFiles('go-backend/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-backend-
+      - name: Vet
+        working-directory: ./go-backend
+        run: go vet ./...
+      - name: Test
+        working-directory: ./go-backend
+        run: go test -count=1 ./...
+
   build-panel-binaries:
     name: Build Panel Backend Binaries (with status theme)
-    needs: check-version
+    needs: [check-version, verify-backend]
     if: needs.check-version.outputs.should_build == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -180,7 +207,7 @@ jobs:
 
   create-release:
     name: Create Release (Tag Only)
-    needs: [check-version, build-panel-binaries, build-frontend-dist]
+    needs: [check-version, verify-backend, build-panel-binaries, build-frontend-dist]
     if: needs.check-version.outputs.is_tag == 'true'
     runs-on: ubuntu-latest
     permissions:
