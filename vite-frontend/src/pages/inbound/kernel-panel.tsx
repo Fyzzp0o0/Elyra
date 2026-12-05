@@ -10,7 +10,6 @@ import toast from "react-hot-toast";
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeftRight,
   Check,
   Copy,
   Cpu,
@@ -99,8 +98,7 @@ function shortVersion(v: string): string {
   return m ? m[0] : v;
 }
 
-function kernelIcon(type: string, isRelay?: boolean) {
-  if (isRelay) return ArrowLeftRight;
+function kernelIcon(type: string) {
   if (type === "singbox") return Layers;
   if (type === "snell") return Zap;
   if (type === "mieru") return Shield;
@@ -173,9 +171,7 @@ export function KernelPanel({
   const kernelName = (type: string) => {
     const info = capsByType.get(type);
 
-    return info?.relay
-      ? `${info.name}（${t("转发引擎")}）`
-      : (info?.name ?? type);
+    return info?.name ?? type;
   };
 
   const openInstall = (nodeId?: number, kernelType = "xray") => {
@@ -381,8 +377,6 @@ export function KernelPanel({
   const sheetKernel = kernels.find((k) => k.id === sheetFor) ?? null;
 
   const renderKernelRow = (k: KernelApiItem) => {
-    const info = capsByType.get(k.kernelType);
-    const isRelay = Boolean(info?.relay);
     const st = KERNEL_STATUS[k.status] ?? {
       label: k.status,
       color: "default" as const,
@@ -391,7 +385,7 @@ export function KernelPanel({
     const statusColor = isPendingSync ? "warning" : st.color;
     const statusLabel = isPendingSync ? t("待同步") : t(st.label);
     const badge = STATUS_BADGE[statusColor] ?? STATUS_BADGE.default;
-    const Icon = kernelIcon(k.kernelType, isRelay);
+    const Icon = kernelIcon(k.kernelType);
     const version = k.installedVersion
       ? shortVersion(k.installedVersion)
       : k.version;
@@ -422,11 +416,6 @@ export function KernelPanel({
                 <span className="truncate text-sm font-semibold text-foreground">
                   {kernelBaseName(k.kernelType)}
                 </span>
-                {isRelay && (
-                  <span className="rounded-md bg-default-100 px-1.5 py-0.5 text-[10px] font-medium text-default-500">
-                    {t("转发引擎")}
-                  </span>
-                )}
                 {version && (
                   <span className="rounded-md bg-default-100/80 px-1.5 py-0.5 font-mono text-[11px] text-default-600 dark:bg-default-100/60 dark:text-default-400">
                     {version.startsWith("v") ? version : `v${version}`}
@@ -441,9 +430,7 @@ export function KernelPanel({
                   {statusLabel}
                 </span>
                 <span className="text-default-400 tabular-nums">
-                  {isRelay && k.inboundCount === 0
-                    ? t("系统转发")
-                    : t("{count} 个入站", { count: k.inboundCount })}
+                  {t("{count} 个入站", { count: k.inboundCount })}
                 </span>
               </div>
             </div>
@@ -740,20 +727,12 @@ export function KernelPanel({
                   label: t("日志"),
                   onPress: () => openLogs(sheetKernel),
                 },
-                // realm's version follows the panel.
-                ...(capsByType.get(sheetKernel.kernelType)?.relay
-                  ? []
-                  : [
-                      {
-                        key: "upgrade",
-                        label: t("换版本"),
-                        onPress: () =>
-                          openInstall(
-                            sheetKernel.nodeId,
-                            sheetKernel.kernelType,
-                          ),
-                      },
-                    ]),
+                {
+                  key: "upgrade",
+                  label: t("换版本"),
+                  onPress: () =>
+                    openInstall(sheetKernel.nodeId, sheetKernel.kernelType),
+                },
                 {
                   key: "remove",
                   label: t("卸载"),
@@ -869,7 +848,6 @@ export function KernelPanel({
                     }
                   >
                     {(caps?.kernels ?? [])
-                      .filter((k) => !k.relay)
                       .map((k) => (
                         <SelectItem
                           key={k.type}

@@ -127,7 +127,7 @@ export function InboundFormModal({
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const implementedKernels = useMemo(
-    () => (caps?.kernels ?? []).filter((k) => k.implemented && !k.relay),
+    () => (caps?.kernels ?? []).filter((k) => k.implemented),
     [caps],
   );
   const kernelInfo = caps?.kernels.find((k) => k.type === form.kernelType);
