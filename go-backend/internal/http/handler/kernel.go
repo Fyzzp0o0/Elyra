@@ -339,7 +339,7 @@ func (h *Handler) kernelInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	info, ok := kernel.Lookup(req.KernelType)
-	if !ok || !info.Implemented || info.Relay {
+	if !ok || !info.Implemented {
 		response.WriteJSON(w, response.ErrDefault("暂不支持该内核"))
 		return
 	}
@@ -1539,9 +1539,6 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 	if !ok || !info.Implemented {
 		return nil, "", fmt.Errorf("暂不支持内核 %s", k.KernelType)
 	}
-	if info.Relay {
-		return h.buildRealmApplyPayload(k, info, realmOverride)
-	}
 	rows, err := h.repo.ListNodeInboundsByKernel(k.ID)
 	if err != nil {
 		return nil, "", err
@@ -2087,12 +2084,7 @@ func (h *Handler) pollNodeKernels(nodeID int64, evenIfNone bool) {
 		return
 	}
 	samples := make([]repo.InboundCounterSample, 0, len(status.Counters))
-	var realmCounters []agentKernelCounter
 	for _, c := range status.Counters {
-		if _, ok := kernel.RealmForwardID(c.InboundID); ok {
-			realmCounters = append(realmCounters, c)
-			continue
-		}
 		samples = append(samples, repo.InboundCounterSample{
 			InboundID: c.InboundID,
 			Protocol:  c.Proto,
@@ -2113,9 +2105,7 @@ func (h *Handler) pollNodeKernels(nodeID int64, evenIfNone bool) {
 		if err := tx.ApplyInboundCounterSamples(samples, now); err != nil {
 			return err
 		}
-		var err error
-		batch, err = (&Handler{repo: tx}).applyRealmCountersTx(nodeID, status.Epoch, realmCounters, time.UnixMilli(now))
-		return err
+		return nil
 	})
 	if err != nil {
 		log.Printf("kernel traffic apply failed node_id=%d err=%v", nodeID, err)

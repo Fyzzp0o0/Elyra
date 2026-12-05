@@ -378,9 +378,6 @@ func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRe
 	}
 	if err := h.syncForwardServices(created, "UpdateService", true); err != nil {
 		_ = h.deleteForwardByID(forwardID)
-		if tunnelIsRealm(tunnel) && len(entryNodes) > 1 {
-			_, _ = h.syncRealmNodes(entryNodes, nil)
-		}
 		return 0, err
 	}
 	return forwardID, nil

@@ -101,7 +101,6 @@ type Info struct {
 	Download  *Download `json:"-"`
 	// Relay kernels run forwards, not inbounds: the panel installs them
 	// itself for realm-engine tunnels.
-	Relay bool `json:"relay,omitempty"`
 }
 
 var xrayDownload = &Download{
@@ -295,16 +294,6 @@ var catalog = []Info{
 				{Type: TransportUDP, Securities: []string{SecurityNone}},
 			}},
 		},
-	},
-	{
-		Type:        TypeRealm,
-		Name:        "realm",
-		Implemented: true,
-		CertModes:   []string{},
-		Download:    realmDownload,
-		Versions:    []string{RealmVersion},
-		Protocols:   []ProtocolCap{},
-		Relay:       true,
 	},
 }
 

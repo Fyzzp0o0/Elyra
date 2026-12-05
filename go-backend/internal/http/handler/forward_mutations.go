@@ -139,9 +139,6 @@ func (h *Handler) forwardCreate(w http.ResponseWriter, r *http.Request) {
 	syncWarnings, err := h.syncForwardServicesWithWarnings(createdForward, "UpdateService", true)
 	if err != nil {
 		_ = h.deleteForwardByID(forwardID)
-		if tunnelIsRealm(tunnel) && len(entryNodes) > 1 {
-			_, _ = h.syncRealmNodes(entryNodes, nil)
-		}
 		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
@@ -432,15 +429,9 @@ func (h *Handler) forwardForceDelete(w http.ResponseWriter, r *http.Request) {
 
 	// Force delete: remove DB record without touching node services.
 	// This is used when nodes are offline or service deletion fails.
-	oldPorts, _ := h.listForwardPorts(id)
 	if err := h.deleteForwardByID(id); err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
-	}
-	if tunnel, err := h.getTunnelRecord(forward.TunnelID); err == nil && tunnelIsRealm(tunnel) {
-		// realm renders from the database: the forward drops out on the
-		// next apply, now or when the node reconnects.
-		_, _ = h.syncRealmNodes(forwardPortNodeIDs(oldPorts), nil)
 	}
 	_ = h.repo.DeleteNftRuleBindingsByForward(id)
 	if nftMode, entryNodeIDs, modeErr := h.tunnelUsesNftables(forward.TunnelID); modeErr == nil && nftMode && len(entryNodeIDs) > 0 {
