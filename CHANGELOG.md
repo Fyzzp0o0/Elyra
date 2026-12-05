@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.5.0(2026-12-06)
+- ElyraX 完全体:
+  - 隧道密钥轮换(手动按钮,新密钥全链下发零断流)
+  - KCP FEC 自适应(2+1 冗余,丢包记忆驱动建连决策)
+  - P4 轻档特征层:包长填充 + 恒速整形(表单开关,每跳生效)
+  - P4 重档特征层:Reality 借壳(表单开关;节点 sing-box 注入
+    Reality 入站/出站 + GOST 回环重绑)
+  - 多路复用评估:relay 层已覆盖,不重复实现
+- 修复:重建运行时 transport=adaptive 被降级为 tcp
+
 ## 5.4.0(2026-12-05)
 - **ElyraX 协议完全替换 Secure/SecureX**:Noise IKpsk2 握手(X25519+
   前向保密)、ChaCha20-Poly1305 数据面、计数器防重放滑窗、
