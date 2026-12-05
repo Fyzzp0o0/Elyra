@@ -64,7 +64,7 @@ func main() {
 
 // enablePasswordLogin turns password login back on, for an admin locked out
 // after turning it off (e.g. GitHub unreachable):
-// /opt/elyra-panel/bin/paneld enable-password-login
+// /opt/Elyra-Panel/bin/paneld enable-password-login
 func enablePasswordLogin(cfg config.Config) {
 	r, err := app.OpenRepository(cfg)
 	if err != nil {

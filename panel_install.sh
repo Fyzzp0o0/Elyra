@@ -13,8 +13,9 @@ PINNED_VERSION=""
 # 镜像加速配置（可由面板传入或交互式询问）
 PROXY_ENABLED="${PROXY_ENABLED:-}"
 PROXY_URL="${PROXY_URL:-}"
-DEFAULT_PANEL_DEPLOY_DIR="/opt/elyra-panel"
-PANEL_SERVICE="${ELYRA_PANEL_SERVICE:-elyra-panel}"
+DEFAULT_PANEL_DEPLOY_DIR="/opt/Elyra-Panel"
+PANEL_SERVICE="${ELYRA_PANEL_SERVICE:-Elyra-Panel}"
+GUARDD_SERVICE="${ELYRA_GUARDD_SERVICE:-Elyra-Guardd}"
 PANEL_SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 
 # GitHub 加速
@@ -278,6 +279,101 @@ UNITEOF
   systemctl daemon-reload
 }
 
+write_guardd_unit() {
+  cat > "${ELYRA_SYSTEMD_DIR:-/etc/systemd/system}/${GUARDD_SERVICE}.service" <<UNITEOF
+[Unit]
+Description=Elyra Upgrade Guardian
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=${DEPLOY_DIR}/bin/guardd
+EnvironmentFile=${DEPLOY_DIR}/.env
+Environment=PANEL_DEPLOY_DIR=${DEPLOY_DIR}
+Environment=PANEL_SERVICE=${PANEL_SERVICE}
+Environment=HEALTH_URL=http://127.0.0.1:${BACKEND_PORT}/flow/test
+RuntimeDirectory=elyra-guard
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=15
+KillMode=mixed
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
+UNITEOF
+  systemctl daemon-reload
+}
+
+stage_panel_files() {
+  local version="$1" arch="$2"
+  local tmp
+  tmp="$(mktemp -d)"
+
+  # 更新路径不会走 prepare_panel_dirs,这里自建临时前端目录。
+  rm -rf "$DEPLOY_DIR/web.new"
+  mkdir -p "$DEPLOY_DIR/web.new"
+
+  download_and_verify "$version" "paneld-linux-${arch}" "$tmp/paneld"
+  chmod 0755 "$tmp/paneld"
+  if download_and_verify "$version" "guardd-linux-${arch}" "$tmp/guardd" 2>/dev/null; then
+    chmod 0755 "$tmp/guardd"
+    install -m 755 "$tmp/guardd" "$DEPLOY_DIR/bin/guardd"
+    HAS_GUARDD=1
+  else
+    HAS_GUARDD=0
+  fi
+  download_and_verify "$version" "elyra-frontend.tar.gz" "$tmp/frontend.tar.gz"
+  tar -xzf "$tmp/frontend.tar.gz" -C "$DEPLOY_DIR/web.new"
+  if [[ ! -f "$DEPLOY_DIR/web.new/index.html" ]]; then
+    echo "❌ 前端包内容无效（缺少 index.html）" >&2
+    rm -rf "$tmp"
+    exit 1
+  fi
+
+  mv "$tmp/paneld" "$DEPLOY_DIR/bin/paneld"
+  chmod 0755 "$DEPLOY_DIR/bin/paneld"
+  chown root:root "$DEPLOY_DIR/bin/paneld"
+
+  # 切换前端目录（tar 解压出的文件属主来自打包机，统一归 root）
+  rm -rf "$DEPLOY_DIR/web"
+  mv "$DEPLOY_DIR/web.new" "$DEPLOY_DIR/web"
+  chown -R root:root "$DEPLOY_DIR/web"
+
+  rm -rf "$tmp"
+}
+
+prepare_panel_dirs() {
+  mkdir -p "$DEPLOY_DIR"/{bin,web,data,logs,backups}
+  rm -rf "$DEPLOY_DIR/web.new" "$DEPLOY_DIR/web.upgrade.old"
+  mkdir -p "$DEPLOY_DIR/web.new"
+}
+
+prepare_postgres() {
+  local db_user db_pass db_name
+  db_user="${POSTGRES_USER:-elyra_panel}"
+  db_pass="${POSTGRES_PASSWORD:-$(generate_random 24)}"
+  db_name="${POSTGRES_DB:-elyra_panel}"
+
+  if ! command -v psql >/dev/null 2>&1; then
+    echo "📦 安装 PostgreSQL ..."
+    DEBIAN_FRONTEND=noninteractive apt-get update -qq
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql postgresql-client
+  fi
+  systemctl enable --now postgresql 2>/dev/null || service postgresql start
+
+  # 创建角色与数据库（幂等）
+  sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='${db_user}'" | grep -q 1 ||
+    sudo -u postgres psql -c "CREATE USER ${db_user} WITH PASSWORD '${db_pass}';"
+  sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='${db_name}'" | grep -q 1 ||
+    sudo -u postgres createdb -O "${db_user}" "${db_name}"
+
+  POSTGRES_DB="$db_name"
+  POSTGRES_USER="$db_user"
+  POSTGRES_PASSWORD="$db_pass"
+  DATABASE_URL="postgres://${db_user}:${db_pass}@127.0.0.1:5432/${db_name}?sslmode=disable"
+}
+
 # 写入 .env
 write_panel_env() {
   local db_type="$1" backend_port="$2" version="$3"
@@ -386,8 +482,8 @@ install_panel() {
   write_systemd_unit
   if [[ "${HAS_GUARDD:-0}" == "1" ]] || [[ -x "$DEPLOY_DIR/bin/guardd" ]]; then
     write_guardd_unit
-    systemctl enable elyra-guardd 2>/dev/null || true
-    systemctl restart elyra-guardd 2>/dev/null || true
+    systemctl enable "$GUARDD_SERVICE" 2>/dev/null || true
+    systemctl restart "$GUARDD_SERVICE" 2>/dev/null || true
   fi
   systemctl enable "$PANEL_SERVICE" 2>/dev/null || true
   systemctl restart "$PANEL_SERVICE"

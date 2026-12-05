@@ -292,7 +292,7 @@ const CONFIG_ITEMS: ConfigItem[] = [
     key: "admin_password_login_disabled",
     label: "禁止密码登录",
     description:
-      "登录页不再显示账号密码，只能用 GitHub 或通行证密钥登录，密码泄露也进不来。需先在个人资料页绑定 GitHub。被锁在外面时，在面板服务器执行 /opt/elyra-panel/bin/paneld enable-password-login 重新开启",
+      "登录页不再显示账号密码，只能用 GitHub 或通行证密钥登录，密码泄露也进不来。需先在个人资料页绑定 GitHub。被锁在外面时，在面板服务器执行 /opt/Elyra-Panel/bin/paneld enable-password-login 重新开启",
     type: "switch",
     dependsOn: "github_login_enabled",
     dependsValue: "true",
@@ -881,7 +881,7 @@ export default function ConfigPage() {
           if (Date.now() - startedAt > 150_000) {
             stopUpgradePolling();
             setUpgradeProgressError(
-              "面板已恢复但未检测到目标版本。请刷新页面确认版本号,必要时检查 systemctl status elyra-panel",
+              "面板已恢复但未检测到目标版本。请刷新页面确认版本号,必要时检查 systemctl status Elyra-Panel",
             );
             return;
           }

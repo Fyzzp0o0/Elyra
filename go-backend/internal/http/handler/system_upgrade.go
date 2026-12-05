@@ -26,8 +26,8 @@ import (
 const (
 	panelDeployDirEnv          = "PANEL_DEPLOY_DIR"
 	panelServiceUnitEnv        = "ELYRA_PANEL_SERVICE"
-	defaultPanelDeployDir      = "/opt/elyra-panel"
-	defaultPanelServiceUnit    = "elyra-panel"
+	defaultPanelDeployDir      = "/opt/Elyra-Panel"
+	defaultPanelServiceUnit    = "Elyra-Panel"
 	maxSystemUpgradeAssetBytes = 256 << 20 // binaries and frontend tarballs
 	systemUpgradeMessage       = "升级 helper 已启动，面板服务将短暂重启"
 	systemUpgradeConflictError = "已有面板升级任务执行中"
@@ -1109,7 +1109,7 @@ func (h *Handler) performSystemUpgrade(ctx context.Context, channel, requestedVe
 		return systemUpgradeRunData{}, fmt.Errorf("写入升级脚本失败: %w", err)
 	}
 
-	helperUnit := fmt.Sprintf("elyra-panel-upgrade-%d", time.Now().Unix())
+	helperUnit := fmt.Sprintf("Elyra-Panel-upgrade-%d", time.Now().Unix())
 	startedUnit, err := systemUpgradeStartHelper(ctx, helperUnit, exec.upgradeScriptPath())
 	if err != nil {
 		rollback()

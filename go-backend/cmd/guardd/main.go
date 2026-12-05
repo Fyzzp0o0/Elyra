@@ -31,8 +31,8 @@ import (
 // ─── Config ────────────────────────────────────────────────────────────────
 
 type config struct {
-	deployDir     string        // where the panel lives, e.g. /opt/elyra-panel
-	service       string        // systemd unit name, e.g. elyra-panel
+	deployDir     string        // where the panel lives, e.g. /opt/Elyra-Panel
+	service       string        // systemd unit name, e.g. Elyra-Panel
 	healthURL     string        // must answer 200 when the panel is up
 	healthTimeout time.Duration // how long to wait for health after restart
 	socket        string        // unix socket path
@@ -47,8 +47,8 @@ func loadConfig() config {
 		return def
 	}
 	return config{
-		deployDir:     env("PANEL_DEPLOY_DIR", "/opt/elyra-panel"),
-		service:       env("PANEL_SERVICE", "elyra-panel"),
+		deployDir:     env("PANEL_DEPLOY_DIR", "/opt/Elyra-Panel"),
+		service:       env("PANEL_SERVICE", "Elyra-Panel"),
 		healthURL:     env("HEALTH_URL", "http://127.0.0.1:6365/flow/test"),
 		healthTimeout: 60 * time.Second,
 		socket:        env("GUARD_SOCKET", "/run/elyra-guard/guard.sock"),
@@ -316,7 +316,7 @@ func main() {
 	}
 	_ = os.Chmod(cfg.socket, 0o660)
 
-	log.Printf("elyra-guardd 就绪: deploy=%s service=%s socket=%s", cfg.deployDir, cfg.service, cfg.socket)
+	log.Printf("Elyra-Guardd 就绪: deploy=%s service=%s socket=%s", cfg.deployDir, cfg.service, cfg.socket)
 	server := &http.Server{Handler: g.handler()}
 	log.Fatal(server.Serve(listener))
 }
