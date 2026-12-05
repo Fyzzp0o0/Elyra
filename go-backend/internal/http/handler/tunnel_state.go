@@ -35,11 +35,16 @@ func (h *Handler) reconstructTunnelState(tunnelID int64) (*tunnelCreateState, er
 		Transport:    transport,
 		Shape:        tunnel.Shape,
 		Shell:        normalizeTunnelShell(tunnel.Shell),
-		InNodes:      make([]tunnelRuntimeNode, 0),
-		ChainHops:    make([][]tunnelRuntimeNode, 0),
-		OutNodes:     make([]tunnelRuntimeNode, 0),
-		Nodes:        make(map[int64]*nodeRecord),
-		NodeIDList:   make([]int64, 0),
+		RealityMaterial: &RealityMaterial{
+			PrivateKey: tunnel.RealityPrivateKey,
+			ShortID:    tunnel.RealityShortID,
+			ServerName: tunnel.RealityServerName,
+		},
+		InNodes:    make([]tunnelRuntimeNode, 0),
+		ChainHops:  make([][]tunnelRuntimeNode, 0),
+		OutNodes:   make([]tunnelRuntimeNode, 0),
+		Nodes:      make(map[int64]*nodeRecord),
+		NodeIDList: make([]int64, 0),
 	}
 
 	inNodes, chainHops, outNodes := splitChainNodeGroups(chainRows)
@@ -127,6 +132,8 @@ type tunnelCreateState struct {
 	Shape bool
 	// Shell is the heavy camouflage shell: "off" | "reality".
 	Shell string
+	// RealityMaterial holds the per-tunnel Reality key material.
+	RealityMaterial *RealityMaterial
 }
 
 func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface{}, tunnelType int, excludeTunnelID int64) (*tunnelCreateState, error) {

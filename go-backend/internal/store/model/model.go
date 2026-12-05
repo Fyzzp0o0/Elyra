@@ -324,16 +324,20 @@ type Tunnel struct {
 	// Shape 开启轻档特征弱化(包长填充 + 恒速整形),每跳生效。
 	Shape bool `gorm:"column:shape;not null;default:false"`
 	// Shell 是重档特征壳:"off" 或 "reality"(VLESS+Reality 借壳)。
-	Shell           string         `gorm:"type:varchar(10);not null;default:'off'"`
-	Flow            int64          `gorm:"not null"`
-	CreatedTime     int64          `gorm:"column:created_time;not null"`
-	UpdatedTime     int64          `gorm:"column:updated_time;not null"`
-	Status          int            `gorm:"not null"`
-	InIP            sql.NullString `gorm:"column:in_ip;type:text"`
-	Inx             int            `gorm:"not null;default:0"`
-	IPPreference    string         `gorm:"column:ip_preference;type:varchar(10);not null;default:''"`
-	ProbeTargetHost string         `gorm:"column:probe_target_host;type:text;not null;default:''"`
-	ProbeTargetPort int            `gorm:"column:probe_target_port;not null;default:0"`
+	Shell string `gorm:"type:varchar(10);not null;default:'off'"`
+	// Reality 壳密钥材料(仅 shell=reality 时使用)。
+	RealityPrivateKey string         `gorm:"type:varchar(255);not null;default:''"`
+	RealityShortID    string         `gorm:"type:varchar(64);not null;default:''"`
+	RealityServerName string         `gorm:"type:varchar(255);not null;default:''"`
+	Flow              int64          `gorm:"not null"`
+	CreatedTime       int64          `gorm:"column:created_time;not null"`
+	UpdatedTime       int64          `gorm:"column:updated_time;not null"`
+	Status            int            `gorm:"not null"`
+	InIP              sql.NullString `gorm:"column:in_ip;type:text"`
+	Inx               int            `gorm:"not null;default:0"`
+	IPPreference      string         `gorm:"column:ip_preference;type:varchar(10);not null;default:''"`
+	ProbeTargetHost   string         `gorm:"column:probe_target_host;type:text;not null;default:''"`
+	ProbeTargetPort   int            `gorm:"column:probe_target_port;not null;default:0"`
 	// Engine runs the tunnel's forwards: "" = the agent's forwarder,
 	// "realm" = realm on the entry nodes (port forward tunnels only).
 	Engine string `gorm:"column:engine;type:varchar(20);not null;default:''"`
@@ -979,19 +983,22 @@ type ForwardRecord struct {
 
 // TunnelRecord is a minimal tunnel view used by control plane.
 type TunnelRecord struct {
-	ID              int64
-	Type            int
-	Status          int
-	Flow            int64
-	TrafficRatio    float64
-	Protocol        string
-	ProbeTargetHost string
-	ProbeTargetPort int
-	Engine          string
-	Secret          string
-	Transport       string
-	Shape           bool
-	Shell           string
+	ID                int64
+	Type              int
+	Status            int
+	Flow              int64
+	TrafficRatio      float64
+	Protocol          string
+	ProbeTargetHost   string
+	ProbeTargetPort   int
+	Engine            string
+	Secret            string
+	Transport         string
+	Shape             bool
+	Shell             string
+	RealityPrivateKey string
+	RealityShortID    string
+	RealityServerName string
 }
 
 type UserQuotaView struct {

@@ -1113,6 +1113,19 @@ func (r *Repository) UpdateTunnelShape(tx *gorm.DB, tunnelID int64, shape bool) 
 		Update("shape", shape).Error
 }
 
+// UpdateTunnelRealityMaterial persists the Reality key material.
+func (r *Repository) UpdateTunnelRealityMaterial(tx *gorm.DB, tunnelID int64, priv, shortID, serverName string) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	return tx.Model(&model.Tunnel{}).Where("id = ?", tunnelID).
+		Updates(map[string]interface{}{
+			"reality_private_key": priv,
+			"reality_short_id":    shortID,
+			"reality_server_name": serverName,
+		}).Error
+}
+
 // UpdateTunnelShell sets the heavy camouflage shell of a tunnel.
 func (r *Repository) UpdateTunnelShell(tx *gorm.DB, tunnelID int64, shell string) error {
 	if r == nil || r.db == nil {
