@@ -8,7 +8,7 @@ interface TunnelFormInput {
   inNodeId: TunnelChainNode[];
   outNodeId?: TunnelChainNode[];
   trafficRatio: number;
-  forwardMode?: "agent" | "nftables";
+  forwardMode?: "agent";
   probeTargetHost?: string;
   probeTargetPort?: number;
 }
@@ -16,7 +16,7 @@ interface TunnelFormInput {
 interface TunnelNodeInput {
   id: number;
   status: number;
-  forwardMode?: "agent" | "nftables";
+  forwardMode?: "agent";
 }
 
 const isValidProbeIPv4 = (host: string) => {

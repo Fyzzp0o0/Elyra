@@ -93,7 +93,7 @@ function UninstallAgentOption({
         同时卸载服务器上的 agent
       </Checkbox>
       <p className="pl-6 text-xs text-default-500">
-        停止并删除 agent、内核和 nftables
+        停止并删除 agent 与内核
         规则，恢复调优前的系统参数。服务器离线时，会在它下次连接面板时卸载。只想把服务器移到另一个面板时请取消勾选。
       </p>
     </div>

@@ -4,11 +4,10 @@ export interface NodeApiItem {
   id: number;
   name: string;
   status: number;
-  forwardMode?: "agent" | "nftables";
+  forwardMode?: "agent";
   sshConfig?: NodeSshConfigApiItem | null;
   inx?: number;
   notifyEvents?: NodeNotifyEvents;
-  /** Why the agent cannot use nftables (no permission, not installed). */
   nftError?: string;
   remark?: string;
   expiryTime?: number;
@@ -25,7 +24,7 @@ export interface TunnelApiItem {
   name: string;
   type: number;
   status: number;
-  forwardMode?: "agent" | "nftables";
+  forwardMode?: "agent";
   flow?: number;
   trafficRatio?: number;
   inIp?: string;
@@ -47,7 +46,7 @@ export interface ForwardApiItem {
   id: number;
   name: string;
   status: number;
-  forwardMode?: "agent" | "nftables";
+  forwardMode?: "agent";
   tunnelName?: string;
   tunnelTrafficRatio?: number;
   inIp?: string;
@@ -221,7 +220,7 @@ export interface NodeMutationPayload {
   id?: number | null;
   name?: string;
   status?: number;
-  forwardMode?: "agent" | "nftables";
+  forwardMode?: "agent";
   sshConfig?: NodeSshConfigMutationPayload | null;
   inx?: number;
   notifyEvents?: NodeNotifyEvents | null;
@@ -292,7 +291,7 @@ export interface TunnelMutationPayload {
   name?: string;
   type?: number;
   status?: number;
-  forwardMode?: "agent" | "nftables";
+  forwardMode?: "agent";
   flow?: number;
   trafficRatio?: number;
   inIp?: string;
@@ -310,7 +309,7 @@ export interface ForwardMutationPayload {
   id?: number;
   name?: string;
   status?: number;
-  forwardMode?: "agent" | "nftables";
+  forwardMode?: "agent";
   tunnelId?: number | null;
   inIp?: string;
   inPort?: number | null;

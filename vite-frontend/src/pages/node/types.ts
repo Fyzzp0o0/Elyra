@@ -56,7 +56,7 @@ export interface Node {
   socks?: number; // 0 关 1 开
   status: number;
   isRemote?: number;
-  forwardMode?: "agent" | "nftables";
+  forwardMode?: "agent";
   sshConfig?: {
     host?: string;
     port?: number;
@@ -110,7 +110,7 @@ export interface NodeForm {
   udpListenAddr: string;
   interfaceName: string;
   extraIPs: string;
-  forwardMode: "agent" | "nftables";
+  forwardMode: "agent";
   sshHost: string;
   sshPort: string;
   sshUsername: string;

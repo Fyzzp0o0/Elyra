@@ -388,7 +388,7 @@ export default function TunnelPage({
     const newErrors = validateTunnelForm(
       {
         ...form,
-        forwardMode: getTunnelForwardMode(form.inNodeId, nodes),
+        forwardMode: getTunnelForwardMode(form.inNodeId, nodes) as "agent",
       },
       nodes,
       isEdit,
@@ -416,7 +416,7 @@ export default function TunnelPage({
       id: tunnel.id,
       name: tunnel.name,
       type: tunnel.type,
-      forwardMode: tunnel.forwardMode === "nftables" ? "nftables" : "agent",
+      forwardMode: "agent" as const,
       inNodeId: tunnel.inNodeId || [],
       outNodeId: tunnel.outNodeId || [],
       chainNodes: tunnel.chainNodes || [],
@@ -740,7 +740,7 @@ export default function TunnelPage({
 
       const data = {
         ...form,
-        forwardMode: getTunnelForwardMode(form.inNodeId, nodes),
+        forwardMode: getTunnelForwardMode(form.inNodeId, nodes) as "agent",
         inIp: inIpString,
         outNodeId: cleanedOutNodeId,
         chainNodes: cleanedChainNodes,

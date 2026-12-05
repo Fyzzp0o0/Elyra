@@ -411,8 +411,7 @@ export function NodeFormModal({
               >
                 {(
                   [
-                    ["agent", "agent", "服务器装 agent，支持全部功能（推荐）"],
-                    ["nftables", "nftables", "面板经 SSH 下发规则，只能纯转发"],
+                    ["agent", "agent", "服务端装 agent，支持全部功能"],
                   ] as const
                 ).map(([key, label, help]) => {
                   const on = form.forwardMode === key;
@@ -436,118 +435,6 @@ export function NodeFormModal({
                   );
                 })}
               </div>
-              {form.forwardMode === "nftables" && (
-                <div className="space-y-4 rounded-xl border border-warning-200 bg-warning-50/40 p-3.5 dark:border-warning-900/40 dark:bg-warning-950/20">
-                  <p className="text-xs text-default-600">
-                    面板通过 SSH 下发 nftables 规则，不安装
-                    agent；不支持隧道、流量控制和节点内核
-                  </p>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]">
-                    <Input
-                      errorMessage={errors.sshHost}
-                      isInvalid={!!errors.sshHost}
-                      label="SSH 主机"
-                      placeholder="192.0.2.10"
-                      value={form.sshHost}
-                      variant="bordered"
-                      onChange={(e) => set("sshHost", e.target.value)}
-                    />
-                    <Input
-                      errorMessage={errors.sshPort}
-                      isInvalid={!!errors.sshPort}
-                      label="端口"
-                      placeholder="22"
-                      value={form.sshPort}
-                      variant="bordered"
-                      onChange={(e) => set("sshPort", e.target.value)}
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <Input
-                      errorMessage={errors.sshUsername}
-                      isInvalid={!!errors.sshUsername}
-                      label="用户名"
-                      placeholder="root"
-                      value={form.sshUsername}
-                      variant="bordered"
-                      onChange={(e) => set("sshUsername", e.target.value)}
-                    />
-                    <Select
-                      label="认证方式"
-                      selectedKeys={[form.sshAuthType]}
-                      variant="bordered"
-                      onSelectionChange={(keys) =>
-                        set(
-                          "sshAuthType",
-                          (Array.from(keys)[0] as NodeForm["sshAuthType"]) ||
-                            "private_key",
-                        )
-                      }
-                    >
-                      <SelectItem key="private_key" textValue="私钥">
-                        私钥
-                      </SelectItem>
-                      <SelectItem key="password" textValue="密码">
-                        密码
-                      </SelectItem>
-                    </Select>
-                    <Select
-                      label="提权方式"
-                      selectedKeys={[form.sshSudoMode]}
-                      variant="bordered"
-                      onSelectionChange={(keys) =>
-                        set(
-                          "sshSudoMode",
-                          (Array.from(keys)[0] as NodeForm["sshSudoMode"]) ||
-                            "none",
-                        )
-                      }
-                    >
-                      <SelectItem key="none" textValue="无需提权">
-                        无需提权
-                      </SelectItem>
-                      <SelectItem key="sudo" textValue="sudo">
-                        sudo
-                      </SelectItem>
-                      <SelectItem key="sudo_su" textValue="sudo su">
-                        sudo su
-                      </SelectItem>
-                    </Select>
-                  </div>
-                  {form.sshAuthType === "password" ? (
-                    <Input
-                      errorMessage={errors.sshPassword}
-                      isInvalid={!!errors.sshPassword}
-                      label="SSH 密码"
-                      type="password"
-                      value={form.sshPassword}
-                      variant="bordered"
-                      onChange={(e) => set("sshPassword", e.target.value)}
-                    />
-                  ) : (
-                    <>
-                      <Textarea
-                        errorMessage={errors.sshPrivateKey}
-                        isInvalid={!!errors.sshPrivateKey}
-                        label="SSH 私钥"
-                        minRows={4}
-                        placeholder="粘贴 PEM 格式私钥"
-                        value={form.sshPrivateKey}
-                        variant="bordered"
-                        onChange={(e) => set("sshPrivateKey", e.target.value)}
-                      />
-                      <Input
-                        label="私钥密码短语"
-                        placeholder="可选"
-                        type="password"
-                        value={form.sshPassphrase}
-                        variant="bordered"
-                        onChange={(e) => set("sshPassphrase", e.target.value)}
-                      />
-                    </>
-                  )}
-                </div>
-              )}
             </Section>
 
             <Accordion className="px-0" variant="light">

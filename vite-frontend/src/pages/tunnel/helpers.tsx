@@ -20,16 +20,9 @@ export const getTunnelDiagnosisTarget = (tunnel: Tunnel) => ({
 });
 
 export const getTunnelForwardMode = (
-  inNodeId: ChainTunnel[],
-  nodes: Node[],
-): TunnelForwardMode =>
-  inNodeId.some((item) => {
-    const node = nodes.find((candidate) => candidate.id === item.nodeId);
-
-    return node?.forwardMode === "nftables";
-  })
-    ? "nftables"
-    : "agent";
+  _inNodeId: ChainTunnel[],
+  _nodes: Node[],
+): TunnelForwardMode => "agent";
 
 export const createTypedTunnelFormDefaults = (): TunnelForm =>
   createTunnelFormDefaults() as TunnelForm;

@@ -374,12 +374,6 @@ export const nodeTune = (
     { id, action, ...options },
     { timeout: 40 * 1000 },
   );
-export const testNodeNftables = (nodeId: number) =>
-  Network.post("/node/nftables/test", { nodeId });
-export const reconcileNodeNftables = (nodeId: number) =>
-  Network.post("/node/nftables/reconcile", { nodeId });
-export const clearNodeNftables = (nodeId: number) =>
-  Network.post("/node/nftables/clear", { nodeId });
 
 // 隧道CRUD操作 - 全部使用POST请求
 export const createTunnel = (data: TunnelMutationPayload) =>

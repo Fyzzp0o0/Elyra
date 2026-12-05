@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { applyOrderMoves, type OrderMoveMode } from "@/utils/order-utils";
 import { Button } from "@/shadcn-bridge/heroui/button";
 import { Modal, ModalBody, ModalContent, ModalHeader } from "@/shadcn-bridge/heroui/modal";
 import toast from "react-hot-toast";
@@ -270,11 +271,9 @@ export default function NodePage({
     socks: 0,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const isNftablesMode = form.forwardMode === "nftables";
-  const protocolControlsDisabled = protocolDisabled || isNftablesMode;
-  const protocolControlsReason = isNftablesMode
-    ? "nftables 模式不支持 agent 协议开关"
-    : protocolDisabledReason || "等待服务上线后再设置";
+  const protocolControlsDisabled = protocolDisabled;
+  const protocolControlsReason =
+    protocolDisabledReason || "等待服务上线后再设置";
 
   const [selectMode, setSelectMode] = useState(false);
   const [sheetNodeId, setSheetNodeId] = useState<number | null>(null);
@@ -779,11 +778,6 @@ export default function NodePage({
     if (!portValidation.valid) {
       newErrors.port = portValidation.error || "端口格式错误";
     }
-
-    if (form.forwardMode === "nftables") {
-      if (!form.sshHost.trim()) {
-        newErrors.sshHost = "请输入 SSH 主机";
-      }
       const sshPort = Number(form.sshPort);
 
       if (!Number.isInteger(sshPort) || sshPort < 1 || sshPort > 65535) {
@@ -799,7 +793,6 @@ export default function NodePage({
       } else if (!isEdit && !form.sshPrivateKey.trim()) {
         newErrors.sshPrivateKey = "请输入 SSH 私钥";
       }
-    }
 
     setErrors(newErrors);
 
@@ -864,7 +857,7 @@ export default function NodePage({
       udpListenAddr: node.udpListenAddr || "[::]",
       interfaceName: (node as any).interfaceName || "",
       extraIPs: node.extraIPs || "",
-      forwardMode: node.forwardMode === "nftables" ? "nftables" : "agent",
+      forwardMode: "agent" as const,
       sshHost: node.sshConfig?.host || normalizedHost || legacy,
       sshPort: String(node.sshConfig?.port || 22),
       sshUsername: node.sshConfig?.username || "",
@@ -879,11 +872,8 @@ export default function NodePage({
     });
     const offline = node.connectionStatus !== "online";
 
-    setProtocolDisabled(offline || node.forwardMode === "nftables");
-    setProtocolDisabledReason(
-      node.forwardMode === "nftables"
-        ? "nftables 模式不支持 agent 协议开关"
-        : offline
+    setProtocolDisabled(offline);
+    setProtocolDisabledReason(offline
           ? "服务未在线，等待服务上线后再设置"
           : "",
     );
@@ -1285,25 +1275,7 @@ export default function NodePage({
                 : {}),
             }
           : undefined;
-      const sshConfig =
-        form.forwardMode === "nftables"
-          ? {
-              host: form.sshHost.trim(),
-              port: Number(form.sshPort || 22),
-              username: form.sshUsername.trim(),
-              authType: form.sshAuthType,
-              password:
-                form.sshAuthType === "password"
-                  ? form.sshPassword.trim()
-                  : undefined,
-              privateKey:
-                form.sshAuthType === "private_key"
-                  ? form.sshPrivateKey
-                  : undefined,
-              passphrase: form.sshPassphrase,
-              sudoMode: form.sshSudoMode,
-            }
-          : null;
+      const sshConfig = null;
       const data = {
         ...rest,
         remark: form.remark.trim(),
@@ -1320,7 +1292,7 @@ export default function NodePage({
         trafficResetDay: Number(form.trafficResetDay) || 0,
         ...(correction ? { trafficCorrection: correction } : {}),
         extraIPs: form.extraIPs,
-        forwardMode: form.forwardMode,
+        forwardMode: "agent" as const,
         sshConfig,
         serverIp:
           form.serverIpV4?.trim() ||
@@ -1367,7 +1339,7 @@ export default function NodePage({
                     tcpListenAddr: form.tcpListenAddr,
                     udpListenAddr: form.udpListenAddr,
                     interfaceName: form.interfaceName,
-                    forwardMode: form.forwardMode,
+                    forwardMode: "agent" as const,
                     sshConfig,
                     http: form.http,
                     tls: form.tls,
@@ -2511,15 +2483,13 @@ export default function NodePage({
                         disabled: !online,
                         onPress: () => setTuneNode(node),
                       },
-                      ...(node.forwardMode !== "nftables"
-                        ? [
+                      ...[
                             {
                               key: "port-mux",
                               label: "443 端口复用",
                               onPress: () => setPortMuxNode(node),
                             },
-                          ]
-                        : []),
+                          ],
                       {
                         key: "edit",
                         label: "编辑",
@@ -2820,4 +2790,3 @@ export default function NodePage({
     </PageShell>
   );
 }
-import { applyOrderMoves, type OrderMoveMode } from "@/utils/order-utils";
