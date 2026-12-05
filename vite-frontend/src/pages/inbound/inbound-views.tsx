@@ -270,7 +270,7 @@ export function InboundCard({
   const where = item.external
     ? item.sourceId
       ? item.sourceName || EXTERNAL_LABEL
-      : item.listen || EXTERNAL_LABEL
+      : item.listen || item.nodeName || EXTERNAL_LABEL
     : showServer
       ? `${KERNEL_LABELS[item.kernelType] ?? item.kernelType} · ${item.nodeName}`
       : (KERNEL_LABELS[item.kernelType] ?? item.kernelType);
@@ -449,7 +449,7 @@ export function InboundTable({
             const sourceLabel = item.external
               ? item.sourceId
                 ? item.sourceName || EXTERNAL_LABEL
-                : EXTERNAL_LABEL
+                : item.listen || item.nodeName || EXTERNAL_LABEL
               : item.nodeName;
             const activate = () =>
               actions.selectMode
