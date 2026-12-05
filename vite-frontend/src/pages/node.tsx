@@ -183,6 +183,9 @@ export default function NodePage({
   // A revisit shows the last data at once and reloads in the background;
   // live metrics then arrive over the WebSocket as usual.
   const [nodeList, setNodeList] = useCachedState<Node[]>(PAGE, "nodes", []);
+  useEffect(() => {
+    nodeListRef.current = nodeList;
+  }, [nodeList]);
   const [nodeOrder, setNodeOrder] = useCachedState<number[]>(PAGE, "order", []);
   const [loading, setLoading] = useState(() => !pageCached(PAGE));
   const [localSearchKeyword, setLocalSearchKeyword] = useLocalStorageState(
@@ -1133,18 +1136,17 @@ export default function NodePage({
       while (Date.now() - start < 300_000) {
         const p = upgradeProgressRef.current[id];
         if (p && /失败|错误/.test(p.message || "")) return false;
-        const node = nodeListRef.current.find((n) => n.id === id);
-        if (
-          p &&
-          p.percent >= 100 &&
-          p.stage === "installing" &&
-          node &&
-          node.connectionStatus === "online" &&
-          (!version || !node.version ||
-            node.version === version ||
-            node.version.replace(/^v/, "") === version.replace(/^v/, ""))
-        ) {
-          return true;
+        if (p && p.percent >= 100 && p.stage === "installing") {
+          // agent 已进入重启:等待重连(最多 60 秒);重连即成功
+          const reconnectStart = Date.now();
+          while (Date.now() - reconnectStart < 60_000) {
+            const n2 = nodeListRef.current.find((x) => x.id === id);
+            if (n2 && n2.connectionStatus === "online") {
+              return true;
+            }
+            await new Promise((r) => setTimeout(r, 1000));
+          }
+          return false;
         }
         await new Promise((r) => setTimeout(r, 1000));
       }
