@@ -1104,6 +1104,15 @@ func (r *Repository) ListNodeTrafficPlans() ([]model.Node, error) {
 }
 
 // UpdateTunnelTransport updates the tunnel link transport ("tcp"/"kcp").
+// UpdateTunnelSecret rotates a tunnel's pre-shared secret in place.
+func (r *Repository) UpdateTunnelSecret(tunnelID int64, secret string, now int64) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	return r.db.Model(&model.Tunnel{}).Where("id = ?", tunnelID).
+		Updates(map[string]interface{}{"secret": secret, "updated_at": now}).Error
+}
+
 func (r *Repository) UpdateTunnelTransport(tx *gorm.DB, tunnelID int64, transport string) error {
 	if r == nil || r.db == nil {
 		return errors.New("repository not initialized")

@@ -1160,6 +1160,45 @@ func (h *Handler) redeployTunnelAndForwards(tunnelID int64) error {
 	return nil
 }
 
+// tunnelRotateSecret rotates a tunnel's PSK: new secret → full-chain
+// redeploy → existing connections finish on the old key, new connections
+// handshake with the new one (zero-downtime rotation).
+func (h *Handler) tunnelRotateSecret(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		response.WriteJSON(w, response.ErrDefault("请求失败"))
+		return
+	}
+	var req struct {
+		ID int64 `json:"id"`
+	}
+	if err := decodeJSON(r.Body, &req); err != nil {
+		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
+		return
+	}
+	if req.ID <= 0 {
+		response.WriteJSON(w, response.ErrDefault("隧道ID无效"))
+		return
+	}
+	tunnel, err := h.getTunnelRecord(req.ID)
+	if err != nil {
+		response.WriteJSON(w, response.Err(-2, "隧道不存在"))
+		return
+	}
+	newSecret := newTunnelSecret()
+	if err := h.repo.UpdateTunnelSecret(tunnel.ID, newSecret, time.Now().UnixMilli()); err != nil {
+		response.WriteJSON(w, response.Err(-2, "更新密钥失败: "+err.Error()))
+		return
+	}
+	if err := h.redeployTunnelAndForwards(tunnel.ID); err != nil {
+		response.WriteJSON(w, response.Err(-2, "密钥已更新但重下发失败: "+err.Error()))
+		return
+	}
+	response.WriteJSON(w, response.OK(map[string]interface{}{
+		"id":     tunnel.ID,
+		"secret": newSecret,
+	}))
+}
+
 func (h *Handler) tunnelBatchRedeploy(w http.ResponseWriter, r *http.Request) {
 	ids := idsFromBody(r, w)
 	if ids == nil {
