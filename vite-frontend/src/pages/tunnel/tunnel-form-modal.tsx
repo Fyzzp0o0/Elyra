@@ -450,11 +450,21 @@ export function TunnelFormModal({
                                   </Select>
                                 </div>
 
-                                {/* 协议 - 只读展示(ElyraX) */}
-                                <div className="flex items-center justify-between rounded-xl border border-divider px-3 py-2">
-                                  <span className="text-xs text-default-500">协议</span>
-                                  <span className="text-sm font-medium">ElyraX</span>
-                                </div>
+                                {/* 协议 - 只读(与周围控件同款,无下拉可选) */}
+                                <Select
+                                  classNames={{
+                                    label: "text-xs",
+                                    value: "text-sm",
+                                    trigger: "opacity-100 data-[disabled=true]:opacity-100",
+                                  }}
+                                  isDisabled
+                                  label="协议"
+                                  selectedKeys={["elyrax"]}
+                                  size="sm"
+                                  variant="bordered"
+                                >
+                                  <SelectItem key="elyrax">ElyraX</SelectItem>
+                                </Select>
 
                                 {/* 负载策略 - 25% */}
                                 <Select
@@ -690,10 +700,20 @@ export function TunnelFormModal({
                             </div>
 
                             {/* 协议选择 - 25% */}
-                            <div className="flex items-center justify-between rounded-xl border border-divider px-3 py-2">
-                            <span className="text-xs text-default-500">协议</span>
-                            <span className="text-sm font-medium">ElyraX</span>
-                          </div>
+                            <Select
+                              classNames={{
+                                label: "text-xs",
+                                value: "text-sm",
+                                trigger: "opacity-100 data-[disabled=true]:opacity-100",
+                              }}
+                              isDisabled
+                              label="协议"
+                              selectedKeys={["elyrax"]}
+                              size="sm"
+                              variant="bordered"
+                            >
+                              <SelectItem key="elyrax">ElyraX</SelectItem>
+                            </Select>
 
                             {/* 负载策略 - 25% */}
                             <Select
