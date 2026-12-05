@@ -543,11 +543,12 @@ func buildForwardServiceConfigs(baseName string, forward *forwardRecord, tunnel 
 		// entry port with a Secure/SecureX client; the listener terminates
 		// the handshake with the tunnel's secret and rule id.
 		if protocol == "tcp" && tunnel != nil && forward.SecureAccess > 0 && isSecureTunnelProtocol(tunnel.Protocol) {
+			secretKey, routeKey, _ := tunnelCodecMetadata(tunnel.Protocol)
 			listener = map[string]interface{}{
 				"type": tunnel.Protocol,
 				"metadata": map[string]interface{}{
-					tunnelMetadataSecretKey: tunnel.Secret,
-					tunnelMetadataRuleIDKey: tunnelRuleID(tunnel.ID),
+					secretKey: tunnel.Secret,
+					routeKey:  tunnelRuleID(tunnel.ID),
 				},
 			}
 		}

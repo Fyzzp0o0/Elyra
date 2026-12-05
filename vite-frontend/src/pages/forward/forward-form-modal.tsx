@@ -225,7 +225,7 @@ export function ForwardFormModal({
                   >
                     <div className="space-y-4 pb-2">
                       {(tunnels.find((t) => t.id === Number(form.tunnelId))
-                        ?.protocol === "secure" ||
+                        ?.protocol === "elyrax" ||
                         tunnels.find((t) => t.id === Number(form.tunnelId))
                           ?.protocol === "securex") && (
                         <div className="rounded-lg border border-default-200 p-3">

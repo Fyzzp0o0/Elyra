@@ -63,7 +63,7 @@ export function TunnelFormModal({
   syncChainGroupNodes,
   toSelectedNodeIds,
   updateChainConnectIp,
-  updateChainProtocol,
+  updateChainProtocol: _updateChainProtocol,
   updateChainStrategy,
 }: TunnelFormModalProps) {
   return (
@@ -289,10 +289,6 @@ export function TunnelFormModal({
                     {getChainGroups().length > 0 && (
                       <div className="space-y-3">
                         {getChainGroups().map((groupNodes, groupIndex) => {
-                          const protocol =
-                            groupNodes.length > 0
-                              ? groupNodes[0].protocol || "tls"
-                              : "tls";
                           const strategy =
                             groupNodes.length > 0
                               ? groupNodes[0].strategy || "round"
@@ -454,33 +450,11 @@ export function TunnelFormModal({
                                   </Select>
                                 </div>
 
-                                {/* 协议选择 - 25% */}
-                                <Select
-                                  classNames={{
-                                    label: "text-xs",
-                                    value: "text-sm",
-                                  }}
-                                  label="协议"
-                                  placeholder="选择协议"
-                                  selectedKeys={[protocol]}
-                                  size="sm"
-                                  variant="bordered"
-                                  onSelectionChange={(keys) => {
-                                    const selectedKey = Array.from(
-                                      keys,
-                                    )[0] as string;
-
-                                    if (selectedKey) {
-                                      updateChainProtocol(
-                                        groupIndex,
-                                        selectedKey,
-                                      );
-                                    }
-                                  }}
-                                >
-                                  <SelectItem key="secure">Secure</SelectItem>
-                                  <SelectItem key="securex">SecureX</SelectItem>
-                                </Select>
+                                {/* 协议 - 只读展示(ElyraX) */}
+                                <div className="flex items-center justify-between rounded-xl border border-divider px-3 py-2">
+                                  <span className="text-xs text-default-500">协议</span>
+                                  <span className="text-sm font-medium">ElyraX</span>
+                                </div>
 
                                 {/* 负载策略 - 25% */}
                                 <Select
@@ -645,8 +619,6 @@ export function TunnelFormModal({
                                   setForm((prev) => {
                                     const currentOutNodes =
                                       prev.outNodeId || [];
-                                    const protocol =
-                                      currentOutNodes[0]?.protocol || "tls";
                                     const strategy =
                                       currentOutNodes[0]?.strategy || "round";
                                     const realNodes = currentOutNodes.filter(
@@ -661,7 +633,7 @@ export function TunnelFormModal({
                                         (nodeId) => ({
                                           nodeId,
                                           chainType: 3,
-                                          protocol,
+                                          protocol: "elyrax",
                                           strategy,
                                         }),
                                       ),
@@ -718,71 +690,10 @@ export function TunnelFormModal({
                             </div>
 
                             {/* 协议选择 - 25% */}
-                            <Select
-                              classNames={{
-                                label: "text-xs",
-                                value: "text-sm",
-                              }}
-                              errorMessage={errors.protocol}
-                              isInvalid={!!errors.protocol}
-                              label="协议"
-                              placeholder="选择协议"
-                              selectedKeys={[
-                                (() => {
-                                  if (
-                                    !form.outNodeId ||
-                                    form.outNodeId.length === 0
-                                  )
-                                    return "tls";
-
-                                  return form.outNodeId[0].protocol || "tls";
-                                })(),
-                              ]}
-                              variant="bordered"
-                              onSelectionChange={(keys) => {
-                                const selectedKey = Array.from(
-                                  keys,
-                                )[0] as string;
-
-                                if (selectedKey) {
-                                  setForm((prev) => {
-                                    const currentOutNodes =
-                                      prev.outNodeId || [];
-                                    const currentStrategy =
-                                      currentOutNodes.length > 0
-                                        ? currentOutNodes[0].strategy || "round"
-                                        : "round";
-
-                                    if (currentOutNodes.length === 0) {
-                                      // 如果还没有出口节点，创建一个占位节点保存设置
-                                      return {
-                                        ...prev,
-                                        outNodeId: [
-                                          {
-                                            nodeId: -1,
-                                            chainType: 3,
-                                            protocol: selectedKey,
-                                            strategy: currentStrategy,
-                                          },
-                                        ],
-                                      };
-                                    }
-
-                                    // 更新所有出口节点的协议
-                                    return {
-                                      ...prev,
-                                      outNodeId: currentOutNodes.map((ct) => ({
-                                        ...ct,
-                                        protocol: selectedKey,
-                                      })),
-                                    };
-                                  });
-                                }
-                              }}
-                            >
-                              <SelectItem key="secure">Secure</SelectItem>
-                              <SelectItem key="securex">SecureX</SelectItem>
-                            </Select>
+                            <div className="flex items-center justify-between rounded-xl border border-divider px-3 py-2">
+                            <span className="text-xs text-default-500">协议</span>
+                            <span className="text-sm font-medium">ElyraX</span>
+                          </div>
 
                             {/* 负载策略 - 25% */}
                             <Select

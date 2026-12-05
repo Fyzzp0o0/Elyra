@@ -8,17 +8,23 @@ import (
 	"strings"
 )
 
-// Secure/SecureX tunnel protocol names.
+// Tunnel protocol names. ElyraX 为唯一主协议;secure/securex 仅作旧数据
+// 迁移窗口期的过渡保留。
 const (
+	TunnelProtocolElyraX  = "elyrax"
 	TunnelProtocolSecure  = "secure"
 	TunnelProtocolSecureX = "securex"
 )
 
-// Metadata keys the panel pushes to agents so the secure/securex codec
-// can establish the tunnel (see go-gost/x/internal/secure).
+// Metadata keys the panel pushes to agents so the tunnel codec can
+// establish the tunnel. ElyraX uses elyrax.secret/elyrax.route;the legacy
+// Secure/SecureX codec uses secure.secret/secure.ruleId (go-gost/x/internal/secure).
 const (
 	tunnelMetadataSecretKey = "secure.secret"
 	tunnelMetadataRuleIDKey = "secure.ruleId"
+
+	elyraxMetadataSecretKey = "elyrax.secret"
+	elyraxMetadataRouteKey  = "elyrax.route"
 )
 
 // supportedTunnelProtocols is the set of tunnel protocols the agent can
@@ -26,6 +32,7 @@ const (
 // 产品策略:链路协议只保留 Secure/SecureX(PFG 完全体),其余历史协议
 // (TLS/WSS/TCP/MTLS/MWSS/MTCP/KCP)已全部剥离。
 var supportedTunnelProtocols = map[string]bool{
+	TunnelProtocolElyraX:  true,
 	TunnelProtocolSecure:  true,
 	TunnelProtocolSecureX: true,
 }
@@ -35,7 +42,7 @@ var supportedTunnelProtocols = map[string]bool{
 func normalizeTunnelProtocol(protocol string) string {
 	p := strings.ToLower(strings.TrimSpace(protocol))
 	if p == "" {
-		return TunnelProtocolSecure
+		return TunnelProtocolElyraX
 	}
 	return p
 }
@@ -53,10 +60,28 @@ func validateTunnelProtocol(protocol string) error {
 }
 
 // isSecureTunnelProtocol reports whether the protocol uses the
-// Secure/SecureX codec.
+// Secure/SecureX codec (legacy).
 func isSecureTunnelProtocol(protocol string) bool {
 	p := strings.ToLower(strings.TrimSpace(protocol))
 	return p == TunnelProtocolSecure || p == TunnelProtocolSecureX
+}
+
+// isElyraXTunnelProtocol reports whether the protocol is ElyraX.
+func isElyraXTunnelProtocol(protocol string) bool {
+	return strings.ToLower(strings.TrimSpace(protocol)) == TunnelProtocolElyraX
+}
+
+// tunnelCodecMetadata returns the metadata keys for a tunnel protocol.
+// ElyraX → elyrax.secret/elyrax.route;legacy → secure.secret/secure.ruleId.
+func tunnelCodecMetadata(protocol string) (secretKey, routeKey string, ok bool) {
+	p := strings.ToLower(strings.TrimSpace(protocol))
+	switch p {
+	case TunnelProtocolElyraX:
+		return elyraxMetadataSecretKey, elyraxMetadataRouteKey, true
+	case TunnelProtocolSecure, TunnelProtocolSecureX:
+		return tunnelMetadataSecretKey, tunnelMetadataRuleIDKey, true
+	}
+	return "", "", false
 }
 
 // newTunnelSecret returns the hex encoding of 32 random bytes, matching

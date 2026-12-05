@@ -24,8 +24,8 @@ func TestValidateTunnelProtocol(t *testing.T) {
 }
 
 func TestNormalizeTunnelProtocol(t *testing.T) {
-	if got := normalizeTunnelProtocol(""); got != TunnelProtocolSecure {
-		t.Fatalf("normalizeTunnelProtocol(\"\") = %q, want secure", got)
+	if got := normalizeTunnelProtocol(""); got != TunnelProtocolElyraX {
+		t.Fatalf("normalizeTunnelProtocol(\"\") = %q, want elyrax", got)
 	}
 	if got := normalizeTunnelProtocol(" SECUREX "); got != "securex" {
 		t.Fatalf("normalizeTunnelProtocol(\" SECUREX \") = %q, want securex", got)

@@ -389,9 +389,9 @@ func buildTunnelChainConfig(tunnelID int64, fromNodeID int64, targets []tunnelRu
 			"type": "relay",
 		}
 		connectorMetadata := map[string]interface{}{}
-		if isSecureTunnelProtocol(protocol) {
-			connectorMetadata[tunnelMetadataSecretKey] = secret
-			connectorMetadata[tunnelMetadataRuleIDKey] = tunnelRuleID(tunnelID)
+		if secretKey, routeKey, ok := tunnelCodecMetadata(protocol); ok {
+			connectorMetadata[secretKey] = secret
+			connectorMetadata[routeKey] = tunnelRuleID(tunnelID)
 		}
 		if len(connectorMetadata) > 0 {
 			connector["metadata"] = connectorMetadata
@@ -558,10 +558,10 @@ func buildTunnelDialerConfigWithTransport(protocol, secret, ruleID, transport st
 	dialer := map[string]interface{}{
 		"type": protocol,
 	}
-	if isSecureTunnelProtocol(protocol) {
+	if secretKey, routeKey, ok := tunnelCodecMetadata(protocol); ok {
 		md := map[string]interface{}{
-			tunnelMetadataSecretKey: secret,
-			tunnelMetadataRuleIDKey: ruleID,
+			secretKey: secret,
+			routeKey:  ruleID,
 		}
 		if transport == "kcp" {
 			md["kcp"] = true
@@ -575,10 +575,10 @@ func buildTunnelListenerConfig(protocol, secret, ruleID string) map[string]inter
 	listener := map[string]interface{}{
 		"type": protocol,
 	}
-	if isSecureTunnelProtocol(protocol) {
+	if secretKey, routeKey, ok := tunnelCodecMetadata(protocol); ok {
 		listener["metadata"] = map[string]interface{}{
-			tunnelMetadataSecretKey: secret,
-			tunnelMetadataRuleIDKey: ruleID,
+			secretKey: secret,
+			routeKey:  ruleID,
 		}
 	}
 	return listener

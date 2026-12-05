@@ -111,7 +111,7 @@ func prepareSQLiteNftablesColumns(db *gorm.DB) error {
 
 // ─── Migration ───────────────────────────────────────────────────────
 
-const currentSchemaVersion = 7
+const currentSchemaVersion = 8
 
 var ensurePostgresIDDefaultsFn = ensurePostgresIDDefaults
 var migrateViteConfigValueColumnTypeFn = migrateViteConfigValueColumnType
@@ -196,6 +196,12 @@ func migrateSchema(db *gorm.DB) error {
 
 	if ver < 7 {
 		if err := migrateManagedRelayForwardNamesFn(db); err != nil {
+			return err
+		}
+	}
+
+	if ver < 8 {
+		if err := migrateTunnelProtocolToElyraXFn(db); err != nil {
 			return err
 		}
 	}
@@ -636,3 +642,22 @@ func migrateTunnelProtocolsSecureOnly(db *gorm.DB) error {
 
 	return nil
 }
+
+// migrateTunnelProtocolToElyraX converts legacy secure/securex tunnel
+// protocols to elyrax (Secure/SecureX replacement). Missing tables are
+// tolerated for minimal test schemas.
+func migrateTunnelProtocolToElyraX(db *gorm.DB) error {
+	err := db.Model(&model.Tunnel{}).
+		Where("protocol IN ?", []string{"secure", "securex"}).
+		Update("protocol", "elyrax").Error
+	if err == nil {
+		return nil
+	}
+	msg := strings.ToLower(err.Error())
+	if strings.Contains(msg, "no such table") || (strings.Contains(msg, "relation") && strings.Contains(msg, "does not exist")) {
+		return nil
+	}
+	return err
+}
+
+var migrateTunnelProtocolToElyraXFn = migrateTunnelProtocolToElyraX

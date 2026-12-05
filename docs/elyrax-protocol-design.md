@@ -1,0 +1,145 @@
+# ElyraX 隧道协议设计方案
+
+> 2026-12-05。目标:**用单一新协议 ElyraX 完全替换 Secure/SecureX**,取
+> WireGuard 之"芯"(握手/前向保密/防重放)+ 保留我们之"壳"(TCP 传输、
+> 链式多跳、无固定握手指纹)。**不考虑 PFG 兼容**,只服务本项目链式代理。
+
+## 0. 设计原则
+
+1. 只拼装成熟件:Noise 握手(标准框架)、ChaCha20-Poly1305(x/crypto)、
+   WG 式计数器与滑窗——不手搓新密码学;
+2. 一个协议、一个密码算法(ChaCha20-Poly1305),不保留双协议分支;
+3. 线格式版本化 + 文档化,独立于旧 Secure/SecureX;
+4. 链路两端成对升级;旧协议在面板升级时一次性迁移。
+
+## 1. 与现状/WireGuard 的定位
+
+| 能力 | Secure/SecureX(现状) | WireGuard | ElyraX(目标) |
+|---|---|---|---|
+| 数据面 | AES-GCM / ChaCha20-Poly1305 | ChaCha20-Poly1305 | **ChaCha20-Poly1305** |
+| 握手 | 双连接 + md5(IP) | Noise IK(X25519) | **Noise IKpsk2(X25519+PSK)** |
+| 前向保密 | ❌ | ✅ | ✅ |
+| 防重放 | ❌(随机 nonce) | ✅ TAI64N 滑窗 | ✅ 计数器 + 滑窗 |
+| 重钥 | ❌ | ✅ | ✅(时间/流量触发) |
+| 传输 | TCP / UDP-KCP 可选 | 仅 UDP | **TCP 优先 + KCP 自适应** |
+| 握手指纹 | 无固定指纹 ✅ | 固定 148B ❌ | 无固定指纹 ✅ |
+
+## 2. 线格式(核心规格)
+
+### 2.1 密钥材料
+
+- 隧道 Secret:32 字节随机数,hex 存面板(沿用 `newTunnelSecret` 生成方式);
+- PSK = `HKDF(secret, "elyrax-psk")` 32B;握手用。
+
+### 2.2 握手(Noise IKpsk2,单连接)
+
+```
+发起方(入口节点) → 响应方(出口/中转节点):
+  e, es, s, ss: 发起方临时公钥 + 静态公钥用 PSK 混合加密
+
+响应方 → 发起方:
+  e, ee, se: 响应方临时公钥 + 静态加密
+
+完成后双方派生:发送/接收密钥对(ChaCha20-Poly1305)+ 初始计数器 0
+```
+
+- 抗中继绑定:握手首帧携带 **32B 随机会话令牌**,响应方记录并校验一次
+  (替代旧 md5(观测IP) 的职责,单连接即可);
+- 握手超时 10s,失败即断。
+
+### 2.3 传输帧
+
+```
+[8B 小端计数器][密文 + 16B Poly1305 标签]
+nonce = 0x00000000 || 8B 计数器(96 位,WG 同款派生)
+```
+
+- 接收端维护 **滑窗(1024)**,计数器回退/重复的帧直接丢弃(防重放);
+- 无 CRC(AEAD 已保证完整性)、无每包随机 nonce(计数器零成本)。
+
+### 2.4 重钥(不影响稳定性与效率)
+
+- 机制:Noise `Rekey` = 双方**本地**从当前密钥派生下一对密钥,**无握手
+  消息、无往返、不断流**——连接全程不中断,每次派生成本约一次 HKDF(微秒级),
+  效率影响 ≈ 0;
+- 触发条件(字节触发为主,确定性、无时钟依赖):
+  - **每方向计数超过 1 GiB** 时,该方向下一帧自动用新密钥(双方由同一
+    计数器推算同一边界,天然同步);
+  - **空闲重钥**:距上一帧 > 30 分钟时,下一帧发送前先重钥(接收方按同一
+    规则在"超时后的首帧"处重钥)——纯字节触发已可去掉墙钟时间触发,
+    避免两端时钟不同步的边界错位;
+- 周期参数的影响面:只影响"单把密钥的暴露窗口"(越短,密钥泄露时可解密
+  的流量越少)与派生次数(成本可忽略);不影响连接稳定性。
+
+### 2.5 传输层
+
+- 默认 TCP(单连接流式);
+- UDP-KCP 可选(带 FEC 可选开关);
+- **P3 自适应**:建连时 TCP/KCP 并行竞速,取先通者;运行中按丢包率/抖动
+  迟滞切换(连续 3 次采样越阈值才切)。
+
+## 3. 与旧协议的差异速查
+
+| 项 | 旧 | 新 |
+|---|---|---|
+| 协议名常量 | `secure` / `securex` | `elyrax` |
+| 握手 | 探测+正式双连接 | 单连接 Noise IKpsk2 |
+| 认证 | md5(观测 IP) hex | 会话令牌 + Noise 认证 |
+| 数据面 | AES-GCM / ChaCha | 仅 ChaCha20-Poly1305 |
+| nonce | 每包随机 12B | 计数器派生 12B |
+| 完整性 | AEAD + CRC | AEAD(无 CRC) |
+| 重放 | 无 | 滑窗 |
+| 前向保密 | 无 | 有 |
+| 重钥 | 无 | 有 |
+
+## 4. 替换触点击穿清单
+
+### 4.1 面板(Elyra)
+
+| 位置 | 改动 |
+|---|---|
+| `internal/http/handler/tunnel_protocols.go` | 常量 `TunnelProtocolElyraX = "elyrax"`;supported 集合只留 elyrax;metadata 键 `elyrax.secret`/`elyrax.route`;validate/isSecureTunnelProtocol 语义改 |
+| `internal/http/handler/tunnel_mutations.go` | 默认协议、类型2取协议、validateTunnelSecretForRuntime、validateForwardSecureAccess 全部改 elyrax 语义 |
+| `vite-frontend/src/pages/tunnel/tunnel-form-modal.tsx` | **显示协议但无下拉可选**:只读展示「协议:ElyraX」,无任何选择控件 |
+| `vite-frontend/src/pages/forward/forward-form-modal.tsx` | protocol 判断改 `elyrax` |
+| 其他 `"secure"` 引用(搜索) | 全量核对 |
+| **迁移** | 面板升级时执行一次:DB `tunnels.protocol` 与相关 JSON 字段 `secure/securex → elyrax` |
+
+### 4.2 Agent(Elyra-agent)
+
+| 位置 | 改动 |
+|---|---|
+| `go-gost/x/internal/secure/*` | 新包 `x/internal/elyrax`(handshake/aead/frame/kcp/stream),旧包删除 |
+| `go-gost/x/dialer/secure`、`x/listener/secure` | 新 `dialer/elyrax`、`listener/elyrax`;`register.go` 注册替换 |
+| `go-gost/e2e/secureclient` | `e2e/elyraxclient` + e2e server 工具 |
+| 测试 | 线格式黄金文件、握手/重放/重钥单测、3 跳链式集成测试 |
+
+### 4.3 发布与升级顺序
+
+1. **agent-v5.2.0**:内置 elyrax(同时仍能读旧配置里的 secure/securex
+   一个过渡版本,便于节点分批升级);
+2. **面板 5.4.0**:协议名/表单切换 + DB 迁移 + 只下发 elyrax;
+3. 节点升级策略:面板"批量升级"分批完成;隧道两端版本不一致时该隧道
+   暂不可用,面板提示。
+
+## 5. 实施阶段
+
+| 阶段 | 内容 | 验证 |
+|---|---|---|
+| P1 | ElyraX 协议核心(握手/帧/滑窗/重钥)+ 单测 + 黄金线格式 + 与现状的性能对比基准 | `go test` + bench:每包开销应低于现状(去随机 nonce/CRC) |
+| P2 | 面板接线(常量/表单/迁移)+ 链式 3 跳 E2E + agent 过渡兼容 | E2E:入口→中转→出口通流量 |
+| P3 | TCP/KCP 自适应(竞速建连 + 迟滞切换) | 弱网模拟:丢包 5% 自动切 KCP 且不抖动 |
+| P4(可选) | 特征弱化:轻档(填充+恒速整形,按跳开关)/ 重档(Reality 壳,复用 Xray 成熟件) | 跨境跳试点 |
+
+## 6. 风险与护栏
+
+- 两端版本不同步 → 隧道断:面板强制同版升级提示 + agent 过渡版兼容旧配置;
+- 新协议无第三方互操作:不影响(本就不需要);
+- 性能回退风险:P1 结束时跑对比基准,慢于现状则回查(预期更快);
+- 每阶段独立提交 + 全量测试,不混发。
+
+## 7. 已拍板
+
+1. ✅ 隧道表单**显示协议(ElyraX)但无下拉可选**,默认且唯一;
+2. ✅ 重钥改为**字节触发(1 GiB/方向)+ 30 分钟空闲重钥**,见 §2.4;
+3. ✅ **P4 特征优化延后**:待其余功能全部优化、测试、发版完成后再做。
