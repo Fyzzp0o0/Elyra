@@ -436,6 +436,7 @@ export default function TunnelPage({
           : tunnel.transport === "adaptive"
             ? "adaptive"
             : "tcp",
+      shape: tunnel.shape || false,
       probeTargetHost: tunnel.probeTargetHost || "",
       probeTargetPort: tunnel.probeTargetPort || 0,
       engine: tunnel.engine || "",

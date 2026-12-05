@@ -24,7 +24,7 @@ func (h *Handler) reconstructTunnelState(tunnelID int64) (*tunnelCreateState, er
 	ipPreference := h.repo.GetTunnelIPPreference(tunnelID)
 
 	transport := strings.ToLower(strings.TrimSpace(tunnel.Transport))
-	if transport != "kcp" {
+	if transport != "kcp" && transport != "adaptive" {
 		transport = "tcp"
 	}
 	state := &tunnelCreateState{
@@ -33,6 +33,7 @@ func (h *Handler) reconstructTunnelState(tunnelID int64) (*tunnelCreateState, er
 		IPPreference: ipPreference,
 		Secret:       tunnel.Secret,
 		Transport:    transport,
+		Shape:        tunnel.Shape,
 		InNodes:      make([]tunnelRuntimeNode, 0),
 		ChainHops:    make([][]tunnelRuntimeNode, 0),
 		OutNodes:     make([]tunnelRuntimeNode, 0),
@@ -119,18 +120,21 @@ type tunnelCreateState struct {
 	// Secret is the tunnel key material for secure/securex tunnels,
 	// generated at creation and preserved on updates.
 	Secret string
-	// Transport is the link transport: "tcp" (default) or "kcp".
+	// Transport is the link transport: "adaptive" (default) / "tcp" / "kcp".
 	Transport string
+	// Shape enables light traffic shaping (padding + pacing) on every hop.
+	Shape bool
 }
 
 func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface{}, tunnelType int, excludeTunnelID int64) (*tunnelCreateState, error) {
 	transport := strings.ToLower(strings.TrimSpace(asString(req["transport"])))
-	if transport != "kcp" {
+	if transport != "kcp" && transport != "adaptive" {
 		transport = "tcp"
 	}
 	state := &tunnelCreateState{
 		Type:      tunnelType,
 		Transport: transport,
+		Shape:     asBool(req["shape"], false),
 		InNodes:   make([]tunnelRuntimeNode, 0),
 		ChainHops: make([][]tunnelRuntimeNode, 0),
 		OutNodes:  make([]tunnelRuntimeNode, 0),

@@ -1104,6 +1104,15 @@ func (r *Repository) ListNodeTrafficPlans() ([]model.Node, error) {
 }
 
 // UpdateTunnelTransport updates the tunnel link transport ("tcp"/"kcp").
+// UpdateTunnelShape sets the light shaping flag of a tunnel.
+func (r *Repository) UpdateTunnelShape(tx *gorm.DB, tunnelID int64, shape bool) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	return tx.Model(&model.Tunnel{}).Where("id = ?", tunnelID).
+		Update("shape", shape).Error
+}
+
 // UpdateTunnelSecret rotates a tunnel's pre-shared secret in place.
 func (r *Repository) UpdateTunnelSecret(tunnelID int64, secret string, now int64) error {
 	if r == nil || r.db == nil {

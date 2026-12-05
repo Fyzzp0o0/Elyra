@@ -802,6 +802,28 @@ export function TunnelFormModal({
                             <SelectItem key="kcp">仅 KCP</SelectItem>
                           </Select>
 
+                          {/* 流量整形 - 轻档特征弱化 */}
+                          <Select
+                            classNames={{
+                              label: "text-xs",
+                              value: "text-sm",
+                            }}
+                            description="包长填充+恒速整形，隐藏流量特征（轻微带宽开销）"
+                            label="流量整形"
+                            selectedKeys={[form.shape ? "on" : "off"]}
+                            variant="bordered"
+                            onSelectionChange={(keys) => {
+                              const selectedKey = Array.from(keys)[0] as string;
+                              setForm((prev) => ({
+                                ...prev,
+                                shape: selectedKey === "on",
+                              }));
+                            }}
+                          >
+                            <SelectItem key="off">关闭</SelectItem>
+                            <SelectItem key="on">开启</SelectItem>
+                          </Select>
+
                           {/* 连接IP - 出口节点 */}
                           <Select
                             classNames={{

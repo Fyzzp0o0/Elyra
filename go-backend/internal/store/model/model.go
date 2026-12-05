@@ -320,7 +320,9 @@ type Tunnel struct {
 	Type         int     `gorm:"not null"`
 	Protocol     string  `gorm:"type:varchar(10);not null;default:'tls'"`
 	// Transport 是链路传输:adaptive(默认,竞速+质量切换)/tcp/kcp。
-	Transport       string         `gorm:"type:varchar(10);not null;default:'tcp'"`
+	Transport string `gorm:"type:varchar(10);not null;default:'tcp'"`
+	// Shape 开启轻档特征弱化(包长填充 + 恒速整形),每跳生效。
+	Shape           bool           `gorm:"column:shape;not null;default:false"`
 	Flow            int64          `gorm:"not null"`
 	CreatedTime     int64          `gorm:"column:created_time;not null"`
 	UpdatedTime     int64          `gorm:"column:updated_time;not null"`
@@ -986,6 +988,7 @@ type TunnelRecord struct {
 	Engine          string
 	Secret          string
 	Transport       string
+	Shape           bool
 }
 
 type UserQuotaView struct {

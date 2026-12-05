@@ -34,6 +34,7 @@ export interface TunnelApiItem {
   probeTargetPort?: number;
   engine?: string;
   transport?: "adaptive" | "tcp" | "kcp";
+  shape?: boolean;
   inNodeId?: TunnelChainNodePayload[];
   outNodeId?: TunnelChainNodePayload[];
   chainNodes?: TunnelChainNodePayload[][];
@@ -301,6 +302,7 @@ export interface TunnelMutationPayload {
   probeTargetPort?: number;
   engine?: string;
   transport?: "adaptive" | "tcp" | "kcp";
+  shape?: boolean;
   inNodeId?: TunnelChainNodePayload[];
   outNodeId?: TunnelChainNodePayload[];
   chainNodes?: TunnelChainNodePayload[][];

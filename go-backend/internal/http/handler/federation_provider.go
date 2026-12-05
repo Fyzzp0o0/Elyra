@@ -125,7 +125,7 @@ func buildFederationServiceConfig(serviceName, addr, protocol, role, chainName s
 		"handler": map[string]interface{}{
 			"type": "relay",
 		},
-		"listener": buildTunnelListenerConfig(protocol, "", "", "tcp"),
+		"listener": buildTunnelListenerConfig(protocol, "", "", "tcp", false),
 	}
 	if role == "middle" {
 		service["handler"].(map[string]interface{})["chain"] = chainName
