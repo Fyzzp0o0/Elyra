@@ -152,7 +152,7 @@ nonce = 0x00000000 || 8B 计数器(96 位,WG 同款派生)
 | E2 | **KCP FEC 自适应** | ✅ 完成(kcp-go 内置 FEC 2+1,质量记忆自适应;BlockCrypt 共存实测通过) |
 | E3 | **P4 特征层(轻档)** | 按跳开关:包长随机填充 + 恒速整形,抹平高熵长流特征 | 默认关 |
 | E4 | **P4 特征层(重档)** | Reality 壳:复用节点 sing-box,隧道跑在借壳 TLS 1.3 内("看起来是正常网站") | 面板渲染 Reality 入站 + 链拨号器指向 |
-| E5 | **多路复用评估** | 先评估:relay 层已自带流复用(mux.version),ElyraX 级 mux 仅对直连 API 场景有意义 → 大概率标注"已覆盖",不重复造轮子 | |
+| E5 | **多路复用评估** | ✅ **已覆盖**(2026-12-06 核实):relay handler/connector 经 mux.ServerSession(mux.version)在单条隧道连接上复用全部逻辑流——链式代理场景无需 ElyraX 级 mux,不重复造轮子 |
 
 - 全部完成后进入**端口转发剥离**(方案文档已备)。
 
@@ -190,5 +190,29 @@ nonce = 0x00000000 || 8B 计数器(96 位,WG 同款派生)
 - **降级**:shell 开启的隧道若某节点 sing-box 内核缺失/异常 →
   该跳回退裸 ElyraX(面板诊断提示),不阻断链路;
 - **开关**:隧道级字段 `shell`(off/reality),UI 与「流量整形」并列;
-- **实施拆分**:E4a 面板 shell 字段全链路(模型/状态/持久化/UI) →
+- **实施拆分**:E4a 面板 shell 字段全链路(✅ 已完成)→
   E4b sing-box 入站+出站渲染 → E4c 密钥材料与回退 → E4d E2E。
+
+### E4b 渲染落点(细化)
+
+- **集成点**:节点 sing-box 配置 = `internal/kernel/render.go` 的
+  `renderSingbox`(节点内核渲染,subscription 入站同一管线);
+- **响应侧(每跳监听节点)**:在节点 sing-box 配置中追加
+  Reality 入站:
+  ```json
+  {"type":"vless","tag":"tunnel-<id>-in","listen":"0.0.0.0",
+   "listen_port":<跳端口>,
+   "users":[{"uuid":"<生成>","flow":"xtls-rprx-vision"}],
+   "tls":{"enabled":true,"server_name":"<借壳域名>",
+     "reality":{"enabled":true,"handshake":{"server":"<借壳域名>",
+     "port":443},"private_key":"<x25519>","short_id":["<shortId>"]}},
+   "inbounds"... → 该入站直连 handler = 转发 127.0.0.1:<回环 ElyraX 端口>}
+  ```
+  GOST 的 ElyraX 监听器(原跳端口)改绑回环随机端口;
+- **拨号侧(每跳上游节点)**:GOST 链 dialer 的 addr 改指
+  `127.0.0.1:<本地 sing-box 回环入站>`,该回环入站路由到
+  Reality 出站(server_name/public_key/short_id 与响应侧一致)→
+  下一跳 `节点:跳端口`;
+- **密钥材料**:每隧道一份 x25519 私钥 + shortId + 借壳域名
+  (面板配置的真实站点池),随 runtime 下发;渲染 = 纯模板注入,
+  sing-box 版本 >= 1.8 即可。
