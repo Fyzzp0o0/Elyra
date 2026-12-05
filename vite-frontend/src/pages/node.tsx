@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { Button } from "@/shadcn-bridge/heroui/button";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import {
@@ -39,7 +40,6 @@ import {
   batchDeleteNodes,
   upgradeNode,
   resetNodeSecret,
-  batchUpgradeNodes,
   redeployNode,
   getNodeReleases,
   rollbackNode,
@@ -316,6 +316,18 @@ export default function NodePage({
     useState<ReleaseChannel>("stable");
   const [selectedVersion, setSelectedVersion] = useState("");
   const [batchUpgradeLoading, setBatchUpgradeLoading] = useState(false);
+  // MMWX 风格批量升级:逐台、间隔、失败即停(重试/跳过/停止)。
+  const [batchRun, setBatchRun] = useState<{
+    running: boolean;
+    queue: number[];
+    status: Record<number, "wait" | "upgrading" | "success" | "failed">;
+    log: Record<number, string[]>;
+    paused: { failedId: number; remaining: number[] } | null;
+  } | null>(null);
+  const upgradeProgressRef = useRef<{
+    [k: number]: { stage: string; percent: number; message: string };
+  }>({});
+  const nodeListRef = useRef(nodeList);
   // This month's traffic per node, for the rows.
   const [monthTraffic, setMonthTraffic] = useState<
     Record<string, [number, number]>
@@ -430,6 +442,9 @@ export default function NodePage({
   const [upgradeProgress, setUpgradeProgress] = useState<
     Record<number, { stage: string; percent: number; message: string }>
   >({});
+  useEffect(() => {
+    upgradeProgressRef.current = upgradeProgress;
+  }, [upgradeProgress]);
 
   const handleNodeOffline = useCallback((nodeId: number) => {
     setNodeList((prev) =>
@@ -575,6 +590,22 @@ export default function NodePage({
                 percent: progress.data.percent || 0,
                 message: progress.message || "",
               };
+              if (progress.message) {
+                setBatchRun((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        log: {
+                          ...prev.log,
+                          [nodeId]: [
+                            ...(prev.log[nodeId] ?? []),
+                            progress.message || "",
+                          ].slice(-6),
+                        },
+                      }
+                    : prev,
+                );
+              }
             }
           } catch {
             // A malformed update must not discard the rest of the delivery.
@@ -1080,27 +1111,145 @@ export default function NodePage({
 
       setBatchUpgradeLoading(true);
       setUpgradeModalOpen(false);
-      try {
-        const res = await batchUpgradeNodes(
-          selectedLocalIds,
-          version,
-          releaseChannel,
-        );
-
-        if (res.code === 0) {
-          toast.success(
-            `批量升级命令已发送到 ${selectedLocalIds.length} 个服务`,
-          );
-        } else {
-          toast.error(res.msg || "批量升级失败");
-        }
-      } catch {
-        toast.error("网络错误，请重试");
-      } finally {
-        setBatchUpgradeLoading(false);
-      }
+      void runBatchUpgrade(selectedLocalIds, version || "");
     }
   };
+
+  const runBatchUpgrade = async (ids: number[], version: string) => {
+    latestBatchVersionRef.current = version;
+    const initial: typeof batchRun = {
+      running: true,
+      queue: ids.slice(),
+      status: Object.fromEntries(ids.map((id) => [id, "wait" as const])),
+      log: {},
+      paused: null,
+    };
+    setBatchRun(initial);
+
+    const waitForNode = async (id: number): Promise<boolean> => {
+      const start = Date.now();
+      while (Date.now() - start < 300_000) {
+        const p = upgradeProgressRef.current[id];
+        if (p && /失败|错误/.test(p.message || "")) return false;
+        const node = nodeListRef.current.find((n) => n.id === id);
+        if (
+          p &&
+          p.percent >= 100 &&
+          p.stage === "installing" &&
+          node &&
+          node.connectionStatus === "online" &&
+          node.version &&
+          version &&
+          (node.version === version ||
+            node.version.replace(/^v/, "") === version.replace(/^v/, ""))
+        ) {
+          return true;
+        }
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      return false;
+    };
+
+    let remaining = ids.slice();
+    for (const id of ids) {
+      remaining = remaining.slice(1);
+      setBatchRun((prev) =>
+        prev
+          ? { ...prev, status: { ...prev.status, [id]: "upgrading" } }
+          : prev,
+      );
+      try {
+        const res = await upgradeNode(id, version, releaseChannel);
+        if (res.code !== 0) {
+          setBatchRun((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  running: false,
+                  status: { ...prev.status, [id]: "failed" },
+                  paused: { failedId: id, remaining },
+                }
+              : prev,
+          );
+          return;
+        }
+        const ok = await waitForNode(id);
+        setBatchRun((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: {
+                  ...prev.status,
+                  [id]: ok ? "success" : "failed",
+                },
+                ...(ok
+                  ? {}
+                  : {
+                      running: false,
+                      paused: { failedId: id, remaining },
+                    }),
+              }
+            : prev,
+        );
+        if (!ok) return;
+      } catch {
+        setBatchRun((prev) =>
+          prev
+            ? {
+                ...prev,
+                running: false,
+                status: { ...prev.status, [id]: "failed" },
+                paused: { failedId: id, remaining },
+              }
+            : prev,
+        );
+        return;
+      }
+      // 逐台间隔(MMWX:每台之间留间隔)
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+    setBatchRun((prev) => (prev ? { ...prev, running: false } : prev));
+    toast.success(`全部 ${ids.length} 台服务升级完成`);
+    setBatchUpgradeLoading(false);
+  };
+
+  const stopBatchUpgrade = () => {
+    setBatchRun(null);
+    setBatchUpgradeLoading(false);
+  };
+
+  const resumeBatchUpgrade = (skip: boolean) => {
+    const cur = batchRun;
+    if (!cur?.paused) return;
+    const remaining = skip
+      ? cur.paused.remaining
+      : [cur.paused.failedId, ...cur.paused.remaining];
+    if (remaining.length === 0) {
+      setBatchRun((prev) => (prev ? { ...prev, paused: null } : prev));
+      setBatchUpgradeLoading(false);
+      return;
+    }
+    setBatchRun((prev) =>
+      prev
+        ? {
+            ...prev,
+            running: true,
+            paused: null,
+            status: Object.fromEntries(
+              remaining.map((id) => [id, prev.status[id] ?? "wait"]),
+            ),
+            queue: remaining,
+          }
+        : prev,
+    );
+    void runBatchUpgrade(remaining, latestBatchVersionRef.current);
+  };
+
+  const latestBatchVersionRef = useRef("");
+  // 把版本记录进 ref(上面 resume 使用)
+  useEffect(() => {
+    latestBatchVersionRef.current = selectedVersion || "";
+  }, [selectedVersion]);
 
   // 回退节点
   const handleRollbackNode = useCallback((node: Node) => {
@@ -2568,6 +2717,72 @@ export default function NodePage({
         upgradeModalOpen={upgradeModalOpen}
         upgradeTarget={upgradeTarget}
       />
+
+      {/* 批量升级状态条(MMWX 风格:逐台状态徽章 + 失败重试/跳过/停止) */}
+      {batchRun && (
+        <div className="fixed bottom-4 left-1/2 z-50 w-[min(92vw,560px)] -translate-x-1/2 rounded-2xl border border-divider bg-content1 p-4 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.25)]">
+          <div className="mb-2.5 flex items-center justify-between gap-3">
+            <span className="truncate text-sm font-semibold">
+              {batchRun.running
+                ? `${tr("批量升级中…")} ${Object.values(batchRun.status).filter((v) => v !== "wait").length}/${Object.keys(batchRun.status).length}`
+                : batchRun.paused
+                  ? tr("节点升级失败,后续升级已停止")
+                  : tr("批量升级完成")}
+            </span>
+            {batchRun.paused ? (
+              <div className="flex shrink-0 gap-1.5">
+                <Button size="sm" variant="light" onPress={() => resumeBatchUpgrade(true)}>
+                  {tr("跳过")}
+                </Button>
+                <Button size="sm" color="primary" onPress={() => resumeBatchUpgrade(false)}>
+                  {tr("重试")}
+                </Button>
+                <Button size="sm" color="danger" variant="light" onPress={stopBatchUpgrade}>
+                  {tr("停止")}
+                </Button>
+              </div>
+            ) : !batchRun.running ? (
+              <Button size="sm" variant="light" onPress={stopBatchUpgrade}>
+                {tr("关闭")}
+              </Button>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {Object.entries(batchRun.status).map(([idStr, status]) => {
+              const nid = Number(idStr);
+              const node = nodeList.find((n) => n.id === nid);
+              const label = node?.name ?? `#${nid}`;
+              const tone =
+                status === "success"
+                  ? "bg-success/15 text-success-700 dark:text-success-400"
+                  : status === "failed"
+                    ? "bg-danger/15 text-danger-700 dark:text-danger-400"
+                    : status === "upgrading"
+                      ? "bg-primary/15 text-primary-700 dark:text-primary-400 animate-pulse"
+                      : "bg-default-100 text-default-500";
+              const text =
+                status === "success"
+                  ? tr("成功")
+                  : status === "failed"
+                    ? tr("失败")
+                    : status === "upgrading"
+                      ? tr("升级中…")
+                      : tr("等待中");
+              return (
+                <span
+                  key={nid}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${tone}`}
+                  title={(batchRun.log[nid] ?? []).join("\n")}
+                >
+                  {label}
+                  <span className="opacity-70">·</span>
+                  {text}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 批量删除确认模态框 */}
       <BatchDeleteNodesModal
