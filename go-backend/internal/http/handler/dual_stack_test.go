@@ -72,7 +72,7 @@ func TestBuildTunnelChainServiceConfig_DefaultListenAddrWhenConnectIPEmpty(t *te
 func TestBuildTunnelChainServiceConfig_SetsRetriesWhenMultipleCandidates(t *testing.T) {
 	node := &nodeRecord{TCPListenAddr: "[::]"}
 	chain := tunnelRuntimeNode{Protocol: "tls", Port: 21001}
-	services := buildTunnelChainServiceConfig(99, chain, node, 3, "")
+	services := buildTunnelChainServiceConfig(99, chain, node, 3, "", "tcp", false, "off")
 	if len(services) != 1 {
 		t.Fatalf("expected 1 service, got %d", len(services))
 	}
