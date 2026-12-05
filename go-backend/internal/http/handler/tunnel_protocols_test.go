@@ -75,7 +75,7 @@ func TestSecureChainConfigMetadata(t *testing.T) {
 	targets := []tunnelRuntimeNode{
 		{NodeID: 2, Protocol: "secure", Port: 10001},
 	}
-	chain, err := buildTunnelChainConfig(7, 1, targets, nodes, "", "secret-hex", "tcp")
+	chain, err := buildTunnelChainConfig(7, 1, 0, targets, nodes, "", "secret-hex", "tcp", false, "off")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestNonSecureChainConfigOmitsMetadata(t *testing.T) {
 	targets := []tunnelRuntimeNode{
 		{NodeID: 2, Protocol: "tls", Port: 10001},
 	}
-	chain, err := buildTunnelChainConfig(7, 1, targets, nodes, "", "secret-hex", "tcp")
+	chain, err := buildTunnelChainConfig(7, 1, 0, targets, nodes, "", "secret-hex", "tcp", false, "off")
 	if err != nil {
 		t.Fatal(err)
 	}
