@@ -65,8 +65,6 @@ export function relayRoute(
   tunnel: TunnelApiItem,
   inbound: InboundApiItem,
 ): string {
-  if (tunnel.type !== 2) return "端口转发";
-
   return tunnelExits(tunnel).includes(inbound.nodeId)
     ? "隧道转发到本机"
     : "隧道经出口服务器转发到公网地址";
@@ -391,9 +389,7 @@ export function RelayModal({
                                 size="sm"
                                 variant="flat"
                               >
-                                {rel.mode === "tunnel"
-                                  ? "隧道转发"
-                                  : "端口转发"}
+                                {"隧道转发"}
                               </Chip>
                               {!rel.forwardExists ? (
                                 <Chip
@@ -483,7 +479,7 @@ export function RelayModal({
                     <p className="text-sm font-medium">添加中转</p>
                     {usable.length === 0 && !loading && (
                       <p className="text-xs text-warning">
-                        没有可用的隧道：请先在“隧道”页创建以中转机为入口的端口转发或隧道转发。
+                        没有可用的隧道：请先在“隧道”页创建以中转机为入口的隧道转发。
                       </p>
                     )}
                     <Select

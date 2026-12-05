@@ -6,7 +6,7 @@ const RETRY_DELAYS_MS = [2000, 3000, 5000];
 
 /**
  * True when the response never made it back (connection dropped during a
- * whole-process realm restart, Axios timeout, or proxy 502/504/524).
+ * whole-process restart, Axios timeout, or proxy 502/504/524).
  */
 export function isLostOrTimedOut(res: { code: number; msg: string }): boolean {
   if (res.code !== -1) {
@@ -20,12 +20,11 @@ export function isLostOrTimedOut(res: { code: number; msg: string }): boolean {
 }
 
 /**
- * Creating a forward on a realm tunnel restarts realm on the entry node.
- * When the browser reaches the panel through that same node (or the first
- * realm install outlives an intermediate proxy timeout), the HTTP request
- * can fail even though the forward was committed. Poll once the connection
- * returns so we do not leave the modal open and trigger a duplicate-port
- * error on retry.
+ * Creating a forward can restart the runtime on the entry node. When the
+ * browser reaches the panel through that same node (or the restart outlives
+ * an intermediate proxy timeout), the HTTP request can fail even though the
+ * forward was committed. Poll once the connection returns so we do not
+ * leave the modal open and trigger a duplicate-port error on retry.
  */
 export async function forwardCreatedDespiteDrop(
   res: { code: number; msg: string },

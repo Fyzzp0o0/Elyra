@@ -49,7 +49,6 @@ export interface Tunnel {
   probeTargetHost?: string;
   probeTargetPort?: number;
   /** "" = agent forwarder, "realm" = realm on the entry nodes. */
-  engine?: string;
   bestExitState?: BestExitState;
   status: number;
   createdTime: string;
@@ -82,7 +81,6 @@ export interface TunnelForm {
   shape: boolean; // 轻档特征弱化(填充+整形)
   probeTargetHost?: string;
   probeTargetPort?: number;
-  engine?: string;
   status: number;
 }
 

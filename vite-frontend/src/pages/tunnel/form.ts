@@ -185,10 +185,6 @@ export const validateTunnelForm = (
   }
 
   if (form.type === 2) {
-    if (form.forwardMode === "nftables") {
-      errors.type = "nftables 服务器仅支持端口转发";
-    }
-
     if (!form.outNodeId || form.outNodeId.length === 0) {
       errors.outNodeId = "请至少选择一个出口服务器";
     } else {
@@ -214,33 +210,9 @@ export const validateTunnelForm = (
     }
   }
 
-  if (form.forwardMode === "nftables") {
-    const nftEntryNodes = (form.inNodeId || []).filter((item) => {
-      const node = nodes.find((n) => n.id === item.nodeId);
-
-      return node?.forwardMode === "nftables";
-    });
-
-    if (nftEntryNodes.length > 0) {
-      if (form.inNodeId.length !== 1) {
-        errors.inNodeId = "nftables 服务器仅支持单入口隧道";
-      }
-      if ((form.outNodeId || []).length > 0) {
-        errors.outNodeId = "nftables 服务器不支持出口服务器配置";
-      }
-    }
-  }
-
   return errors;
 };
 
-export const getTunnelTypeDisplay = (type: number) => {
-  switch (type) {
-    case 1:
-      return { text: "端口转发", color: "primary" };
-    case 2:
-      return { text: "隧道转发", color: "secondary" };
-    default:
-      return { text: "未知", color: "default" };
-  }
+export const getTunnelTypeDisplay = (_type: number) => {
+  return { text: "隧道转发", color: "secondary" };
 };

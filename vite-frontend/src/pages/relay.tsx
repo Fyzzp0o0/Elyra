@@ -564,7 +564,7 @@ function LinesView() {
                     <div className="hidden h-px flex-1 bg-divider md:block" />
                     <div className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-divider bg-default-50 px-2.5 py-1 text-xs dark:bg-default-100/50">
                       <span className="truncate font-medium text-default-700">
-                        {relay.tunnelName || t("端口转发")}
+                        {relay.tunnelName || t("隧道")}
                       </span>
                       <span className="shrink-0 rounded bg-content1 px-1 py-0.5 text-[10px] text-default-400">
                         {relay.mode === "tunnel" ? t("隧道") : t("端口")}
@@ -666,8 +666,8 @@ function LinesView() {
                             </div>
                             <div className="truncate font-mono text-[11px] text-default-400">
                               {viewMode === "byEntry"
-                                ? `${relay.tunnelName || t("端口转发")} · ${relayEntryEndpoint(relay)}`
-                                : `${inbound.name} · ${relay.tunnelName || t("端口转发")}`}
+                                ? `${relay.tunnelName || t("隧道")} · ${relayEntryEndpoint(relay)}`
+                                : `${inbound.name} · ${relay.tunnelName || t("隧道")}`}
                             </div>
                           </div>
                         </div>
