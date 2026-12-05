@@ -79,7 +79,7 @@ func (h *Handler) applyTunnelRuntimeWithMode(state *tunnelCreateState, upsert bo
 			}
 			createdChains = append(createdChains, chainNode.NodeID)
 
-			serviceData := buildTunnelChainServiceConfig(state.TunnelID, chainNode, state.Nodes[chainNode.NodeID], len(nextTargets), state.Secret)
+			serviceData := buildTunnelChainServiceConfig(state.TunnelID, chainNode, state.Nodes[chainNode.NodeID], len(nextTargets), state.Secret, state.Transport)
 			if err := h.addTunnelServiceOnNodeWithMode(chainNode.NodeID, state.TunnelID, serviceData, upsert); err != nil {
 				if shouldDeferTunnelRuntimeApplyError(err) {
 					continue
@@ -95,7 +95,7 @@ func (h *Handler) applyTunnelRuntimeWithMode(state *tunnelCreateState, upsert bo
 		if node != nil && (node.IsRemote == 1 || node.Status != 1) {
 			continue
 		}
-		serviceData := buildTunnelChainServiceConfig(state.TunnelID, outNode, state.Nodes[outNode.NodeID], 1, state.Secret)
+		serviceData := buildTunnelChainServiceConfig(state.TunnelID, outNode, state.Nodes[outNode.NodeID], 1, state.Secret, state.Transport)
 		if err := h.addTunnelServiceOnNodeWithMode(outNode.NodeID, state.TunnelID, serviceData, upsert); err != nil {
 			if shouldDeferTunnelRuntimeApplyError(err) {
 				continue
@@ -442,7 +442,7 @@ func runtimeStrategyForTargets(owner tunnelRuntimeNode, targets []tunnelRuntimeN
 	return runtimeTunnelStrategy(strategy)
 }
 
-func buildTunnelChainServiceConfig(tunnelID int64, chainNode tunnelRuntimeNode, node *nodeRecord, nextHopCandidateCount int, secret string) []map[string]interface{} {
+func buildTunnelChainServiceConfig(tunnelID int64, chainNode tunnelRuntimeNode, node *nodeRecord, nextHopCandidateCount int, secret string, transport string) []map[string]interface{} {
 	if node == nil {
 		return nil
 	}
@@ -465,7 +465,7 @@ func buildTunnelChainServiceConfig(tunnelID int64, chainNode tunnelRuntimeNode, 
 		"name":     fmt.Sprintf("tunnel_%d", tunnelID),
 		"addr":     processServerAddress(fmt.Sprintf("%s:%d", defaultString(strings.TrimSpace(chainNode.ConnectIP), node.TCPListenAddr), chainNode.Port)),
 		"handler":  handlerCfg,
-		"listener": buildTunnelListenerConfig(protocol, secret, tunnelRuleID(tunnelID)),
+		"listener": buildTunnelListenerConfig(protocol, secret, tunnelRuleID(tunnelID), transport),
 	}
 	if chainNode.ChainType == 2 {
 		service["handler"].(map[string]interface{})["chain"] = fmt.Sprintf("chains_%d", tunnelID)
@@ -571,15 +571,19 @@ func buildTunnelDialerConfigWithTransport(protocol, secret, ruleID, transport st
 	return dialer
 }
 
-func buildTunnelListenerConfig(protocol, secret, ruleID string) map[string]interface{} {
+func buildTunnelListenerConfig(protocol, secret, ruleID, transport string) map[string]interface{} {
 	listener := map[string]interface{}{
 		"type": protocol,
 	}
 	if secretKey, routeKey, ok := tunnelCodecMetadata(protocol); ok {
-		listener["metadata"] = map[string]interface{}{
+		md := map[string]interface{}{
 			secretKey: secret,
 			routeKey:  ruleID,
 		}
+		if transport == "kcp" || transport == "adaptive" {
+			md["kcp"] = true
+		}
+		listener["metadata"] = md
 	}
 	return listener
 }
