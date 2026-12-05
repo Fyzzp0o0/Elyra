@@ -111,7 +111,7 @@ func prepareSQLiteNftablesColumns(db *gorm.DB) error {
 
 // ─── Migration ───────────────────────────────────────────────────────
 
-const currentSchemaVersion = 9
+const currentSchemaVersion = 10
 
 var ensurePostgresIDDefaultsFn = ensurePostgresIDDefaults
 var migrateViteConfigValueColumnTypeFn = migrateViteConfigValueColumnType
@@ -208,6 +208,12 @@ func migrateSchema(db *gorm.DB) error {
 
 	if ver < 9 {
 		if err := migrateTunnelTransportAdaptiveFn(db); err != nil {
+			return err
+		}
+	}
+
+	if ver < 10 {
+		if err := migratePortForwardRemovalFn(db); err != nil {
 			return err
 		}
 	}
@@ -686,3 +692,44 @@ func migrateTunnelTransportAdaptive(db *gorm.DB) error {
 }
 
 var migrateTunnelTransportAdaptiveFn = migrateTunnelTransportAdaptive
+
+// migratePortForwardRemoval wipes type=1 (port-forward) tunnels and their
+// dependent rows, drops realm kernels, and normalizes forward_mode to
+// agent (nftables mode removed with the port-forward type).
+func migratePortForwardRemoval(db *gorm.DB) error {
+	steps := []struct {
+		name string
+		run  func() error
+	}{
+		{"share runtimes", func() error {
+			return db.Exec("DELETE FROM peer_share_runtime WHERE role = 'forward'").Error
+		}},
+		{"type-1 chain rows", func() error {
+			return db.Exec("DELETE FROM chain_tunnel WHERE tunnel_id IN (SELECT id FROM tunnel WHERE type = 1)").Error
+		}},
+		{"type-1 forwards", func() error {
+			return db.Exec("DELETE FROM forward WHERE tunnel_id IN (SELECT id FROM tunnel WHERE type = 1)").Error
+		}},
+		{"type-1 tunnels", func() error {
+			return db.Exec("DELETE FROM tunnel WHERE type = 1").Error
+		}},
+		{"realm kernels", func() error {
+			return db.Exec("DELETE FROM node_kernel WHERE kernel_type = 'realm'").Error
+		}},
+		{"forward_mode", func() error {
+			return db.Exec("UPDATE node SET forward_mode = 'agent' WHERE forward_mode = 'nftables'").Error
+		}},
+	}
+	for _, st := range steps {
+		if err := st.run(); err != nil {
+			msg := strings.ToLower(err.Error())
+			if strings.Contains(msg, "no such table") || (strings.Contains(msg, "relation") && strings.Contains(msg, "does not exist")) {
+				continue
+			}
+			return fmt.Errorf("%s: %w", st.name, err)
+		}
+	}
+	return nil
+}
+
+var migratePortForwardRemovalFn = migratePortForwardRemoval

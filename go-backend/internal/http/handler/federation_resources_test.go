@@ -143,25 +143,6 @@ func TestPeerResourcePreRegistrationAndDatabaseFailure(t *testing.T) {
 	}
 }
 
-func TestPeerResourceBindingDatabaseFailure(t *testing.T) {
-	a := newCleanupAgent(t)
-	share := resourceTestShare(t, a.h, "resource-bind-failure")
-	if err := a.h.repo.DB().Callback().Create().Before("gorm:create").Register("fail-runtime-registration", func(tx *gorm.DB) {
-		if tx.Statement.Table == "peer_share_runtime" {
-			tx.AddError(errors.New("simulated binding failure"))
-		}
-	}); err != nil {
-		t.Fatal(err)
-	}
-	defer a.h.repo.DB().Callback().Create().Remove("fail-runtime-registration")
-	got := resourceTestCommand(t, a.h, share, "AddService", resourceTestService("70_1_0", 31001))
-	if got.Code == 0 {
-		t.Fatal("binding failure returned success")
-	}
-	if len(a.commandsOfType("UpdateService")) != 0 {
-		t.Fatal("service sent before successful binding")
-	}
-}
 
 func TestPeerResourceScopedNameRoundTrip(t *testing.T) {
 	for _, name := range []string{"70_1_0", "70_1_0_tcp", "70_1_0_udp", "a-b_c"} {

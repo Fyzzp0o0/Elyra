@@ -624,70 +624,7 @@ func parseFederationForwardServiceNamesForRelease(data interface{}) []string {
 }
 
 func (h *Handler) bindPeerShareForwardRuntimeServices(share *repo.PeerShare, data interface{}) error {
-	if h == nil || h.repo == nil || share == nil {
-		return nil
-	}
-	bindings := parseFederationForwardServiceBindings(data)
-	if len(bindings) == 0 {
-		return nil
-	}
-
-	now := time.Now().UnixMilli()
-	for _, binding := range bindings {
-		runtime, err := h.repo.GetActiveForwardPeerShareRuntimeByPort(share.ID, binding.Port)
-		if err != nil {
-			return err
-		}
-		if runtime == nil {
-			runtime, err = h.repo.GetActiveForwardPeerShareRuntimeByServiceName(share.ID, binding.Name)
-			if err != nil {
-				return err
-			}
-		}
-		if runtime == nil {
-			if err := h.repo.CreatePeerShareRuntime(&repo.PeerShareRuntime{
-				ShareID:       share.ID,
-				NodeID:        share.NodeID,
-				ReservationID: randomToken(24),
-				ResourceKey:   fmt.Sprintf("forward-runtime:%d:%s:%d:%s", share.ID, binding.Name, binding.Port, randomToken(8)),
-				BindingID:     "",
-				Role:          "forward",
-				ChainName:     "",
-				ServiceName:   binding.Name,
-				Protocol:      "tcp",
-				Strategy:      "fifo",
-				Port:          binding.Port,
-				Target:        "",
-				Applied:       1,
-				Status:        1,
-				CreatedTime:   now,
-				UpdatedTime:   now,
-			}); err != nil {
-				return err
-			}
-			continue
-		}
-		if runtime.ReleasePending != 0 {
-			return fmt.Errorf("runtime release is pending")
-		}
-		if runtime.ServiceName == binding.Name && runtime.Applied == 1 && runtime.Port == binding.Port && runtime.Status == 1 {
-			continue
-		}
-		runtime.ServiceName = binding.Name
-		runtime.Port = binding.Port
-		runtime.Applied = 1
-		runtime.Status = 1
-		runtime.UpdatedTime = now
-		if strings.TrimSpace(runtime.Protocol) == "" {
-			runtime.Protocol = "tcp"
-		}
-		if strings.TrimSpace(runtime.Strategy) == "" {
-			runtime.Strategy = "fifo"
-		}
-		if err := h.repo.UpdatePeerShareRuntime(runtime); err != nil {
-			return err
-		}
-	}
+	// 分享端口(Role=forward 运行时)已剥离;资源仍照常保存。
 	return nil
 }
 

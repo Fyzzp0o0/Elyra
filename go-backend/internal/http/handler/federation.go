@@ -13,7 +13,6 @@ import (
 
 	"go-backend/internal/http/client"
 	"go-backend/internal/http/response"
-	"go-backend/internal/store/repo"
 )
 
 func resolveRemoteNodeAddresses(serverIP, serverIPV4, serverIPV6 string) (primaryIP, v4, v6 string) {
@@ -132,105 +131,9 @@ func (h *Handler) nodeImport(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) federationTunnelCreate(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("Invalid method"))
-		return
-	}
-
-	token := extractBearerToken(r)
-	share, err := h.repo.GetPeerShareByToken(token)
-	if err != nil || share == nil {
-		response.WriteJSON(w, response.Err(401, "Unauthorized"))
-		return
-	}
-	if isPeerShareFlowExceeded(share) {
-		response.WriteJSON(w, response.Err(403, "Share traffic limit exceeded"))
-		return
-	}
-
-	var req federationTunnelRequest
-	if err := decodeJSON(r.Body, &req); err != nil {
-		response.WriteJSON(w, response.ErrDefault("Invalid JSON"))
-		return
-	}
-
-	if req.RemotePort < share.PortRangeStart || req.RemotePort > share.PortRangeEnd {
-		response.WriteJSON(w, response.Err(403, "Port out of range"))
-		return
-	}
-
-	usedPorts, err := h.repo.ListUsedPortsOnNode(share.NodeID)
-	if err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	for _, port := range usedPorts {
-		if port == req.RemotePort {
-			response.WriteJSON(w, response.Err(403, "Port already in use"))
-			return
-		}
-	}
-
-	runtimeOnPort, err := h.repo.GetActiveForwardPeerShareRuntimeByPort(share.ID, req.RemotePort)
-	if err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	if runtimeOnPort != nil {
-		response.WriteJSON(w, response.Err(403, "Port already in use"))
-		return
-	}
-	existsOnNodePort, err := h.repo.ExistsActivePeerShareRuntimeOnNodePort(share.NodeID, req.RemotePort)
-	if err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	if existsOnNodePort {
-		response.WriteJSON(w, response.Err(403, "Port already in use"))
-		return
-	}
-
-	now := time.Now().UnixMilli()
-	tunnelID, err := h.repo.CreateFederationTunnel(
-		fmt.Sprintf("Share-%d-Port-%d", share.ID, req.RemotePort),
-		1,
-		req.Protocol,
-		now,
-		share.NodeID,
-		req.RemotePort,
-	)
-	if err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-
-	runtime := &repo.PeerShareRuntime{
-		ShareID:       share.ID,
-		NodeID:        share.NodeID,
-		ReservationID: randomToken(24),
-		ResourceKey:   fmt.Sprintf("federation-forward-%d-%d-%d", share.ID, tunnelID, req.RemotePort),
-		BindingID:     "",
-		Role:          "forward",
-		ChainName:     "",
-		ServiceName:   "",
-		Protocol:      defaultString(req.Protocol, "tcp"),
-		Strategy:      "fifo",
-		Port:          req.RemotePort,
-		Target:        strings.TrimSpace(req.Target),
-		Applied:       0,
-		Status:        1,
-		CreatedTime:   now,
-		UpdatedTime:   now,
-	}
-	if err := h.repo.CreatePeerShareRuntime(runtime); err != nil {
-		_ = h.deleteTunnelByID(tunnelID)
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-
-	response.WriteJSON(w, response.OK(map[string]interface{}{
-		"tunnelId": tunnelID,
-	}))
+	// 分享端口能力已剥离(依赖 type=1 隧道);接口保留但直接拒绝,
+	// 供旧消费端得到明确错误。
+	response.WriteJSON(w, response.Err(403, "分享端口功能已移除"))
 }
 
 func (h *Handler) syncRemoteNodeStatuses(items []map[string]interface{}) {

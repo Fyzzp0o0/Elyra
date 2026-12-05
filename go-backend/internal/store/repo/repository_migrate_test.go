@@ -86,7 +86,7 @@ func TestOpenBackfillsSQLiteLegacyTunnelProbeTargetColumns(t *testing.T) {
 	}
 	if err := db.Exec(`
 		INSERT INTO tunnel(id, name, traffic_ratio, type, protocol, flow, created_time, updated_time, status, in_ip)
-		VALUES(1, 'legacy-tunnel', 1, 1, 'tls', 1, 1, 1, 1, '')
+		VALUES(1, 'legacy-tunnel', 1, 2, 'tls', 1, 1, 1, 1, '')
 	`).Error; err != nil {
 		t.Fatalf("insert legacy tunnel: %v", err)
 	}
