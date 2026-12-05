@@ -583,10 +583,7 @@ func buildForwardServiceConfigs(baseName string, forward *forwardRecord, tunnel 
 		if tunnel != nil && tunnel.Type == 2 {
 			service["handler"].(map[string]interface{})["chain"] = fmt.Sprintf("chains_%d", forward.TunnelID)
 		}
-		if tunnel != nil && tunnel.Type == 1 && strings.TrimSpace(node.InterfaceName) != "" {
-			serviceMetadata := ensureServiceMetadata(service)
-			serviceMetadata["interface"] = node.InterfaceName
-		}
+
 		services = append(services, service)
 	}
 

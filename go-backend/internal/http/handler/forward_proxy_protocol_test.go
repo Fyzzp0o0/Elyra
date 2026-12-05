@@ -19,7 +19,7 @@ func TestBuildForwardServiceConfigsAppliesProxyProtocolReceiveAndSendIndependent
 		ProxyProtocolReceive: 1,
 		ProxyProtocolSend:    2,
 	}
-	tunnel := &tunnelRecord{Type: 1}
+	tunnel := &tunnelRecord{Type: 2}
 	node := &nodeRecord{
 		InterfaceName: "eth0",
 		TCPListenAddr: "0.0.0.0",
@@ -35,9 +35,6 @@ func TestBuildForwardServiceConfigsAppliesProxyProtocolReceiveAndSendIndependent
 		serviceMetadata, ok := service["metadata"].(map[string]interface{})
 		if !ok {
 			t.Fatalf("expected metadata map, got %T", service["metadata"])
-		}
-		if serviceMetadata["interface"] != "eth0" {
-			t.Fatalf("expected interface metadata eth0, got %v", serviceMetadata["interface"])
 		}
 		if serviceMetadata["proxyProtocol"] != 1 {
 			t.Fatalf("expected service proxyProtocol 1 for receive mode, got %v", serviceMetadata["proxyProtocol"])
@@ -66,7 +63,7 @@ func TestBuildForwardServiceConfigsKeepsLegacyProxyProtocolAsSend(t *testing.T) 
 		Strategy:      "fifo",
 		ProxyProtocol: 2,
 	}
-	tunnel := &tunnelRecord{Type: 1}
+	tunnel := &tunnelRecord{Type: 2}
 	node := &nodeRecord{
 		TCPListenAddr: "0.0.0.0",
 		UDPListenAddr: "0.0.0.0",

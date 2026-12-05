@@ -310,7 +310,6 @@ func (r *Repository) exportTunnels() ([]model.TunnelBackup, error) {
 			CreatedTime: t.CreatedTime, UpdatedTime: t.UpdatedTime,
 			Status: t.Status, Inx: t.Inx, IPPreference: t.IPPreference,
 			ProbeTargetHost: t.ProbeTargetHost, ProbeTargetPort: t.ProbeTargetPort,
-			Engine: t.Engine,
 		}
 		if t.InIP.Valid {
 			b.InIP = t.InIP.String
@@ -816,7 +815,6 @@ func importTunnels(tx *gorm.DB, tunnels []model.TunnelBackup, now int64) (int, e
 			IPPreference:    t.IPPreference,
 			ProbeTargetHost: t.ProbeTargetHost,
 			ProbeTargetPort: t.ProbeTargetPort,
-			Engine:          t.Engine,
 		}
 		err := tx.Clauses(clause.OnConflict{
 			Columns: []clause.Column{{Name: "id"}},

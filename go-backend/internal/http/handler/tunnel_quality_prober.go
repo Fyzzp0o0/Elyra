@@ -504,10 +504,6 @@ func (p *tunnelQualityProber) probeTunnelCandidateHops(
 		return nil
 	}
 
-	if tunnelType != 2 {
-		return p.probePublicTargetCandidates("entry", 0, inNodes, selectedNodeIDs, options, probeTarget, ping)
-	}
-
 	groups := make([]tunnelQualityCandidateGroup, 0, 2+len(chainHops))
 	groups = append(groups, tunnelQualityCandidateGroup{role: "entry", roleIndex: 0, nodes: inNodes})
 	for i, hop := range chainHops {

@@ -323,9 +323,6 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 }
 
 func validateTunnelRuntimeBeforeApply(state *tunnelCreateState) error {
-	if state.Type != 2 {
-		return nil
-	}
 	for _, node := range state.Nodes {
 		if node.IsRemote == 1 && (strings.TrimSpace(node.RemoteURL) == "" || strings.TrimSpace(node.RemoteToken) == "") {
 			return fmt.Errorf("远程服务器 %s 缺少共享配置", nodeDisplayName(node))

@@ -836,7 +836,6 @@ type TunnelBackup struct {
 	IPPreference    string              `json:"ipPreference,omitempty"`
 	ProbeTargetHost string              `json:"probeTargetHost,omitempty"`
 	ProbeTargetPort int                 `json:"probeTargetPort,omitempty"`
-	Engine          string              `json:"engine,omitempty"`
 	ChainTunnels    []ChainTunnelBackup `json:"chainTunnels,omitempty"`
 }
 
@@ -991,7 +990,6 @@ type TunnelRecord struct {
 	Protocol          string
 	ProbeTargetHost   string
 	ProbeTargetPort   int
-	Engine            string
 	Secret            string
 	Transport         string
 	Shape             bool

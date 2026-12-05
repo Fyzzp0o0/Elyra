@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"go-backend/internal/http/client"
 	"go-backend/internal/http/response"
 	"go-backend/internal/store/model"
 	"go-backend/internal/store/repo"
@@ -105,54 +104,6 @@ func (h *Handler) tunnelCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if len(runtimeState.InNodes) > 0 {
-		firstNodeID := runtimeState.InNodes[0].NodeID
-		isRemote, rUrl, rToken, _ := h.repo.GetNodeRemoteFieldsTx(tx, firstNodeID)
-		if isRemote == 1 {
-			fc := client.NewFederationClient()
-
-			targetProto := "tcp"
-			targetPort := 0
-			targetAddr := ""
-
-			if typeVal == 1 {
-				if len(runtimeState.OutNodes) > 0 {
-					outNode := runtimeState.OutNodes[0]
-					outNodeRec := runtimeState.Nodes[outNode.NodeID]
-					targetAddr = processServerAddress(outNodeRec.ServerIP)
-					if outNode.Port > 0 {
-						targetAddr = fmt.Sprintf("%s:%d", targetAddr, outNode.Port)
-					}
-				}
-				if len(runtimeState.InNodes) > 0 {
-					inNodesRaw := asMapSlice(req["inNodeId"])
-					if len(inNodesRaw) > 0 {
-						targetPort = asInt(inNodesRaw[0]["port"], 0)
-						targetProto = defaultString(asString(inNodesRaw[0]["protocol"]), "tcp")
-					}
-				}
-
-				if targetPort > 0 && targetAddr != "" {
-					inNodeRec := runtimeState.Nodes[firstNodeID]
-					if err := validateRemoteNodePort(inNodeRec, targetPort); err != nil {
-						response.WriteJSON(w, response.ErrDefault(err.Error()))
-						return
-					}
-					domainCfg, _ := h.repo.GetConfigByName("panel_domain")
-					localDomain := ""
-					if domainCfg != nil {
-						localDomain = domainCfg.Value
-					}
-					_, err := fc.CreateTunnel(rUrl.String, rToken.String, localDomain, targetProto, targetPort, targetAddr)
-					if err != nil {
-						response.WriteJSON(w, response.ErrDefault("Remote tunnel creation failed: "+err.Error()))
-						return
-					}
-				}
-			}
-		}
-	}
-
 	var tunnelInIP sql.NullString
 	if trimmed := strings.TrimSpace(inIP); trimmed != "" {
 		tunnelInIP = sql.NullString{String: trimmed, Valid: true}
@@ -237,8 +188,8 @@ func (h *Handler) tunnelCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) cleanupTunnelRuntime(tunnelID int64) {
-	tunnel, err := h.getTunnelRecord(tunnelID)
-	if err != nil || tunnel.Type != 2 {
+	_, err := h.getTunnelRecord(tunnelID)
+	if err != nil {
 		return
 	}
 	chainRows, err := h.listChainNodesForTunnel(tunnelID)
@@ -588,9 +539,7 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 			if len(runtimeState.InNodes) > 0 && strings.TrimSpace(runtimeState.InNodes[0].Protocol) != "" {
 				updateProtocol = strings.TrimSpace(runtimeState.InNodes[0].Protocol)
 			}
-			if oldTunnel == nil || oldTunnel.Type != 2 {
-				h.rollbackTunnelRuntime(createdChains, createdServices, id, updateProtocol)
-			}
+			h.rollbackTunnelRuntime(createdChains, createdServices, id, updateProtocol)
 			applyErr = errors.Join(applyErr, h.cleanupFederationRuntime(id))
 			if len(federationReleaseRefs) == 0 && shouldDeferTunnelRuntimeApplyError(applyErr) {
 				response.WriteJSON(w, response.OKEmpty())

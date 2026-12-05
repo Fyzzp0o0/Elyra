@@ -31,9 +31,6 @@ func (h *Handler) applyTunnelRuntimeWithMode(state *tunnelCreateState, upsert bo
 	}
 	createdChains := make([]int64, 0)
 	createdServices := make([]int64, 0)
-	if state.Type != 2 {
-		return createdChains, createdServices, nil
-	}
 
 	for _, inNode := range state.InNodes {
 		targets := state.OutNodes
