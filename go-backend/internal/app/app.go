@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"log"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -51,7 +52,7 @@ func New(cfg config.Config) (*App, error) {
 	h := handler.New(r, cfg.JWTSecret)
 	h.StartAutoUpgradeLoop()
 	h.SetGeoIP(geoIPFromConfig(cfg))
-	router := httpserver.NewRouter(h, cfg.JWTSecret)
+	router := httpserver.NewRouter(h, cfg.JWTSecret, cfg.WebDir)
 
 	s := &http.Server{
 		Addr:              cfg.Addr,
@@ -68,6 +69,10 @@ func New(cfg config.Config) (*App, error) {
 func (a *App) Run() error {
 	if a.h != nil {
 		a.h.StartBackgroundJobs()
+	}
+	if a.cfg.CertFile != "" && a.cfg.KeyFile != "" {
+		log.Printf("serving HTTPS with cert=%s", a.cfg.CertFile)
+		return a.server.ListenAndServeTLS(a.cfg.CertFile, a.cfg.KeyFile)
 	}
 	return a.server.ListenAndServe()
 }

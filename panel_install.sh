@@ -15,8 +15,6 @@ PROXY_ENABLED="${PROXY_ENABLED:-}"
 PROXY_URL="${PROXY_URL:-}"
 DEFAULT_PANEL_DEPLOY_DIR="/opt/elyra-panel"
 PANEL_SERVICE="${ELYRA_PANEL_SERVICE:-elyra-panel}"
-PANEL_NGINX_CONF="${ELYRA_NGINX_DIR:-/etc/nginx/sites-available}/elyra-panel"
-PANEL_CADDYFILE="/etc/caddy/Caddyfile"
 PANEL_SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 
 # GitHub 加速
@@ -217,9 +215,13 @@ resolve_deploy_dir() {
 
 # 健康检查
 wait_for_backend_healthy() {
-  local backend_port="$1" tries=60
+  local env_file="$DEPLOY_DIR/.env" scheme="http" port="$1" tries=60 extra=(-f -s -S)
+  if [[ -n "$(get_env_var "$env_file" "SERVER_CERT_FILE")" ]]; then
+    scheme="https"
+    extra+=(-k)
+  fi
   for _ in $(seq 1 "$tries"); do
-    if curl -fsS "http://127.0.0.1:${backend_port}/flow/test" >/dev/null 2>&1; then
+    if curl "${extra[@]}" "${scheme}://127.0.0.1:${port}/flow/test" >/dev/null 2>&1; then
       return 0
     fi
     sleep 1
@@ -227,15 +229,12 @@ wait_for_backend_healthy() {
   return 1
 }
 
-wait_for_frontend_healthy() {
-  local frontend_port="$1" tries=60
-  for _ in $(seq 1 "$tries"); do
-    if curl -fsS "http://127.0.0.1:${frontend_port}/" >/dev/null 2>&1; then
-      return 0
-    fi
-    sleep 1
-  done
-  return 1
+# 面板监听端口:HTTPS 配置存在时为 443,否则 6365
+panel_listen_port() {
+  local env_file="$DEPLOY_DIR/.env" addr
+  addr="$(get_env_var "$env_file" "SERVER_ADDR")"
+  addr="${addr:-:6365}"
+  echo "${addr##*:}"
 }
 
 # 依赖安装（只检查实际命令；ca-certificates 是软件包而非命令，
@@ -255,299 +254,16 @@ ensure_apt_packages() {
   done
 }
 
-install_nginx() {
-  if ! command -v nginx >/dev/null 2>&1; then
-    echo "📦 安装 nginx ..."
-    DEBIAN_FRONTEND=noninteractive apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nginx
-  fi
-  if ! systemctl is-active --quiet nginx; then
-    systemctl enable --now nginx
-  fi
-}
-
-write_nginx_site() {
-  local backend_port="$1" frontend_port="$2"
-  cat > "${ELYRA_NGINX_DIR:-/etc/nginx/sites-available}/elyra-panel" <<NGINXEOF
-# Elyra 面板站点（由 panel_install.sh 生成）
-server {
-    listen ${frontend_port} default_server;
-    listen [::]:${frontend_port} default_server;
-    server_name _;
-    root ${DEPLOY_DIR}/web;
-    index index.html;
-
-    # PWA 和 Service Worker 不缓存
-    location ~* (sw\.js|service-worker\.js|workbox-.*\.js|manifest\.webmanifest)$ {
-        add_header Cache-Control "no-cache, no-store, must-revalidate";
-        add_header Pragma "no-cache";
-        add_header Expires "0";
-        try_files \$uri =404;
-    }
-
-    # 静态文件缓存
-    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg)$ {
-        expires 30d;
-        add_header Cache-Control "public, immutable";
-    }
-
-    # HTML 文件不缓存
-    location ~* \.(?:htm|html)$ {
-        add_header Cache-Control "no-cache, no-store, must-revalidate";
-        add_header Pragma "no-cache";
-        add_header Expires "0";
-        try_files \$uri \$uri/ /index.html;
-    }
-
-    # React Router 的 history 模式支持
-    location / {
-        try_files \$uri \$uri/ /index.html;
-    }
-
-    # API 流式诊断（SSE）
-    location = /api/v1/tunnel/diagnose/stream {
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_http_version 1.1;
-        proxy_buffering off;
-        proxy_cache off;
-        chunked_transfer_encoding on;
-        proxy_read_timeout 120s;
-        proxy_send_timeout 120s;
-        proxy_pass http://127.0.0.1:${backend_port}/api/v1/tunnel/diagnose/stream;
-    }
-
-    location = /api/v1/forward/diagnose/stream {
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_http_version 1.1;
-        proxy_buffering off;
-        proxy_cache off;
-        chunked_transfer_encoding on;
-        proxy_read_timeout 120s;
-        proxy_send_timeout 120s;
-        proxy_pass http://127.0.0.1:${backend_port}/api/v1/forward/diagnose/stream;
-    }
-
-    # 状态页主题包上传（后端上限 32 MiB，nginx 默认只放行 1 MiB）
-    location = /api/v1/status-theme/upload {
-        client_max_body_size 33m;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_read_timeout 180s;
-        proxy_send_timeout 180s;
-        proxy_pass http://127.0.0.1:${backend_port}/api/v1/status-theme/upload;
-    }
-
-    # 公开状态页：由后端按所选主题提供
-    location = /status {
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_pass http://127.0.0.1:${backend_port}/status;
-    }
-
-    location ^~ /status/ {
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_pass http://127.0.0.1:${backend_port}/status/;
-    }
-
-    location ^~ /api/v1/ {
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_read_timeout 300s;
-        proxy_send_timeout 300s;
-        proxy_pass http://127.0.0.1:${backend_port}/api/v1/;
-    }
-
-    # 流量与配置上报接口反向代理
-    location /flow/upload {
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_pass http://127.0.0.1:${backend_port}/flow/upload;
-    }
-
-    location /flow/config {
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_pass http://127.0.0.1:${backend_port}/flow/config;
-    }
-
-    # WebSocket 代理 - system-info
-    location /system-info {
-        proxy_pass http://127.0.0.1:${backend_port}/system-info;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_read_timeout 3600s;
-        proxy_send_timeout 3600s;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-    }
-}
-NGINXEOF
-}
-
-apply_nginx_site() {
-  mkdir -p /etc/nginx/sites-enabled
-  ln -sf "$PANEL_NGINX_CONF" /etc/nginx/sites-enabled/elyra-panel
-  # 避免默认站点抢占 80 端口影响 Caddy HTTPS
-  if [[ -f /etc/nginx/sites-enabled/default ]]; then
-    rm -f /etc/nginx/sites-enabled/default
-  fi
-  nginx -t
-  systemctl reload nginx || systemctl restart nginx
-}
-
-write_guardd_unit() {
-  cat > "${ELYRA_SYSTEMD_DIR:-/etc/systemd/system}/elyra-guardd.service" <<UNITEOF
-[Unit]
-Description=Elyra Upgrade Guardian
-After=network-online.target
-
-[Service]
-Type=simple
-ExecStart=${DEPLOY_DIR}/bin/guardd
-EnvironmentFile=${DEPLOY_DIR}/.env
-Environment=PANEL_DEPLOY_DIR=${DEPLOY_DIR}
-Environment=PANEL_SERVICE=${PANEL_SERVICE}
-Environment=HEALTH_URL=http://127.0.0.1:${BACKEND_PORT}/flow/test
-RuntimeDirectory=elyra-guard
-Restart=on-failure
-RestartSec=2
-TimeoutStopSec=15
-KillMode=mixed
-LimitNOFILE=1048576
-
-[Install]
-WantedBy=multi-user.target
-UNITEOF
-  systemctl daemon-reload
-}
-
-write_systemd_unit() {
-  cat > "${ELYRA_SYSTEMD_DIR:-/etc/systemd/system}/${PANEL_SERVICE}.service" <<UNITEOF
-[Unit]
-Description=Elyra Panel (backend)
-After=network-online.target postgresql.service
-Wants=network-online.target
-
-[Service]
-Type=simple
-ExecStart=${DEPLOY_DIR}/bin/paneld
-EnvironmentFile=${DEPLOY_DIR}/.env
-WorkingDirectory=${DEPLOY_DIR}
-Restart=on-failure
-RestartSec=3
-TimeoutStopSec=30
-KillMode=mixed
-LimitNOFILE=1048576
-
-[Install]
-WantedBy=multi-user.target
-UNITEOF
-  systemctl daemon-reload
-}
-
-# 部署布局
-prepare_panel_dirs() {
-  mkdir -p "$DEPLOY_DIR"/{bin,web,data,logs,backups}
-  rm -rf "$DEPLOY_DIR/web.new" "$DEPLOY_DIR/web.upgrade.old"
-  mkdir -p "$DEPLOY_DIR/web.new"
-}
-
-stage_panel_files() {
-  local version="$1" arch="$2"
-  local tmp
-  tmp="$(mktemp -d)"
-
-  # 更新路径不会走 prepare_panel_dirs,这里自建临时前端目录。
-  rm -rf "$DEPLOY_DIR/web.new"
-  mkdir -p "$DEPLOY_DIR/web.new"
-
-  download_and_verify "$version" "paneld-linux-${arch}" "$tmp/paneld"
-  chmod 0755 "$tmp/paneld"
-  if download_and_verify "$version" "guardd-linux-${arch}" "$tmp/guardd" 2>/dev/null; then
-    chmod 0755 "$tmp/guardd"
-    install -m 755 "$tmp/guardd" "$DEPLOY_DIR/bin/guardd"
-    HAS_GUARDD=1
-  else
-    HAS_GUARDD=0
-  fi
-  download_and_verify "$version" "elyra-frontend.tar.gz" "$tmp/frontend.tar.gz"
-  tar -xzf "$tmp/frontend.tar.gz" -C "$DEPLOY_DIR/web.new"
-  if [[ ! -f "$DEPLOY_DIR/web.new/index.html" ]]; then
-    echo "❌ 前端包内容无效（缺少 index.html）" >&2
-    rm -rf "$tmp"
-    exit 1
-  fi
-
-  mv "$tmp/paneld" "$DEPLOY_DIR/bin/paneld"
-  chmod 0755 "$DEPLOY_DIR/bin/paneld"
-  chown root:root "$DEPLOY_DIR/bin/paneld"
-
-  # 切换前端目录（tar 解压出的文件属主来自打包机，统一归 root）
-  rm -rf "$DEPLOY_DIR/web"
-  mv "$DEPLOY_DIR/web.new" "$DEPLOY_DIR/web"
-  chown -R root:root "$DEPLOY_DIR/web"
-
-  rm -rf "$tmp"
-}
-
-# 数据库配置
-prepare_postgres() {
-  local db_user db_pass db_name
-  db_user="${POSTGRES_USER:-elyra_panel}"
-  db_pass="${POSTGRES_PASSWORD:-$(generate_random 24)}"
-  db_name="${POSTGRES_DB:-elyra_panel}"
-
-  if ! command -v psql >/dev/null 2>&1; then
-    echo "📦 安装 PostgreSQL ..."
-    DEBIAN_FRONTEND=noninteractive apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql postgresql-client
-  fi
-  systemctl enable --now postgresql 2>/dev/null || service postgresql start
-
-  # 创建角色与数据库（幂等）
-  sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='${db_user}'" | grep -q 1 ||
-    sudo -u postgres psql -c "CREATE USER ${db_user} WITH PASSWORD '${db_pass}';"
-  sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='${db_name}'" | grep -q 1 ||
-    sudo -u postgres createdb -O "${db_user}" "${db_name}"
-
-  POSTGRES_DB="$db_name"
-  POSTGRES_USER="$db_user"
-  POSTGRES_PASSWORD="$db_pass"
-  DATABASE_URL="postgres://${db_user}:${db_pass}@127.0.0.1:5432/${db_name}?sslmode=disable"
-}
-
 # 写入 .env
 write_panel_env() {
-  local db_type="$1" backend_port="$2" frontend_port="$3" version="$4"
+  local db_type="$1" backend_port="$2" version="$3"
   local env_file="$DEPLOY_DIR/.env"
 
   touch "$env_file"
   chmod 600 "$env_file"
   upsert_env_var "$env_file" "SERVER_ADDR" ":6365"
   upsert_env_var "$env_file" "BACKEND_PORT" "$backend_port"
-  upsert_env_var "$env_file" "FRONTEND_PORT" "$frontend_port"
+  upsert_env_var "$env_file" "PANEL_WEB_DIR" "$DEPLOY_DIR/web"
   upsert_env_var "$env_file" "LOG_DIR" "$DEPLOY_DIR/logs"
   upsert_env_var "$env_file" "STATUS_THEMES_DIR" "$DEPLOY_DIR/data/themes"
   upsert_env_var "$env_file" "TZ" "Asia/Shanghai"
@@ -572,7 +288,7 @@ write_panel_env() {
 
 # 安装面板
 install_panel() {
-  local version arch backend_port frontend_port db_choice
+  local version arch backend_port db_choice
 
   if [[ "$(id -u)" -ne 0 ]]; then
     echo "❌ 请以 root 运行此脚本" >&2
@@ -595,10 +311,8 @@ install_panel() {
 
   # 端口
   backend_port="$(next_free_port "$(read_panel_port BACKEND_PORT 6365)")"
-  frontend_port="$(next_free_port "$(read_panel_port FRONTEND_PORT 6366)")"
   if [[ -n "${BACKEND_PORT:-}" ]]; then backend_port="$BACKEND_PORT"; fi
-  if [[ -n "${FRONTEND_PORT:-}" ]]; then frontend_port="$FRONTEND_PORT"; fi
-  echo "🔌 后端端口: $backend_port / 前端端口: $frontend_port"
+  echo "🔌 面板端口: $backend_port"
 
   # 数据库
   echo ""
@@ -642,7 +356,7 @@ install_panel() {
   # 下载与部署
   prepare_panel_dirs
   stage_panel_files "$version" "$arch"
-  write_panel_env "$DB_TYPE" "$backend_port" "$frontend_port" "$version"
+  write_panel_env "$DB_TYPE" "$backend_port" "$version"
 
   # systemd 服务
   write_systemd_unit
@@ -660,18 +374,15 @@ install_panel() {
   fi
   echo "✅ 后端已启动"
 
-  # nginx
-  install_nginx
-  write_nginx_site "$backend_port" "$frontend_port"
-  apply_nginx_site
-  if ! wait_for_frontend_healthy "$frontend_port"; then
-    echo "⚠️ 前端健康检查未通过，请检查 nginx: nginx -t && systemctl status nginx" >&2
-  fi
-
   echo ""
   echo "==============================================="
   echo "✅ 面板安装完成"
-  echo "   访问地址: http://<服务器IP>:${frontend_port}"
+  if [[ -n "$(get_env_var "$DEPLOY_DIR/.env" "SERVER_CERT_FILE")" ]]; then
+    panel_url="https://<服务器IP或域名>"
+  else
+    panel_url="http://<服务器IP>:${backend_port}"
+  fi
+  echo "   访问地址: ${panel_url}（面板内置静态前端，无需 nginx）"
   echo "   默认账号: admin_user / admin_user（首次登录请立即修改）"
   echo "   部署目录: $DEPLOY_DIR"
   echo "   服务管理: systemctl status $PANEL_SERVICE"
@@ -705,7 +416,7 @@ update_panel() {
     [[ "$confirm" == "y" || "$confirm" == "Y" ]] || { echo "已取消"; return; }
   fi
 
-  backend_port="$(get_env_var "$DEPLOY_DIR/.env" "BACKEND_PORT")"
+  backend_port="$(panel_listen_port)"
   backend_port="${backend_port:-6365}"
 
   backup_dir="$DEPLOY_DIR/backups/$(date +%Y%m%d%H%M%S)"
@@ -750,21 +461,6 @@ uninstall_panel() {
   fi
   rm -f "${ELYRA_SYSTEMD_DIR:-/etc/systemd/system}/${PANEL_SERVICE}.service"
   systemctl daemon-reload
-
-  rm -f /etc/nginx/sites-enabled/elyra-panel "$PANEL_NGINX_CONF"
-  if command -v nginx >/dev/null 2>&1; then
-    nginx -t 2>/dev/null && systemctl reload nginx 2>/dev/null || true
-  fi
-
-  # Caddy 配置清理
-  if [[ -f "$PANEL_CADDYFILE" ]]; then
-    read -r -p "删除 Caddy 配置（HTTPS）吗？(y/N): " caddy_confirm || caddy_confirm=""
-    if [[ "$caddy_confirm" == "y" || "$caddy_confirm" == "Y" ]]; then
-      cp -a "$PANEL_CADDYFILE" "$PANEL_CADDYFILE.bak.$(date +%s)" 2>/dev/null || true
-      rm -f "$PANEL_CADDYFILE"
-      systemctl reload caddy 2>/dev/null || true
-    fi
-  fi
 
   read -r -p "删除部署目录 $DEPLOY_DIR 吗（含数据库与备份）？(y/N): " dir_confirm || dir_confirm=""
   if [[ "$dir_confirm" == "y" || "$dir_confirm" == "Y" ]]; then
@@ -831,38 +527,9 @@ migrate_to_postgres() {
   echo "✅ 已迁移到 PostgreSQL 并重启面板。迁移完成后请在面板中核对数据。"
 }
 
-# HTTPS 配置
+# HTTPS 配置（PFG 式：面板后端直接挂证书监听 443，无需 nginx/caddy）
 is_valid_https_domain() {
   [[ "$1" =~ ^[A-Za-z0-9.-]+$ ]] && [[ "$1" == *.* ]]
-}
-
-install_caddy() {
-  if command -v caddy >/dev/null 2>&1; then
-    return
-  fi
-  echo "📦 安装 Caddy ..."
-  if command -v apt-get >/dev/null 2>&1; then
-    DEBIAN_FRONTEND=noninteractive apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq debian-keyring debian-archive-keyring apt-transport-https curl
-    curl -1sLf 'https://dl.cloudflare.com/content/v1/e2qwFJ2fRP2b2q/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-    curl -1sLf 'https://dl.cloudflare.com/content/v1/e2qwFJ2fRP2b2q/stable/debian.deb.txt' | tee /etc/apt/sources.list.d/caddy-stable.list
-    DEBIAN_FRONTEND=noninteractive apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq caddy
-  else
-    echo "❌ 当前系统不支持自动安装 Caddy，请手动安装后重试" >&2
-    exit 1
-  fi
-}
-
-write_caddyfile() {
-  local domain="$1" frontend_port="$2" tls_line="$3" listen_line="$4"
-  {
-    echo "# Elyra 面板站点（由 panel_install.sh 生成）"
-    echo "${domain}${listen_line} {"
-    [[ -n "$tls_line" ]] && echo "    $tls_line"
-    echo "    reverse_proxy 127.0.0.1:${frontend_port}"
-    echo "}"
-  } > "$PANEL_CADDYFILE"
 }
 
 configure_https() {
@@ -871,76 +538,74 @@ configure_https() {
     exit 1
   fi
   resolve_deploy_dir
-  local frontend_port
-  frontend_port="$(get_env_var "$DEPLOY_DIR/.env" "FRONTEND_PORT")"
-  frontend_port="${frontend_port:-6366}"
+  local env_file="$DEPLOY_DIR/.env"
 
   echo ""
-  echo "配置 HTTPS："
-  echo "  1) 自动申请证书（Let's Encrypt，域名需解析到本机）"
-  echo "  2) 使用自定义证书（.pem/.crt + .key，可指定监听端口）"
-  echo "  3) 查看 HTTPS 状态"
-  echo "  4) 关闭 HTTPS（回滚为纯 HTTP 访问）"
+  echo "配置 HTTPS（面板原生，无需反代）："
+  echo "  1) 使用自定义证书（fullchain 证书 + 私钥，默认监听 443）"
+  echo "  2) 查看 HTTPS 状态"
+  echo "  3) 关闭 HTTPS（回滚为纯 HTTP 访问 :6365）"
   local choice
   if ! read -r -p "请输入选项 [1]: " choice; then
     choice="1"
   fi
 
+  local domain=""
   case "${choice:-1}" in
     1)
-      install_caddy
-      local domain
-      if ! read -r -p "域名（已解析到本机）: " domain; then
-        domain=""
-      fi
-      is_valid_https_domain "$domain" || { echo "❌ 域名无效" >&2; exit 1; }
-      write_caddyfile "$domain" "$frontend_port" "" ""
-      systemctl enable --now caddy 2>/dev/null || true
-      systemctl reload caddy
-      echo "✅ 已写入 Caddyfile，证书将自动申请与续期"
-      ;;
-    2)
-      install_caddy
-      local domain cert_path key_path listen_port
-      if ! read -r -p "域名: " domain; then domain=""; fi
-      is_valid_https_domain "$domain" || { echo "❌ 域名无效" >&2; exit 1; }
-      if ! read -r -p "证书路径（fullchain.pem）: " cert_path; then cert_path=""; fi
-      if ! read -r -p "私钥路径（privkey.pem）: " key_path; then key_path=""; fi
+      local cert_path key_path listen_port
+      read -r -p "域名（用于 Passkey 来源与访问提示，可跳过）: " domain || domain=""
+      [[ -z "$domain" ]] || is_valid_https_domain "$domain" || { echo "❌ 域名无效" >&2; exit 1; }
+      read -r -p "证书路径（fullchain.crt）: " cert_path || cert_path=""
+      read -r -p "私钥路径（privkey.key）: " key_path || key_path=""
       [[ -f "$cert_path" && -f "$key_path" ]] || { echo "❌ 证书或私钥文件不存在" >&2; exit 1; }
       read -r -p "监听端口 [443]: " listen_port || listen_port="443"
       listen_port="${listen_port:-443}"
-      write_caddyfile "$domain" "$frontend_port" "tls $cert_path $key_path" "$([[ "$listen_port" == "443" ]] && echo "" || echo ":$listen_port")"
-      systemctl enable --now caddy 2>/dev/null || true
-      systemctl reload caddy
-      echo "✅ 已使用自定义证书配置 HTTPS（监听 :${listen_port}）"
+      upsert_env_var "$env_file" "SERVER_CERT_FILE" "$cert_path"
+      upsert_env_var "$env_file" "SERVER_KEY_FILE" "$key_path"
+      upsert_env_var "$env_file" "SERVER_ADDR" ":${listen_port}"
+      upsert_env_var "$env_file" "PANEL_WEB_DIR" "$DEPLOY_DIR/web"
+      upsert_env_var "$env_file" "BACKEND_PORT" "$listen_port"
+      systemctl restart "$PANEL_SERVICE"
+      echo "⏳ 等待 HTTPS 后端启动..."
+      if ! wait_for_backend_healthy "$listen_port"; then
+        echo "❌ HTTPS 启动失败，请检查: journalctl -u $PANEL_SERVICE -n 100" >&2
+        exit 1
+      fi
+      echo "✅ 已启用原生 HTTPS（监听 :${listen_port}），访问 https://${domain:-<服务器IP>}"
+      ;;
+    2)
+      local cert key addr
+      cert="$(get_env_var "$env_file" "SERVER_CERT_FILE")"
+      key="$(get_env_var "$env_file" "SERVER_KEY_FILE")"
+      addr="$(get_env_var "$env_file" "SERVER_ADDR")"
+      echo "--- HTTPS 状态 ---"
+      echo "证书: ${cert:-未配置}"
+      echo "私钥: ${key:-未配置}"
+      echo "监听: ${addr:-:6365}"
+      if [[ -n "$cert" ]]; then
+        systemctl is-active "$PANEL_SERVICE" || true
+        curl -sk -o /dev/null -w "健康检查: %{http_code}\n" "https://127.0.0.1:${addr##*:}/flow/test" 2>/dev/null || echo "健康检查失败"
+      fi
       ;;
     3)
-      echo "--- Caddy 服务状态 ---"
-      systemctl status caddy --no-pager 2>/dev/null | head -n 12 || echo "Caddy 未安装或未运行"
-      echo "--- Caddyfile ---"
-      cat "$PANEL_CADDYFILE" 2>/dev/null || echo "无 Caddyfile"
-      ;;
-    4)
-      if [[ -f "$PANEL_CADDYFILE" ]]; then
-        cp -a "$PANEL_CADDYFILE" "$PANEL_CADDYFILE.bak.$(date +%s)"
-        rm -f "$PANEL_CADDYFILE"
-        systemctl reload caddy 2>/dev/null || true
-        echo "✅ 已关闭 HTTPS，面板恢复纯 HTTP 访问"
-      else
-        echo "ℹ️ 当前没有 Caddy 配置"
-      fi
+      upsert_env_var "$env_file" "SERVER_CERT_FILE" ""
+      upsert_env_var "$env_file" "SERVER_KEY_FILE" ""
+      upsert_env_var "$env_file" "SERVER_ADDR" ":6365"
+      upsert_env_var "$env_file" "BACKEND_PORT" "6365"
+      systemctl restart "$PANEL_SERVICE"
+      echo "✅ 已关闭 HTTPS，面板恢复纯 HTTP 访问（:6365）"
       ;;
   esac
 
   # Passkey 联动
-  local origin
-  if [[ -n "$domain" ]] && [[ "$choice" == "1" || "$choice" == "2" ]]; then
-    origin="https://${domain}"
+  if [[ -n "$domain" ]] && [[ "$choice" == "1" ]]; then
+    local origin="https://${domain}"
     read -r -p "将 Passkey 来源写入 ELYRA_WEBAUTHN_ORIGIN=$origin 吗？(Y/n): " pk || pk="y"
     case "${pk:-y}" in
       n|N) ;;
       *)
-        upsert_env_var "$DEPLOY_DIR/.env" "ELYRA_WEBAUTHN_ORIGIN" "$origin"
+        upsert_env_var "$env_file" "ELYRA_WEBAUTHN_ORIGIN" "$origin"
         systemctl restart "$PANEL_SERVICE"
         echo "✅ 已写入并重启面板后端，Passkey 登录开箱即用"
         ;;

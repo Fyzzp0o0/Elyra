@@ -5,7 +5,13 @@ import (
 )
 
 type Config struct {
-	Addr        string
+	Addr string
+	// CertFile/KeyFile: when both are set the panel serves HTTPS directly
+	// (PFG-style: no reverse proxy in front). Leave empty for plain HTTP.
+	CertFile string
+	KeyFile  string
+	// WebDir is the static frontend directory served by the panel itself.
+	WebDir      string
 	DBType      string
 	DBPath      string
 	DatabaseURL string
@@ -26,6 +32,9 @@ func FromEnv() Config {
 		DatabaseURL: getEnv("DATABASE_URL", ""),
 		JWTSecret:   getEnv("JWT_SECRET", ""),
 		LogDir:      getEnv("LOG_DIR", "/app/logs"),
+		CertFile:    getEnv("SERVER_CERT_FILE", ""),
+		KeyFile:     getEnv("SERVER_KEY_FILE", ""),
+		WebDir:      getEnv("PANEL_WEB_DIR", "/app/web"),
 	}
 	cfg.GeoIPCountryDB = getEnv("GEOIP_COUNTRY_DB", "")
 
