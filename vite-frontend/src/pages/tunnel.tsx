@@ -76,7 +76,7 @@ import {
   type DiagnosisResult,
 } from "@/pages/tunnel/diagnosis";
 import { diagnoseTunnelStream } from "@/api/diagnosis-stream";
-import { getTunnelTypeDisplay, validateTunnelForm } from "@/pages/tunnel/form";
+import { validateTunnelForm } from "@/pages/tunnel/form";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import { loadStoredOrder, saveOrder } from "@/utils/order-storage";
 import {
@@ -117,7 +117,7 @@ const PAGE = "tunnel";
 type TunnelViewMode = "cards" | "table";
 type TunnelGroupMode = "none" | "entry" | "type";
 type TunnelStatusFilter = "all" | "ok" | "bad";
-type TunnelTypeFilter = "all" | "1" | "2";
+
 
 export default function TunnelPage({
   embedded = false,
@@ -150,7 +150,6 @@ export default function TunnelPage({
     "none",
   );
   const [statusFilter, setStatusFilter] = useState<TunnelStatusFilter>("all");
-  const [typeFilter, setTypeFilter] = useState<TunnelTypeFilter>("all");
   const [isGroupCollapsed, toggleGroupCollapsed] = useCollapsed();
   const [sheetTunnelId, setSheetTunnelId] = useState<number | null>(null);
 
@@ -589,12 +588,12 @@ export default function TunnelPage({
   };
 
   // 隧道类型改变时的处理
-  const handleTypeChange = (type: number) => {
+  const handleTypeChange = (_type: number) => {
     setForm((prev) => ({
       ...prev,
-      type,
-      outNodeId: type === 1 ? [] : prev.outNodeId,
-      chainNodes: type === 1 ? [] : prev.chainNodes,
+      type: 2,
+      outNodeId: prev.outNodeId,
+      chainNodes: prev.chainNodes,
     }));
   };
 
@@ -794,7 +793,7 @@ export default function TunnelPage({
     });
     setDiagnosisResult({
       tunnelName: tunnel.name,
-      tunnelType: tunnel.type === 1 ? "端口转发" : "隧道转发",
+      tunnelType: "隧道转发",
       timestamp: Date.now(),
       results: [],
     });
@@ -839,7 +838,7 @@ export default function TunnelPage({
             setDiagnosisResult((prev) => {
               const base: DiagnosisResult = prev || {
                 tunnelName: tunnel.name,
-                tunnelType: tunnel.type === 1 ? "端口转发" : "隧道转发",
+                tunnelType: "隧道转发",
                 timestamp: Date.now(),
                 results: [],
               };
@@ -1281,12 +1280,6 @@ export default function TunnelPage({
       );
     }
 
-    if (typeFilter !== "all") {
-      const targetType = Number(typeFilter);
-
-      filteredTunnels = filteredTunnels.filter((t) => t.type === targetType);
-    }
-
     if (searchKeyword.trim()) {
       const lowerKeyword = searchKeyword.trim().toLowerCase();
 
@@ -1337,7 +1330,7 @@ export default function TunnelPage({
     }
 
     return sortedByDb;
-  }, [tunnels, tunnelOrder, searchKeyword, statusFilter, typeFilter, nodes]);
+  }, [tunnels, tunnelOrder, searchKeyword, statusFilter, nodes]);
 
   const sortableTunnelIds = useMemo(
     () => sortedTunnels.map((t) => t.id),
@@ -1552,7 +1545,6 @@ export default function TunnelPage({
       .map((item) => nodeNameMap.get(item.nodeId) || `#${item.nodeId}`)
       .join("、") || "-";
   const describeRoute = (tunnel: Tunnel) => {
-    if (tunnel.type !== 2) return describeNodes(tunnel.inNodeId);
     const hops = tunnel.chainNodes?.length || 0;
 
     return [
@@ -1564,7 +1556,6 @@ export default function TunnelPage({
   const isSearching =
     searchKeyword.trim() !== "" ||
     statusFilter !== "all" ||
-    typeFilter !== "all" ||
     groupMode !== "none";
   const addAction = { key: "add", label: tr("新建隧道"), onPress: handleAdd };
   const sheetTunnel = tunnels.find((t) => t.id === sheetTunnelId) ?? null;
@@ -1580,12 +1571,8 @@ export default function TunnelPage({
       ? []
       : groupItems(
           sortedTunnels,
-          (t) =>
-            groupMode === "type" ? String(t.type) : describeNodes(t.inNodeId),
-          (_key, first) =>
-            groupMode === "type"
-              ? getTunnelTypeDisplay(first.type).text
-              : describeNodes(first.inNodeId),
+          (t) => describeNodes(t.inNodeId),
+          (_key, first) => describeNodes(first.inNodeId),
         );
 
   const renderTunnelBadges = (tunnel: Tunnel) => {
@@ -1601,13 +1588,8 @@ export default function TunnelPage({
           size="sm"
           variant="flat"
         >
-          {getTunnelTypeDisplay(tunnel.type).text}
+          {tr("隧道")}
         </Chip>
-        {tunnel.forwardMode === "nftables" && (
-          <Chip className="shrink-0" size="sm" variant="flat">
-            nftables
-          </Chip>
-        )}
         {tunnel.engine === "realm" && (
           <Chip className="shrink-0" color="primary" size="sm" variant="flat">
             realm
@@ -1823,17 +1805,6 @@ export default function TunnelPage({
               onChange={(v) => setGroupMode(v as TunnelGroupMode)}
             />
           )}
-          <ToolbarSelect
-            ariaLabel={tr("按类型筛选")}
-            className="max-w-[7.5rem]"
-            options={[
-              { value: "all", label: tr("全部类型") },
-              { value: "2", label: tr("隧道转发") },
-              { value: "1", label: tr("端口转发") },
-            ]}
-            value={typeFilter}
-            onChange={(v) => setTypeFilter(v as TunnelTypeFilter)}
-          />
           <ViewModeSwitch
             ariaLabel={tr("视图模式")}
             options={[
@@ -2065,9 +2036,7 @@ export default function TunnelPage({
         isOpen={Boolean(sheetTunnel)}
         subtitle={
           sheetTunnel &&
-          `${getTunnelTypeDisplay(sheetTunnel.type).text}${
-            sheetTunnel.engine === "realm" ? " · realm" : ""
-          } · ${sheetTunnel.status === 1 ? tr("正常") : tr("不可用")}`
+          `隧道 · ${sheetTunnel.status === 1 ? tr("正常") : tr("不可用")}`
         }
         title={sheetTunnel?.name ?? ""}
         onClose={() => setSheetTunnelId(null)}
