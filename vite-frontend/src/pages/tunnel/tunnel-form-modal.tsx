@@ -709,7 +709,6 @@ export function TunnelFormModal({
                               isDisabled
                               label="协议"
                               selectedKeys={["elyrax"]}
-                              size="sm"
                               variant="bordered"
                             >
                               <SelectItem key="elyrax">ElyraX</SelectItem>
