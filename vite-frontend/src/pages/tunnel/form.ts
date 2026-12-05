@@ -121,7 +121,7 @@ export const createTunnelFormDefaults = () => {
     forwardMode: "agent",
     inIp: "",
     ipPreference: "",
-    transport: "tcp",
+    transport: "adaptive",
     probeTargetHost: "",
     probeTargetPort: 0,
     engine: "",

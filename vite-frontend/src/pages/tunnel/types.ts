@@ -41,7 +41,7 @@ export interface Tunnel {
   inIp: string;
   outIp?: string;
   protocol?: string;
-  transport?: string; // "tcp" | "kcp"
+  transport?: string; // "adaptive" | "tcp" | "kcp"
   flow: number; // 1: 单向, 2: 双向
   trafficRatio: number;
   ipPreference?: string;
@@ -77,7 +77,7 @@ export interface TunnelForm {
   trafficRatio: number;
   inIp: string; // 入口IP
   ipPreference: string;
-  transport: "tcp" | "kcp"; // 链路传输:TCP / UDP-KCP
+  transport: "adaptive" | "tcp" | "kcp"; // 传输:自适应 / 仅TCP / 仅KCP
   probeTargetHost?: string;
   probeTargetPort?: number;
   engine?: string;

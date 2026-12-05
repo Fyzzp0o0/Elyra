@@ -563,7 +563,7 @@ func buildTunnelDialerConfigWithTransport(protocol, secret, ruleID, transport st
 			secretKey: secret,
 			routeKey:  ruleID,
 		}
-		if transport == "kcp" {
+		if transport == "kcp" || transport == "adaptive" {
 			md["kcp"] = true
 		}
 		dialer["metadata"] = md

@@ -780,6 +780,28 @@ export function TunnelFormModal({
                             </Select>
                           </div>
 
+                          {/* 传输 - ElyraX 自适应 */}
+                          <Select
+                            classNames={{
+                              label: "text-xs",
+                              value: "text-sm",
+                            }}
+                            label="传输"
+                            selectedKeys={[form.transport || "adaptive"]}
+                            variant="bordered"
+                            onSelectionChange={(keys) => {
+                              const selectedKey = Array.from(keys)[0] as string;
+                              setForm((prev) => ({
+                                ...prev,
+                                transport: selectedKey as TunnelForm["transport"],
+                              }));
+                            }}
+                          >
+                            <SelectItem key="adaptive">自适应(推荐)</SelectItem>
+                            <SelectItem key="tcp">仅 TCP</SelectItem>
+                            <SelectItem key="kcp">仅 KCP</SelectItem>
+                          </Select>
+
                           {/* 连接IP - 出口节点 */}
                           <Select
                             classNames={{

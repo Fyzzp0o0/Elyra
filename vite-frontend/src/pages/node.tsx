@@ -1070,36 +1070,8 @@ export default function NodePage({
 
     if (upgradeTarget === "single" && upgradeTargetNodeId) {
       setUpgradeModalOpen(false);
-      // Find the node
-      const node = nodeList.find((n) => n.id === upgradeTargetNodeId);
-
-      if (!node) return;
-      setNodeList((prev) =>
-        prev.map((n) =>
-          n.id === upgradeTargetNodeId ? { ...n, upgradeLoading: true } : n,
-        ),
-      );
-      try {
-        const res = await upgradeNode(
-          upgradeTargetNodeId,
-          version,
-          releaseChannel,
-        );
-
-        if (res.code === 0) {
-          toast.success(`服务器升级命令已发送，服务器将自动重启`);
-        } else {
-          toast.error(res.msg || "升级失败");
-        }
-      } catch {
-        toast.error("网络错误，请重试");
-      } finally {
-        setNodeList((prev) =>
-          prev.map((n) =>
-            n.id === upgradeTargetNodeId ? { ...n, upgradeLoading: false } : n,
-          ),
-        );
-      }
+      // 单台升级复用批量流程:获得状态徽章 + 完整升级日志弹层
+      void runBatchUpgrade([upgradeTargetNodeId], version || "");
     } else if (upgradeTarget === "batch") {
       const selectedLocalIds = Array.from(selectedIds).filter((id) => {
         const matchedNode = nodeList.find((node) => node.id === id);
