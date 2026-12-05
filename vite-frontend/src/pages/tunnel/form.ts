@@ -123,6 +123,7 @@ export const createTunnelFormDefaults = () => {
     ipPreference: "",
     transport: "adaptive",
     shape: false,
+    shell: "off",
     probeTargetHost: "",
     probeTargetPort: 0,
     engine: "",

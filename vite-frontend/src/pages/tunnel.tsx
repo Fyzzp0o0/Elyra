@@ -437,6 +437,7 @@ export default function TunnelPage({
             ? "adaptive"
             : "tcp",
       shape: tunnel.shape || false,
+      shell: tunnel.shell === "reality" ? "reality" : "off",
       probeTargetHost: tunnel.probeTargetHost || "",
       probeTargetPort: tunnel.probeTargetPort || 0,
       engine: tunnel.engine || "",
@@ -742,6 +743,7 @@ export default function TunnelPage({
 
       const data = {
         ...form,
+        shell: form.shell === "reality" ? "reality" : "off",
         forwardMode: getTunnelForwardMode(form.inNodeId, nodes),
         inIp: inIpString,
         outNodeId: cleanedOutNodeId,

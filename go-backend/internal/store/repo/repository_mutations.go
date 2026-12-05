@@ -1113,6 +1113,15 @@ func (r *Repository) UpdateTunnelShape(tx *gorm.DB, tunnelID int64, shape bool) 
 		Update("shape", shape).Error
 }
 
+// UpdateTunnelShell sets the heavy camouflage shell of a tunnel.
+func (r *Repository) UpdateTunnelShell(tx *gorm.DB, tunnelID int64, shell string) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	return tx.Model(&model.Tunnel{}).Where("id = ?", tunnelID).
+		Update("shell", shell).Error
+}
+
 // UpdateTunnelSecret rotates a tunnel's pre-shared secret in place.
 func (r *Repository) UpdateTunnelSecret(tunnelID int64, secret string, now int64) error {
 	if r == nil || r.db == nil {

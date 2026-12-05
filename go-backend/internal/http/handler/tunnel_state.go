@@ -34,6 +34,7 @@ func (h *Handler) reconstructTunnelState(tunnelID int64) (*tunnelCreateState, er
 		Secret:       tunnel.Secret,
 		Transport:    transport,
 		Shape:        tunnel.Shape,
+		Shell:        normalizeTunnelShell(tunnel.Shell),
 		InNodes:      make([]tunnelRuntimeNode, 0),
 		ChainHops:    make([][]tunnelRuntimeNode, 0),
 		OutNodes:     make([]tunnelRuntimeNode, 0),
@@ -124,6 +125,8 @@ type tunnelCreateState struct {
 	Transport string
 	// Shape enables light traffic shaping (padding + pacing) on every hop.
 	Shape bool
+	// Shell is the heavy camouflage shell: "off" | "reality".
+	Shell string
 }
 
 func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface{}, tunnelType int, excludeTunnelID int64) (*tunnelCreateState, error) {
@@ -135,6 +138,7 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 		Type:      tunnelType,
 		Transport: transport,
 		Shape:     asBool(req["shape"], false),
+		Shell:     normalizeTunnelShell(asString(req["shell"])),
 		InNodes:   make([]tunnelRuntimeNode, 0),
 		ChainHops: make([][]tunnelRuntimeNode, 0),
 		OutNodes:  make([]tunnelRuntimeNode, 0),

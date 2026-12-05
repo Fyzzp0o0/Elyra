@@ -147,3 +147,11 @@ func validateForwardSecureAccess(tunnel *tunnelRecord, secureAccess int) error {
 	}
 	return nil
 }
+
+// normalizeTunnelShell restricts the shell field to known values.
+func normalizeTunnelShell(shell string) string {
+	if strings.ToLower(strings.TrimSpace(shell)) == "reality" {
+		return "reality"
+	}
+	return "off"
+}
