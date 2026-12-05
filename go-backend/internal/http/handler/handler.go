@@ -30,11 +30,11 @@ import (
 type Handler struct {
 	repo *repo.Repository
 	// pingSlots keeps each node's TcpPing commands within the agent's limit.
-	pingSlots       *nodePingSlots
-	jwtSecret       string
-	wsServer        *ws.Server
-	metrics         *metrics.IngestionService
-	healthCheck     *health.Checker
+	pingSlots   *nodePingSlots
+	jwtSecret   string
+	wsServer    *ws.Server
+	metrics     *metrics.IngestionService
+	healthCheck *health.Checker
 
 	quotaControlMu    sync.Mutex
 	quotaPauseAcks    map[int64]time.Time

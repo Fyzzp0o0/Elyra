@@ -20,7 +20,6 @@ import (
 	"go-backend/internal/store/repo"
 )
 
-
 func TestFederationDualPanelRemoteDiagnosisContract(t *testing.T) {
 	providerSecret := "provider-contract-jwt"
 	providerRouter, providerRepo := setupContractRouter(t, providerSecret)

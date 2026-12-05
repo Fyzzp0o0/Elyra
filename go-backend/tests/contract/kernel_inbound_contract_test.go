@@ -266,7 +266,6 @@ func TestKernelInboundLifecycleContract(t *testing.T) {
 	})
 }
 
-
 func TestNodeDeleteRemovesKernelsContract(t *testing.T) {
 	_, r := setupContractRouter(t, "contract-jwt-secret")
 	nodeID := seedKernelNode(t, r, "gone")

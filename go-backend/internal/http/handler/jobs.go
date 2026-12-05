@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-
 func (h *Handler) StartBackgroundJobs() {
 	if h == nil || h.repo == nil {
 		return
@@ -132,8 +131,6 @@ func (h *Handler) runTunnelQualityProber(ctx context.Context) {
 
 	h.qualityProber.Start(ctx)
 }
-
-
 
 func (h *Handler) runDailyMaintenanceLoop(ctx context.Context) {
 	defer h.jobsWG.Done()

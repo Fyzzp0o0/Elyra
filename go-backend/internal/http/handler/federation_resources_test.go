@@ -143,7 +143,6 @@ func TestPeerResourcePreRegistrationAndDatabaseFailure(t *testing.T) {
 	}
 }
 
-
 func TestPeerResourceScopedNameRoundTrip(t *testing.T) {
 	for _, name := range []string{"70_1_0", "70_1_0_tcp", "70_1_0_udp", "a-b_c"} {
 		scoped := peerShareResourceName(12, "service", name)
