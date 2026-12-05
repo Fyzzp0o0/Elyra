@@ -29,6 +29,9 @@ func renderSingbox(inbounds []Inbound, opts RenderOptions) (string, error) {
 	if inboundList == nil {
 		inboundList = []interface{}{}
 	}
+	inboundList = append(inboundList, opts.ExtraInbounds...)
+	outbounds := append([]interface{}{}, opts.ExtraOutbounds...)
+	outbounds = append(outbounds, obj{"type": "direct", "tag": "direct"})
 	logLevel := "warn"
 	if opts.TrackOnlineIPs {
 		logLevel = "info"
@@ -36,7 +39,7 @@ func renderSingbox(inbounds []Inbound, opts RenderOptions) (string, error) {
 	cfg := obj{
 		"log":       obj{"level": logLevel},
 		"inbounds":  inboundList,
-		"outbounds": []interface{}{obj{"type": "direct", "tag": "direct"}},
+		"outbounds": outbounds,
 	}
 	if opts.SingboxPreferGoDNS {
 		// The implicit resolver uses systemd-resolved over DBus. Servers
@@ -58,7 +61,8 @@ func renderSingbox(inbounds []Inbound, opts RenderOptions) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	outbounds := append(cfg["outbounds"].([]interface{}), chained...)
+	rules = append(append([]interface{}{}, opts.ExtraRoutes...), rules...)
+	outbounds = append(cfg["outbounds"].([]interface{}), chained...)
 	// Each user leaves through a direct outbound whose sockets carry the
 	// user's mark (see UserMark); the first outbound stays the default.
 	for _, id := range markedUsers(inbounds) {

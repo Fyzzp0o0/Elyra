@@ -43,6 +43,11 @@ type Rendered struct {
 
 // RenderOptions are panel settings a kernel config depends on.
 type RenderOptions struct {
+	// ExtraInbounds/ExtraOutbounds/ExtraRoutes 由面板注入(隧道 Reality
+	// 壳等),渲染时原样拼入配置。
+	ExtraInbounds  []interface{}
+	ExtraOutbounds []interface{}
+	ExtraRoutes    []interface{}
 	// RuleSetMirror prefixes the GitHub URLs sing-box downloads 分流 rule
 	// sets from ("" downloads directly).
 	RuleSetMirror string
