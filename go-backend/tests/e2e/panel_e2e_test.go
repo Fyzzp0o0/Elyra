@@ -140,7 +140,7 @@ func TestPanelE2EChain(t *testing.T) {
 	// 6. 模拟 agent:经备用地址(via=2)连接并上报指标
 	wsURL := "ws" + strings.TrimPrefix(base, "http") + "/system-info?type=1&version=e2e-1.0&http=0&tls=0&socks=0&via=2"
 	header := http.Header{}
-	header.Set("X-Flyx-Bootstrap", bootstrap)
+	header.Set("X-Elyra-Bootstrap", bootstrap)
 	conn, resp, err := websocket.DefaultDialer.Dial(wsURL, header)
 	if err != nil {
 		t.Fatalf("agent dial: %v (resp=%v)", err, resp)

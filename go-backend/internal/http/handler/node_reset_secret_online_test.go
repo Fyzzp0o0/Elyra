@@ -35,7 +35,7 @@ func TestNodeResetSecretOnlineRotatesAndReconnects(t *testing.T) {
 	connect := func(secret string) (*websocket.Conn, error) {
 		c, _, err := websocket.DefaultDialer.Dial(
 			wsURL+"/system-info?type=1&version=test&http=1&tls=0&socks=1",
-			http.Header{"X-Flyx-Secret": []string{secret}},
+			http.Header{"X-Elyra-Secret": []string{secret}},
 		)
 		return c, err
 	}

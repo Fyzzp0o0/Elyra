@@ -231,11 +231,11 @@ func (s *Server) SetUserAuthStateLookup(fn func(userID int64) (*auth.UserAuthSta
 // secret (preferred). The query parameter form is kept for agents older
 // than 1.1.0. The response header of the same name carries a rotated
 // secret back to the agent during bootstrap registration.
-const nodeSecretHeader = "X-Flyx-Secret"
+const nodeSecretHeader = "X-Elyra-Secret"
 
 // nodeBootstrapHeader carries the one-time bootstrap token for first
 // registration (agent 1.2.0+).
-const nodeBootstrapHeader = "X-Flyx-Bootstrap"
+const nodeBootstrapHeader = "X-Elyra-Bootstrap"
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
