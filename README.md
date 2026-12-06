@@ -38,12 +38,12 @@
 
 - **多内核一键建节点与 443 端口复用**：按服务器安装与管理 **Xray**、**sing-box**、**Snell v4 / v5**、**Mieru (`mita`)**（双列内核卡片、一键终端日志与重启、紧凑分段式 Agent 安装命令）；内置 VLESS Reality（支持后量子与 `xver`）、Hysteria2（端口跳跃 / Salamander 混淆）、TUIC、AnyTLS、NaïveProxy、ShadowTLS、Shadowsocks / SS2022、Mieru 等开箱即用模板；支持同端口 TCP/UDP 共存、入站分享端口覆盖及 **Agent 原生 TCP SNI 443 端口复用**（多协议与面板 HTTPS 共用 443，支持通配符 SNI、默认回落与热更新）
 - **证书自动管理**：支持自签证书、本地证书文件，或由 sing-box 自动申请与续期（ACME HTTP / Cloudflare / 阿里云 DNS 验证）
-- **灵活中转与流量转发**：支持 TCP / UDP 端口转发、加密隧道转发与多跳链路（如 前置 → IX → 落地），内置 GOST / realm / nftables 转发引擎，支持入站白名单、Proxy Protocol 透传真实 IP、中转与转发规则双向同步及按规则上下行统计
+- **ElyraX 加密隧道转发**：自研 ElyraX 协议(Noise IKpsk2 握手、前向保密、防重放、密钥轮换、1GiB/30min 自动续密钥),支持多跳链路(如 前置 → IX → 落地)、TCP/KCP 自适应传输、KCP FEC 自适应与轻量流量整形(填充+节拍);入站支持白名单与 Proxy Protocol 透传真实 IP
 - **外部节点与订阅源导入**：粘贴分享链接、Clash / sing-box / Surge 配置或远程订阅 URL，外部节点同样可对接中转、参与编排与分发
 - **Sub-Store 风格订阅与防分享控制**：通过「节点组」统一挑选、过滤、去重、改名、脚本加工，支持**独立勾选落地直连与中转线路**；订阅支持**独立订阅分组、自定义标签、置顶、多维筛选排序、到期分级预警、拖拽排序、一键克隆与批量启停 / 续期 / 设分组 / 重置流量 / 标签管理**；支持分享订阅独立凭据、流量限额与到期断开（Xray Shadowsocks / SS2022 支持按订阅独立密码与计量），以及**跨节点同时在线 IP 限制（告警 / 临时暂停自动恢复 / 自动停用）与 24 小时拉取记录审计及拉取 IP 上限**
 - **轻量多用户管理**：管理员可创建普通用户并分别分配中转隧道额度（流量上限、每月重置日、规则数上限、到期日）与关联订阅（中转与订阅额度分开计算）；普通用户登录后仅见精简门户（转发与我的订阅），超额/到期自动暂停、重置后自动恢复
 - **延迟监控与三网回程**：定时检测服务器至电信 / 联通 / 移动节点延迟与丢包，自动识别 CN2 GIA / 9929 / CMIN2 等回程路由，提供趋势图与 Telegram / Webhook 异常告警
-- **公开状态页与联邦共享**：内置免登录状态页（支持自定义主题，不暴露 IP 与协议细节）；支持跨面板联邦共享服务器端口与流量配额
+- **公开状态页**：内置免登录状态页（支持自定义主题，不暴露 IP 与协议细节）
 - **现代交互与中英双语**：高密度电脑端布局与移动端 H5 自适应设计，柔化护眼深浅色主题与 **简体中文 / English 实时切换**；支持 Passkey 通行证密钥与 GitHub OAuth 登录、JSON / GitHub Gist 加密备份以及面板内一键检查更新与自升级
 
 ---
@@ -54,7 +54,7 @@
 | --- | --- |
 | **代理内核** | Xray-core · sing-box · Snell v4 / v5 · Mieru (`mita`) |
 | **节点协议** | VLESS (Reality / Vision / WS / gRPC / xHTTP) · VMess · Trojan · Shadowsocks / SS2022 · Hysteria2 (端口跳跃 / Salamander) · TUIC · AnyTLS · NaïveProxy · ShadowTLS · Snell · Mieru |
-| **转发与复用** | GOST（TCP / UDP / TLS / WS / WSS / mTLS 隧道）· realm · nftables · Agent 原生 443 TCP SNI 复用 |
+| **转发与复用** | ElyraX 加密隧道(TCP / KCP 自适应、FEC、流量整形)· Agent 原生 443 TCP SNI 复用 |
 | **订阅格式** | 自动识别客户端：Clash / Mihomo · sing-box · Surge · Stash · Shadowrocket · Loon · Quantumult X · 通用 Base64（支持自定义模板） |
 | **数据库** | SQLite（开箱即用）· PostgreSQL（本机或远程实例） |
 
@@ -69,13 +69,14 @@ curl -L https://github.com/Fyzzp0o0/Elyra/releases/latest/download/panel_install
 ```
 
 选择 `1. 安装面板`（数据库可选本机 PostgreSQL / 已有 PostgreSQL / SQLite），脚本会：
-- 部署后端二进制到 `/opt/Elyra-Panel/bin/Elyra-Panel` 并注册 `Elyra-Panel.service`
-- 用 nginx 托管前端静态资源并反向代理 `/api`
+- 部署到 `/opt/Elyra-Panel` 并注册 `Elyra-Panel` / `Elyra-Guardd` systemd 服务
+- **原生 HTTPS(无需 nginx/Caddy)**:维护菜单「配置 HTTPS」写入证书路径后,
+  面板进程直接监听 443 并内置伺服前端静态资源(SPA + 缓存策略)
 - 自动完成数据库建库、`JWT_SECRET` 生成与健康检查
 
-安装完成后访问 `http://<服务器IP>:6366`：
-- 默认账号：`admin_user` / `admin_user`（首次登录会引导修改用户名与密码）
-- 后续可在面板 **设置 → 系统与升级** 中检查更新并一键升级（下载新二进制与前端包，校验 SHA256，失败自动回滚）
+安装完成后访问 `http://<服务器IP>:6365`(配置 HTTPS 后为 `https://<域名>`):
+- 默认账号:`admin_user` / `admin_user`(首次登录会引导修改用户名与密码)
+- 后续可在面板 **设置 → 系统与升级** 中检查更新并一键升级(下载新二进制与前端包,校验 SHA256,失败自动回滚)
 
 ### 2. 接入服务器（Node Agent）
 
