@@ -93,12 +93,12 @@ jobs:
 
       - name: Build the panel binary
         run: |
-          CGO_ENABLED=0 go build -o /tmp/paneld ./cmd/paneld
+          CGO_ENABLED=0 go build -o /tmp/Elyra-Panel ./cmd/Elyra-Panel
         working-directory: go-backend
 
       - name: Run the panel binary directly and check the built-in theme
         run: |
-          JWT_SECRET=ci-secret DB_PATH=/tmp/paneld-smoke.db SERVER_ADDR=:6365 /tmp/paneld > /tmp/paneld.log 2>&1 &
+          JWT_SECRET=ci-secret DB_PATH=/tmp/Elyra-Panel-smoke.db SERVER_ADDR=:6365 /tmp/Elyra-Panel > /tmp/Elyra-Panel.log 2>&1 &
           PANEL_PID=$!
           trap 'kill $PANEL_PID 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
@@ -119,7 +119,7 @@ jobs:
 
       - name: Panel log
         if: always()
-        run: tail -50 /tmp/paneld.log || true
+        run: tail -50 /tmp/Elyra-Panel.log || true
 
   backend-postgres-contract:
     name: Go Backend PostgreSQL Contract

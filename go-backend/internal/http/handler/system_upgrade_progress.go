@@ -15,7 +15,7 @@ import (
 const (
 	// guarddStatePath is the guardian's status file, mirrored by the panel
 	// after a restart to rebuild the upgrade progress.
-	guarddStatePath      = "/run/elyra-guard/status.json"
+	guarddStatePath      = "/run/Elyra-Guard/status.json"
 	upgradePhaseIdle     = ""
 	upgradePhaseDownload = "downloading"
 	upgradePhaseVerify   = "verifying"

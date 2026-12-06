@@ -124,41 +124,41 @@ jobs:
 
       - name: Build panel binary (AMD64)
         working-directory: ./go-backend
-        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X go-backend/internal/http/handler.githubRepo=${{ env.PANEL_REPO }} -X go-backend/internal/http/handler.githubAgentRepo=${{ env.AGENT_REPO }}" -o paneld-linux-amd64 ./cmd/paneld
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X go-backend/internal/http/handler.githubRepo=${{ env.PANEL_REPO }} -X go-backend/internal/http/handler.githubAgentRepo=${{ env.AGENT_REPO }}" -o Elyra-Panel-linux-amd64 ./cmd/Elyra-Panel
 
       - name: Build panel binary (ARM64)
         working-directory: ./go-backend
-        run: CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X go-backend/internal/http/handler.githubRepo=${{ env.PANEL_REPO }} -X go-backend/internal/http/handler.githubAgentRepo=${{ env.AGENT_REPO }}" -o paneld-linux-arm64 ./cmd/paneld
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X go-backend/internal/http/handler.githubRepo=${{ env.PANEL_REPO }} -X go-backend/internal/http/handler.githubAgentRepo=${{ env.AGENT_REPO }}" -o Elyra-Panel-linux-arm64 ./cmd/Elyra-Panel
 
       - name: Build upgrade guardian (AMD64)
         working-directory: ./go-backend
-        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o guardd-linux-amd64 ./cmd/guardd
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o Elyra-Guardd-linux-amd64 ./cmd/Elyra-Guardd
 
       - name: Build upgrade guardian (ARM64)
         working-directory: ./go-backend
-        run: CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o guardd-linux-arm64 ./cmd/guardd
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o Elyra-Guardd-linux-arm64 ./cmd/Elyra-Guardd
 
       - name: Generate SHA256 checksums
         working-directory: ./go-backend
         run: |
-          sha256sum paneld-linux-amd64 > paneld-linux-amd64.sha256
-          sha256sum paneld-linux-arm64 > paneld-linux-arm64.sha256
-          sha256sum guardd-linux-amd64 > guardd-linux-amd64.sha256
-          sha256sum guardd-linux-arm64 > guardd-linux-arm64.sha256
+          sha256sum Elyra-Panel-linux-amd64 > Elyra-Panel-linux-amd64.sha256
+          sha256sum Elyra-Panel-linux-arm64 > Elyra-Panel-linux-arm64.sha256
+          sha256sum Elyra-Guardd-linux-amd64 > Elyra-Guardd-linux-amd64.sha256
+          sha256sum Elyra-Guardd-linux-arm64 > Elyra-Guardd-linux-arm64.sha256
 
       - name: Upload panel binaries and checksums
         uses: actions/upload-artifact@v6
         with:
           name: panel-binaries
           path: |
-            ./go-backend/paneld-linux-amd64
-            ./go-backend/paneld-linux-arm64
-            ./go-backend/guardd-linux-amd64
-            ./go-backend/guardd-linux-arm64
-            ./go-backend/paneld-linux-amd64.sha256
-            ./go-backend/paneld-linux-arm64.sha256
-            ./go-backend/guardd-linux-amd64.sha256
-            ./go-backend/guardd-linux-arm64.sha256
+            ./go-backend/Elyra-Panel-linux-amd64
+            ./go-backend/Elyra-Panel-linux-arm64
+            ./go-backend/Elyra-Guardd-linux-amd64
+            ./go-backend/Elyra-Guardd-linux-arm64
+            ./go-backend/Elyra-Panel-linux-amd64.sha256
+            ./go-backend/Elyra-Panel-linux-arm64.sha256
+            ./go-backend/Elyra-Guardd-linux-amd64.sha256
+            ./go-backend/Elyra-Guardd-linux-arm64.sha256
           retention-days: 1
 
   build-frontend-dist:
@@ -193,16 +193,16 @@ jobs:
 
       - name: Pack the dist bundle
         run: |
-          tar -czf elyra-frontend.tar.gz -C vite-frontend/dist .
-          sha256sum elyra-frontend.tar.gz > elyra-frontend.tar.gz.sha256
+          tar -czf Elyra-Panel-frontend.tar.gz -C vite-frontend/dist .
+          sha256sum Elyra-Panel-frontend.tar.gz > Elyra-Panel-frontend.tar.gz.sha256
 
       - name: Upload frontend bundle
         uses: actions/upload-artifact@v6
         with:
           name: frontend-dist
           path: |
-            ./elyra-frontend.tar.gz
-            ./elyra-frontend.tar.gz.sha256
+            ./Elyra-Panel-frontend.tar.gz
+            ./Elyra-Panel-frontend.tar.gz.sha256
           retention-days: 1
 
   create-release:
@@ -280,21 +280,21 @@ jobs:
 
           # 上传所有文件到 release(面板线仅含面板资产)
           echo "📤 上传面板二进制与校验文件..."
-          gh release upload "${VERSION}" ./artifacts/paneld-linux-amd64 --clobber
-          gh release upload "${VERSION}" ./artifacts/paneld-linux-arm64 --clobber
-          gh release upload "${VERSION}" ./artifacts/paneld-linux-amd64.sha256 --clobber
-          gh release upload "${VERSION}" ./artifacts/paneld-linux-amd64.sha256.sig --clobber
-          gh release upload "${VERSION}" ./artifacts/paneld-linux-arm64.sha256 --clobber
-          gh release upload "${VERSION}" ./artifacts/paneld-linux-arm64.sha256.sig --clobber
-          gh release upload "${VERSION}" ./artifacts/guardd-linux-amd64 --clobber
-          gh release upload "${VERSION}" ./artifacts/guardd-linux-arm64 --clobber
-          gh release upload "${VERSION}" ./artifacts/guardd-linux-amd64.sha256 --clobber
-          gh release upload "${VERSION}" ./artifacts/guardd-linux-arm64.sha256 --clobber
+          gh release upload "${VERSION}" ./artifacts/Elyra-Panel-linux-amd64 --clobber
+          gh release upload "${VERSION}" ./artifacts/Elyra-Panel-linux-arm64 --clobber
+          gh release upload "${VERSION}" ./artifacts/Elyra-Panel-linux-amd64.sha256 --clobber
+          gh release upload "${VERSION}" ./artifacts/Elyra-Panel-linux-amd64.sha256.sig --clobber
+          gh release upload "${VERSION}" ./artifacts/Elyra-Panel-linux-arm64.sha256 --clobber
+          gh release upload "${VERSION}" ./artifacts/Elyra-Panel-linux-arm64.sha256.sig --clobber
+          gh release upload "${VERSION}" ./artifacts/Elyra-Guardd-linux-amd64 --clobber
+          gh release upload "${VERSION}" ./artifacts/Elyra-Guardd-linux-arm64 --clobber
+          gh release upload "${VERSION}" ./artifacts/Elyra-Guardd-linux-amd64.sha256 --clobber
+          gh release upload "${VERSION}" ./artifacts/Elyra-Guardd-linux-arm64.sha256 --clobber
 
           echo "📤 上传前端静态包..."
-          gh release upload "${VERSION}" ./artifacts/elyra-frontend.tar.gz --clobber
-          gh release upload "${VERSION}" ./artifacts/elyra-frontend.tar.gz.sha256 --clobber
-          gh release upload "${VERSION}" ./artifacts/elyra-frontend.tar.gz.sha256.sig --clobber
+          gh release upload "${VERSION}" ./artifacts/Elyra-Panel-frontend.tar.gz --clobber
+          gh release upload "${VERSION}" ./artifacts/Elyra-Panel-frontend.tar.gz.sha256 --clobber
+          gh release upload "${VERSION}" ./artifacts/Elyra-Panel-frontend.tar.gz.sha256.sig --clobber
 
           echo "📤 上传安装脚本..."
           gh release upload "${VERSION}" ./artifacts/panel_install.sh --clobber

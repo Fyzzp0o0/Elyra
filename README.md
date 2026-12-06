@@ -69,7 +69,7 @@ curl -L https://github.com/Fyzzp0o0/Elyra/releases/latest/download/panel_install
 ```
 
 选择 `1. 安装面板`（数据库可选本机 PostgreSQL / 已有 PostgreSQL / SQLite），脚本会：
-- 部署后端二进制到 `/opt/elyra-panel/bin/paneld` 并注册 `elyra-panel.service`
+- 部署后端二进制到 `/opt/Elyra-Panel/bin/Elyra-Panel` 并注册 `Elyra-Panel.service`
 - 用 nginx 托管前端静态资源并反向代理 `/api`
 - 自动完成数据库建库、`JWT_SECRET` 生成与健康检查
 

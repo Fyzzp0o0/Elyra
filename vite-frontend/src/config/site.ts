@@ -108,7 +108,7 @@ const fetchPublicBrandConfigs = async (): Promise<Record<string, string>> => {
 const getInitialConfig = () => {
   if (typeof window === "undefined") {
     return {
-      name: "Elyra",
+      name: "Elyra Panel",
       version: VERSION,
       app_version: APP_VERSION,
       github_repo: GITHUB_REPO,
@@ -152,7 +152,7 @@ const getInitialConfig = () => {
   }
 
   return {
-    name: "Elyra",
+    name: "Elyra Panel",
     version: VERSION,
     app_version: APP_VERSION,
     github_repo: GITHUB_REPO,

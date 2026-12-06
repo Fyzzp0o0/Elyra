@@ -264,7 +264,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=${DEPLOY_DIR}/bin/paneld
+ExecStart=${DEPLOY_DIR}/bin/Elyra-Panel
 EnvironmentFile=${DEPLOY_DIR}/.env
 WorkingDirectory=${DEPLOY_DIR}
 Restart=on-failure
@@ -287,12 +287,12 @@ After=network-online.target
 
 [Service]
 Type=simple
-ExecStart=${DEPLOY_DIR}/bin/guardd
+ExecStart=${DEPLOY_DIR}/bin/Elyra-Guardd
 EnvironmentFile=${DEPLOY_DIR}/.env
 Environment=PANEL_DEPLOY_DIR=${DEPLOY_DIR}
 Environment=PANEL_SERVICE=${PANEL_SERVICE}
 Environment=HEALTH_URL=http://127.0.0.1:${BACKEND_PORT}/flow/test
-RuntimeDirectory=elyra-guard
+RuntimeDirectory=Elyra-Guard
 Restart=on-failure
 RestartSec=2
 TimeoutStopSec=15
@@ -314,16 +314,16 @@ stage_panel_files() {
   rm -rf "$DEPLOY_DIR/web.new"
   mkdir -p "$DEPLOY_DIR/web.new"
 
-  download_and_verify "$version" "paneld-linux-${arch}" "$tmp/paneld"
-  chmod 0755 "$tmp/paneld"
-  if download_and_verify "$version" "guardd-linux-${arch}" "$tmp/guardd" 2>/dev/null; then
-    chmod 0755 "$tmp/guardd"
-    install -m 755 "$tmp/guardd" "$DEPLOY_DIR/bin/guardd"
+  download_and_verify "$version" "Elyra-Panel-linux-${arch}" "$tmp/Elyra-Panel"
+  chmod 0755 "$tmp/Elyra-Panel"
+  if download_and_verify "$version" "Elyra-Guardd-linux-${arch}" "$tmp/Elyra-Guardd" 2>/dev/null; then
+    chmod 0755 "$tmp/Elyra-Guardd"
+    install -m 755 "$tmp/Elyra-Guardd" "$DEPLOY_DIR/bin/Elyra-Guardd"
     HAS_GUARDD=1
   else
     HAS_GUARDD=0
   fi
-  download_and_verify "$version" "elyra-frontend.tar.gz" "$tmp/frontend.tar.gz"
+  download_and_verify "$version" "Elyra-Panel-frontend.tar.gz" "$tmp/frontend.tar.gz"
   tar -xzf "$tmp/frontend.tar.gz" -C "$DEPLOY_DIR/web.new"
   if [[ ! -f "$DEPLOY_DIR/web.new/index.html" ]]; then
     echo "❌ 前端包内容无效（缺少 index.html）" >&2
@@ -331,9 +331,9 @@ stage_panel_files() {
     exit 1
   fi
 
-  mv "$tmp/paneld" "$DEPLOY_DIR/bin/paneld"
-  chmod 0755 "$DEPLOY_DIR/bin/paneld"
-  chown root:root "$DEPLOY_DIR/bin/paneld"
+  mv "$tmp/Elyra-Panel" "$DEPLOY_DIR/bin/Elyra-Panel"
+  chmod 0755 "$DEPLOY_DIR/bin/Elyra-Panel"
+  chown root:root "$DEPLOY_DIR/bin/Elyra-Panel"
 
   # 切换前端目录（tar 解压出的文件属主来自打包机，统一归 root）
   rm -rf "$DEPLOY_DIR/web"
@@ -351,9 +351,9 @@ prepare_panel_dirs() {
 
 prepare_postgres() {
   local db_user db_pass db_name
-  db_user="${POSTGRES_USER:-elyra_panel}"
+  db_user="${POSTGRES_USER:-elyrapanel}"
   db_pass="${POSTGRES_PASSWORD:-$(generate_random 24)}"
-  db_name="${POSTGRES_DB:-elyra_panel}"
+  db_name="${POSTGRES_DB:-elyrapanel}"
 
   if ! command -v psql >/dev/null 2>&1; then
     echo "📦 安装 PostgreSQL ..."
@@ -397,11 +397,11 @@ write_panel_env() {
       upsert_env_var "$env_file" "DB_TYPE" "postgres"
       upsert_env_var "$env_file" "DATABASE_URL" "${DATABASE_URL}"
       # DB_PATH 在 postgres 模式下不参与连接，但 JWT 兜底文件等仍按它定位，保留以对齐部署目录
-      upsert_env_var "$env_file" "DB_PATH" "$DEPLOY_DIR/data/gost.db"
+      upsert_env_var "$env_file" "DB_PATH" "$DEPLOY_DIR/data/Elyra-Panel.db"
       ;;
     sqlite)
       upsert_env_var "$env_file" "DB_TYPE" "sqlite"
-      upsert_env_var "$env_file" "DB_PATH" "$DEPLOY_DIR/data/gost.db"
+      upsert_env_var "$env_file" "DB_PATH" "$DEPLOY_DIR/data/Elyra-Panel.db"
       ;;
   esac
 }
@@ -480,7 +480,7 @@ install_panel() {
 
   # systemd 服务
   write_systemd_unit
-  if [[ "${HAS_GUARDD:-0}" == "1" ]] || [[ -x "$DEPLOY_DIR/bin/guardd" ]]; then
+  if [[ "${HAS_GUARDD:-0}" == "1" ]] || [[ -x "$DEPLOY_DIR/bin/Elyra-Guardd" ]]; then
     write_guardd_unit
     systemctl enable "$GUARDD_SERVICE" 2>/dev/null || true
     systemctl restart "$GUARDD_SERVICE" 2>/dev/null || true
@@ -520,7 +520,7 @@ update_panel() {
     exit 1
   fi
   resolve_deploy_dir
-  if [[ ! -f "$DEPLOY_DIR/.env" ]] || [[ ! -f "$DEPLOY_DIR/bin/paneld" ]]; then
+  if [[ ! -f "$DEPLOY_DIR/.env" ]] || [[ ! -f "$DEPLOY_DIR/bin/Elyra-Panel" ]]; then
     echo "❌ 未检测到 Elyra 面板部署（${DEPLOY_DIR}），请先安装" >&2
     exit 1
   fi
@@ -565,6 +565,26 @@ update_panel() {
   echo "✅ 更新完成，当前版本: $version"
 }
 
+# 从 .env 的 DATABASE_URL 推导 PostgreSQL 库名/用户名(URL 与关键字格式均可)
+derive_db_from_env() {
+  local env_file="$1" url db_name="" db_user="" key val
+  url="$(get_env_var "$env_file" "DATABASE_URL")"
+  if [[ "$url" == postgres://* || "$url" == postgresql://* ]]; then
+    # postgres://user:pass@host:port/dbname?...
+    db_user="${url#*://}"; db_user="${db_user%%:*}"
+    db_name="${url##*/}"; db_name="${db_name%%\?*}"
+  else
+    for pair in $url; do
+      key="${pair%%=*}"; val="${pair#*=}"
+      case "$key" in
+        dbname) db_name="$val" ;;
+        user) db_user="$val" ;;
+      esac
+    done
+  fi
+  echo "${db_name}|${db_user}"
+}
+
 # 卸载面板
 uninstall_panel() {
   if [[ "$(id -u)" -ne 0 ]]; then
@@ -575,6 +595,12 @@ uninstall_panel() {
 
   read -r -p "确认卸载 Elyra 面板吗？(y/N): " confirm || confirm=""
   [[ "$confirm" == "y" || "$confirm" == "Y" ]] || { echo "已取消"; return; }
+
+  # 删除部署目录前先推导数据库(避免 .env 先被删)
+  local derived_db derived_db_name derived_db_user
+  derived_db="$(derive_db_from_env "$DEPLOY_DIR/.env")"
+  derived_db_name="${derived_db%%|*}"
+  derived_db_user="${derived_db##*|}"
 
   if systemctl list-unit-files "$PANEL_SERVICE.service" 2>/dev/null | grep -q "$PANEL_SERVICE"; then
     systemctl disable --now "$PANEL_SERVICE" 2>/dev/null || true
@@ -590,11 +616,13 @@ uninstall_panel() {
     echo "ℹ️  已保留部署目录: $DEPLOY_DIR"
   fi
 
-  read -r -p "删除 PostgreSQL 数据库（elyra_panel）吗？(y/N): " db_confirm || db_confirm=""
-  if [[ "$db_confirm" == "y" || "$db_confirm" == "Y" ]] && command -v psql >/dev/null 2>&1; then
-    sudo -u postgres dropdb --if-exists elyra_panel
-    sudo -u postgres dropuser --if-exists elyra_panel
-    echo "🗑️  已删除数据库"
+  if [[ -n "$derived_db_name" ]]; then
+    read -r -p "删除 PostgreSQL 数据库（${derived_db_name} / 用户 ${derived_db_user}）吗？(y/N): " db_confirm || db_confirm=""
+    if [[ "$db_confirm" == "y" || "$db_confirm" == "Y" ]] && command -v psql >/dev/null 2>&1; then
+      sudo -u postgres dropdb --if-exists "$derived_db_name"
+      sudo -u postgres dropuser --if-exists "$derived_db_user"
+      echo "🗑️  已删除数据库"
+    fi
   fi
 
   echo "✅ 卸载完成"
@@ -626,7 +654,7 @@ migrate_to_postgres() {
 
   local sqlite_path
   sqlite_path="$(get_env_var "$DEPLOY_DIR/.env" "DB_PATH")"
-  sqlite_path="${sqlite_path:-$DEPLOY_DIR/data/gost.db}"
+  sqlite_path="${sqlite_path:-$DEPLOY_DIR/data/Elyra-Panel.db}"
   if [[ ! -f "$sqlite_path" ]]; then
     echo "❌ 找不到 SQLite 数据库文件: $sqlite_path" >&2
     exit 1
@@ -634,7 +662,7 @@ migrate_to_postgres() {
 
   echo "💾 备份 SQLite 数据到 $DEPLOY_DIR/backups ..."
   mkdir -p "$DEPLOY_DIR/backups"
-  cp -a "$sqlite_path" "$DEPLOY_DIR/backups/gost.db.bak.$(date +%s)"
+  cp -a "$sqlite_path" "$DEPLOY_DIR/backups/Elyra-Panel.db.bak.$(date +%s)"
 
   echo "🔄 使用 pgloader 迁移数据..."
   pgloader "$sqlite_path" "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:5432/${POSTGRES_DB}?sslmode=disable"

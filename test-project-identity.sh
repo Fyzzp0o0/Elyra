@@ -35,7 +35,7 @@ test_panel_service_unit_template() (
   write_systemd_unit
   unit="$root/elyra-panel.service"
   [[ -f "$unit" ]]
-  grep -Fq "ExecStart=/opt/elyra-panel/bin/paneld" "$unit"
+  grep -Fq "ExecStart=/opt/elyra-panel/bin/Elyra-Panel" "$unit"
   grep -Fq "EnvironmentFile=/opt/elyra-panel/.env" "$unit"
   grep -Fq "Restart=on-failure" "$unit"
   grep -Fq "WantedBy=multi-user.target" "$unit"

@@ -78,7 +78,7 @@ func TestSwapHappyPath(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(deploy, "bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(deploy, "bin", "paneld"), []byte("old"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(deploy, "bin", "Elyra-Panel"), []byte("old"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(deploy, "web"), 0o755); err != nil {
@@ -90,7 +90,7 @@ func TestSwapHappyPath(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(staging, "bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(staging, "bin", "paneld"), []byte("new"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(staging, "bin", "Elyra-Panel"), []byte("new"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(staging, "web"), 0o755); err != nil {
@@ -104,7 +104,7 @@ func TestSwapHappyPath(t *testing.T) {
 	if got := g.current().State; got != "done" {
 		t.Fatalf("state = %s", got)
 	}
-	newBin, _ := os.ReadFile(filepath.Join(deploy, "bin", "paneld"))
+	newBin, _ := os.ReadFile(filepath.Join(deploy, "bin", "Elyra-Panel"))
 	if string(newBin) != "new" {
 		t.Fatalf("binary not swapped: %q", newBin)
 	}
@@ -113,7 +113,7 @@ func TestSwapHappyPath(t *testing.T) {
 		t.Fatalf("web not swapped: %q", newWeb)
 	}
 	// 旧版本清理
-	if _, err := os.Stat(filepath.Join(deploy, "bin", "paneld.upgrade.old")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(deploy, "bin", "Elyra-Panel.upgrade.old")); !os.IsNotExist(err) {
 		t.Fatalf("backup not cleaned")
 	}
 	cleanup()
@@ -142,10 +142,10 @@ func TestSwapRollsBackWhenHealthFails(t *testing.T) {
 	g := NewGuard(cfg)
 
 	_ = os.MkdirAll(filepath.Join(deploy, "bin"), 0o755)
-	_ = os.WriteFile(filepath.Join(deploy, "bin", "paneld"), []byte("old"), 0o755)
+	_ = os.WriteFile(filepath.Join(deploy, "bin", "Elyra-Panel"), []byte("old"), 0o755)
 	staging := t.TempDir()
 	_ = os.MkdirAll(filepath.Join(staging, "bin"), 0o755)
-	_ = os.WriteFile(filepath.Join(staging, "bin", "paneld"), []byte("new"), 0o755)
+	_ = os.WriteFile(filepath.Join(staging, "bin", "Elyra-Panel"), []byte("new"), 0o755)
 
 	err := g.swap(staging, "5.2.0")
 	if err == nil {
@@ -154,11 +154,11 @@ func TestSwapRollsBackWhenHealthFails(t *testing.T) {
 	if got := g.current().State; got != "failed" {
 		t.Fatalf("state = %s", got)
 	}
-	restored, _ := os.ReadFile(filepath.Join(deploy, "bin", "paneld"))
+	restored, _ := os.ReadFile(filepath.Join(deploy, "bin", "Elyra-Panel"))
 	if string(restored) != "old" {
 		t.Fatalf("rollback failed: %q", restored)
 	}
-	if _, err := os.Stat(filepath.Join(deploy, "bin", "paneld.failed")); os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(deploy, "bin", "Elyra-Panel.failed")); os.IsNotExist(err) {
 		t.Fatal("failed binary should be kept for diagnosis")
 	}
 }

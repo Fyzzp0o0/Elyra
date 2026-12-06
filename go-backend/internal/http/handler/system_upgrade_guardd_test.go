@@ -45,7 +45,7 @@ func TestPrepareGuarddStaging(t *testing.T) {
 		t.Fatal(err)
 	}
 	staging := filepath.Join(dir, "staging")
-	if data, err := os.ReadFile(filepath.Join(staging, "bin", "paneld")); err != nil || string(data) != "newbin" {
+	if data, err := os.ReadFile(filepath.Join(staging, "bin", "Elyra-Panel")); err != nil || string(data) != "newbin" {
 		t.Fatalf("staged bin: %q %v", data, err)
 	}
 	if data, err := os.ReadFile(filepath.Join(staging, "web", "index.html")); err != nil || string(data) != "web" {

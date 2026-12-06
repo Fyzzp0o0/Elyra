@@ -31,7 +31,7 @@ func main() {
 	if generated {
 		log.Printf("JWT_SECRET is empty; generated one and saved it next to the database")
 	}
-	log.Printf("starting go-backend on %s (db=%s)", cfg.Addr, cfg.DBPath)
+	log.Printf("starting Elyra-Panel on %s (db=%s)", cfg.Addr, cfg.DBPath)
 
 	a, err := app.New(cfg)
 	if err != nil {
@@ -64,7 +64,7 @@ func main() {
 
 // enablePasswordLogin turns password login back on, for an admin locked out
 // after turning it off (e.g. GitHub unreachable):
-// /opt/Elyra-Panel/bin/paneld enable-password-login
+// /opt/Elyra-Panel/bin/Elyra-Panel enable-password-login
 func enablePasswordLogin(cfg config.Config) {
 	r, err := app.OpenRepository(cfg)
 	if err != nil {

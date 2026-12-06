@@ -27,7 +27,7 @@ func setupUpgradeTestEnv(t *testing.T, dir string) (binaryPath, envPath, webPath
 	// CI 会注入 GITHUB_TOKEN,使 downloadReleaseAsset 走真实下载路径而
 	// 绕过 systemUpgradeHTTPGet 桩;测试环境必须清空 token。
 	t.Setenv("GITHUB_TOKEN", "")
-	binaryPath = filepath.Join(dir, "bin", "paneld")
+	binaryPath = filepath.Join(dir, "bin", "Elyra-Panel")
 	envPath = filepath.Join(dir, ".env")
 	webPath = filepath.Join(dir, "web")
 	if err := os.MkdirAll(filepath.Dir(binaryPath), 0o755); err != nil {
@@ -82,7 +82,7 @@ func TestCapabilityPassesForSystemdDeployment(t *testing.T) {
 func TestCapabilityFailsWithoutSystemdDeployment(t *testing.T) {
 	t.Setenv(panelDeployDirEnv, t.TempDir())
 	t.Setenv(panelServiceUnitEnv, "Elyra-Panel")
-	// No bin/paneld, no .env, no web, not root: every probe must fail.
+	// No bin/Elyra-Panel, no .env, no web, not root: every probe must fail.
 	originalRoot := systemUpgradeIsRoot
 	systemUpgradeIsRoot = func() bool { return false }
 	t.Cleanup(func() { systemUpgradeIsRoot = originalRoot })
@@ -131,7 +131,7 @@ func TestValidateDeployDir(t *testing.T) {
 func TestBackendAssetNameMatchesArch(t *testing.T) {
 	exec := &systemUpgradeExecutor{deployDir: "/opt/elyra-panel"}
 	name := exec.backendAssetName()
-	if name != "paneld-linux-amd64" && name != "paneld-linux-arm64" {
+	if name != "Elyra-Panel-linux-amd64" && name != "Elyra-Panel-linux-arm64" {
 		t.Fatalf("backendAssetName() = %q", name)
 	}
 }

@@ -1,11 +1,11 @@
-// Command guardd is the Elyra upgrade guardian.
+// Command Elyra-Guardd is the Elyra upgrade guardian.
 //
 // It lives beside the panel as a resident systemd service and owns the
 // riskiest part of a panel self-upgrade: the swap of the binary and the
 // frontend, the service restart, and the automatic rollback when the new
 // panel fails its health check. The panel keeps the download and checksum
 // verification (GitHub proxy, mirror, token logic stay where they are) and
-// hands guardd a prepared staging directory over a unix socket.
+// hands Elyra-Guardd a prepared staging directory over a unix socket.
 //
 // Protocol (HTTP over unix socket):
 //
@@ -36,7 +36,7 @@ type config struct {
 	healthURL     string        // must answer 200 when the panel is up
 	healthTimeout time.Duration // how long to wait for health after restart
 	socket        string        // unix socket path
-	stateDir      string        // status.json lives here; /run/elyra-guard
+	stateDir      string        // status.json lives here; /run/Elyra-Guard
 }
 
 func loadConfig() config {
@@ -51,8 +51,8 @@ func loadConfig() config {
 		service:       env("PANEL_SERVICE", "Elyra-Panel"),
 		healthURL:     env("HEALTH_URL", "http://127.0.0.1:6365/flow/test"),
 		healthTimeout: 60 * time.Second,
-		socket:        env("GUARD_SOCKET", "/run/elyra-guard/guard.sock"),
-		stateDir:      env("GUARD_STATE_DIR", "/run/elyra-guard"),
+		socket:        env("GUARD_SOCKET", "/run/Elyra-Guard/guard.sock"),
+		stateDir:      env("GUARD_STATE_DIR", "/run/Elyra-Guard"),
 	}
 }
 
@@ -128,7 +128,7 @@ func (g *Guard) healthy(timeout time.Duration) bool {
 }
 
 // swap performs the prepared swap and the health-check/rollback lifecycle.
-// staging must contain bin/paneld (and optionally web/) exactly as the panel
+// staging must contain bin/Elyra-Panel (and optionally web/) exactly as the panel
 // prepared them; the current files are backed up to *.upgrade.old first.
 func (g *Guard) swap(staging, version string) error {
 	g.mu.Lock()
@@ -148,12 +148,12 @@ func (g *Guard) swap(staging, version string) error {
 	deploy := g.cfg.deployDir
 	binDir := filepath.Join(deploy, "bin")
 	webDir := filepath.Join(deploy, "web")
-	newBin := filepath.Join(staging, "bin", "paneld")
+	newBin := filepath.Join(staging, "bin", "Elyra-Panel")
 	newWeb := filepath.Join(staging, "web")
 	newEnv := filepath.Join(staging, "env")
 
 	hasBin := fileExists(newBin)
-	hasGuard := fileExists(filepath.Join(staging, "bin", "guardd"))
+	hasGuard := fileExists(filepath.Join(staging, "bin", "Elyra-Guardd"))
 	hasWeb := isDir(newWeb)
 	hasEnv := fileExists(newEnv)
 	if !hasBin && !hasGuard && !hasWeb && !hasEnv {
@@ -170,13 +170,13 @@ func (g *Guard) swap(staging, version string) error {
 		g.setStatus("rolling-back", reason, 92)
 		_ = command("systemctl", "stop", g.cfg.service)
 		if hasBin {
-			if fileExists(filepath.Join(binDir, "paneld.upgrade.old")) {
-				_ = os.Rename(filepath.Join(binDir, "paneld"), filepath.Join(binDir, "paneld.failed"))
-				_ = os.Rename(filepath.Join(binDir, "paneld.upgrade.old"), filepath.Join(binDir, "paneld"))
+			if fileExists(filepath.Join(binDir, "Elyra-Panel.upgrade.old")) {
+				_ = os.Rename(filepath.Join(binDir, "Elyra-Panel"), filepath.Join(binDir, "Elyra-Panel.failed"))
+				_ = os.Rename(filepath.Join(binDir, "Elyra-Panel.upgrade.old"), filepath.Join(binDir, "Elyra-Panel"))
 			}
 		}
 		if hasGuard {
-			guardPath := filepath.Join(binDir, "guardd")
+			guardPath := filepath.Join(binDir, "Elyra-Guardd")
 			if fileExists(guardPath + ".upgrade.old") {
 				_ = os.Rename(guardPath, guardPath+".failed")
 				_ = os.Rename(guardPath+".upgrade.old", guardPath)
@@ -201,16 +201,16 @@ func (g *Guard) swap(staging, version string) error {
 	}
 
 	if hasBin {
-		_ = os.Remove(filepath.Join(binDir, "paneld.upgrade.old"))
-		if err := os.Rename(filepath.Join(binDir, "paneld"), filepath.Join(binDir, "paneld.upgrade.old")); err != nil {
+		_ = os.Remove(filepath.Join(binDir, "Elyra-Panel.upgrade.old"))
+		if err := os.Rename(filepath.Join(binDir, "Elyra-Panel"), filepath.Join(binDir, "Elyra-Panel.upgrade.old")); err != nil {
 			rollback("备份旧二进制失败: " + err.Error())
 			return err
 		}
-		if err := os.Rename(newBin, filepath.Join(binDir, "paneld")); err != nil {
+		if err := os.Rename(newBin, filepath.Join(binDir, "Elyra-Panel")); err != nil {
 			rollback("安装新二进制失败: " + err.Error())
 			return err
 		}
-		if err := os.Chmod(filepath.Join(binDir, "paneld"), 0o755); err != nil {
+		if err := os.Chmod(filepath.Join(binDir, "Elyra-Panel"), 0o755); err != nil {
 			rollback("设置权限失败: " + err.Error())
 			return err
 		}
@@ -251,8 +251,8 @@ func (g *Guard) swap(staging, version string) error {
 	}
 
 	// 成功:清理备份
-	_ = os.Remove(filepath.Join(binDir, "paneld.upgrade.old"))
-	_ = os.Remove(filepath.Join(binDir, "guardd.upgrade.old"))
+	_ = os.Remove(filepath.Join(binDir, "Elyra-Panel.upgrade.old"))
+	_ = os.Remove(filepath.Join(binDir, "Elyra-Guardd.upgrade.old"))
 	_ = os.RemoveAll(webDir + ".upgrade.old")
 	_ = os.Remove(filepath.Join(deploy, ".env.upgrade.old"))
 	g.setStatus("done", "升级完成", 100)

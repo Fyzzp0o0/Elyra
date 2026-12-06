@@ -67,7 +67,7 @@ git tag agent-v1.0.0 && git push origin agent-v1.0.0
 ```bash
 # 面板机上
 systemctl stop flyx-panel
-cp /opt/flyx-panel/bin/paneld /opt/flyx-panel/bin/paneld.bak-$(date +%s)
+cp /opt/Elyra-Panel/bin/Elyra-Panel /opt/Elyra-Panel/bin/Elyra-Panel.bak-$(date +%s)
 curl -fsSL https://github.com/Fyzzp0o0/RePanel/releases/download/3.14.5/paneld-linux-amd64 \
   | sha256sum -c <(curl -fsSL https://github.com/Fyzzp0o0/RePanel/releases/download/3.14.5/paneld-linux-amd64.sha256)
 # 校验通过后替换二进制与 web,并把 .env 的 FLYX_VERSION/FLUX_VERSION 改回 3.14.5

@@ -184,7 +184,7 @@ func validateDeployDir(value string) error {
 }
 
 func (e *systemUpgradeExecutor) binDir() string     { return filepath.Join(e.deployDir, "bin") }
-func (e *systemUpgradeExecutor) binaryPath() string { return filepath.Join(e.binDir(), "paneld") }
+func (e *systemUpgradeExecutor) binaryPath() string { return filepath.Join(e.binDir(), "Elyra-Panel") }
 func (e *systemUpgradeExecutor) newBinaryPath() string {
 	return e.binaryPath() + ".new"
 }
@@ -202,27 +202,27 @@ func (e *systemUpgradeExecutor) upgradeScriptPath() string {
 func (e *systemUpgradeExecutor) backendAssetName() string {
 	switch runtime.GOARCH {
 	case "arm64":
-		return "paneld-linux-arm64"
+		return "Elyra-Panel-linux-arm64"
 	default:
-		return "paneld-linux-amd64"
+		return "Elyra-Panel-linux-amd64"
 	}
 }
 
-const frontendAssetName = "elyra-frontend.tar.gz"
+const frontendAssetName = "Elyra-Panel-frontend.tar.gz"
 
 // guarddAssetName returns the guardian's release asset for this arch.
 func guarddAssetName() string {
 	switch runtime.GOARCH {
 	case "arm64":
-		return "guardd-linux-arm64"
+		return "Elyra-Guardd-linux-arm64"
 	default:
-		return "guardd-linux-amd64"
+		return "Elyra-Guardd-linux-amd64"
 	}
 }
 
 // guarddSocketPath is the upgrade guardian's unix socket; when it answers,
 // the swap/restart/rollback lifecycle is delegated to guardd.
-const guarddSocketPath = "/run/elyra-guard/guard.sock"
+const guarddSocketPath = "/run/Elyra-Guard/guard.sock"
 
 // healthURL derives the backend health endpoint the helper probes from the
 // BACKEND_PORT entry of .env (a bare port, or a host:port listen address).
@@ -333,7 +333,7 @@ status() {
 
 BIN_DIR="$DEPLOY_DIR/bin"
 WEB_DIR="$DEPLOY_DIR/web"
-NEW_BIN="$BIN_DIR/paneld.new"
+NEW_BIN="$BIN_DIR/Elyra-Panel.new"
 NEW_WEB="$WEB_DIR.new"
 
 echo "" > "$LOG"
@@ -352,10 +352,10 @@ if ! systemctl stop "$SERVICE"; then
 fi
 
 if [ -f "$NEW_BIN" ]; then
-  rm -f "$BIN_DIR/paneld.upgrade.old"
-  mv "$BIN_DIR/paneld" "$BIN_DIR/paneld.upgrade.old"
-  mv "$NEW_BIN" "$BIN_DIR/paneld"
-  chmod 0755 "$BIN_DIR/paneld"
+  rm -f "$BIN_DIR/Elyra-Panel.upgrade.old"
+  mv "$BIN_DIR/Elyra-Panel" "$BIN_DIR/Elyra-Panel.upgrade.old"
+  mv "$NEW_BIN" "$BIN_DIR/Elyra-Panel"
+  chmod 0755 "$BIN_DIR/Elyra-Panel"
 fi
 if [ -d "$NEW_WEB" ]; then
   rm -rf "$WEB_DIR.upgrade.old"
@@ -382,7 +382,7 @@ done
 
 if [ "$healthy" = "true" ]; then
   log "面板已恢复，清理旧版本..."
-  rm -f "$BIN_DIR/paneld.upgrade.old" "$BIN_DIR/paneld.upgrade.bak"
+  rm -f "$BIN_DIR/Elyra-Panel.upgrade.old" "$BIN_DIR/paneld.upgrade.bak"
   rm -rf "$WEB_DIR.upgrade.old" "$WEB_DIR.upgrade.bak"
   rm -f "$DEPLOY_DIR/.env.upgrade.bak"
   log "升级完成"
@@ -683,11 +683,11 @@ func prepareGuarddStaging(exec *systemUpgradeExecutor, version string, guarddDat
 	if err := os.MkdirAll(filepath.Join(staging, "bin"), 0o755); err != nil {
 		return err
 	}
-	if err := os.Rename(exec.newBinaryPath(), filepath.Join(staging, "bin", "paneld")); err != nil {
+	if err := os.Rename(exec.newBinaryPath(), filepath.Join(staging, "bin", "Elyra-Panel")); err != nil {
 		return err
 	}
 	if len(guarddData) > 0 {
-		if err := os.WriteFile(filepath.Join(staging, "bin", "guardd"), guarddData, 0o755); err != nil {
+		if err := os.WriteFile(filepath.Join(staging, "bin", "Elyra-Guardd"), guarddData, 0o755); err != nil {
 			return err
 		}
 	}

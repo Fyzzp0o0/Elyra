@@ -28,7 +28,7 @@ func FromEnv() Config {
 	cfg := Config{
 		Addr:        getEnv("SERVER_ADDR", ":6365"),
 		DBType:      getEnv("DB_TYPE", "sqlite"),
-		DBPath:      getEnv("DB_PATH", "/app/data/gost.db"),
+		DBPath:      getEnv("DB_PATH", "/app/data/Elyra-Panel.db"),
 		DatabaseURL: getEnv("DATABASE_URL", ""),
 		JWTSecret:   getEnv("JWT_SECRET", ""),
 		LogDir:      getEnv("LOG_DIR", "/app/logs"),
