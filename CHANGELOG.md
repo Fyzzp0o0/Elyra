@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.7.1(2026-12-06)
+- 安装流程对齐 PFG:装完不拉起服务,放好证书后手动
+  systemctl enable --now;tls/cert.pem + tls/private.key 自动发现
+  并默认 443
+- 纯 HTTP 模式移除,面板仅 HTTPS;无证书启动报明确错误
+- PostgreSQL 连接串改为 libpq 关键字格式(密码含 @ 原样直写,
+  无需转义);pgloader 迁移自动编码
+- 「关闭 HTTPS」菜单改为「生成自签证书」
+
 ## 5.7.0(2026-12-06)
 - 全量品牌改名(默认不向下兼容,详见 docs/rename-plan.md):
   - 显示名 Elyra Panel;二进制 Elyra-Panel/Elyra-Guardd 与
