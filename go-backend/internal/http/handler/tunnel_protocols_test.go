@@ -97,7 +97,7 @@ func TestSecureChainConfigMetadata(t *testing.T) {
 	}
 	listener := svc["listener"].(map[string]interface{})
 	if listener["metadata"].(map[string]interface{})["elyrax.secret"] != "secret-hex" {
-		t.Fatalf("listener missing %s: %+v", tunnelMetadataSecretKey, listener)
+		t.Fatalf("listener missing %s: %+v", elyraxMetadataSecretKey, listener)
 	}
 	if listener["metadata"].(map[string]interface{})["elyrax.route"] != "rule-7" {
 		t.Fatalf("listener missing elyrax.route: %+v", listener)
@@ -123,13 +123,13 @@ func TestNonSecureChainConfigOmitsMetadata(t *testing.T) {
 	item := nodeItems[0]
 	connector := item["connector"].(map[string]interface{})
 	if connector["metadata"] != nil {
-		if _, ok := connector["metadata"].(map[string]interface{})[tunnelMetadataSecretKey]; ok {
+		if _, ok := connector["metadata"].(map[string]interface{})[elyraxMetadataSecretKey]; ok {
 			t.Fatal("tls connector must not carry secure metadata")
 		}
 	}
 	dialer := item["dialer"].(map[string]interface{})
 	if dialer["metadata"] != nil {
-		if _, ok := dialer["metadata"].(map[string]interface{})[tunnelMetadataSecretKey]; ok {
+		if _, ok := dialer["metadata"].(map[string]interface{})[elyraxMetadataSecretKey]; ok {
 			t.Fatal("tls dialer must not carry secure metadata")
 		}
 	}
@@ -137,11 +137,11 @@ func TestNonSecureChainConfigOmitsMetadata(t *testing.T) {
 
 func TestSecureMetadataKeysStable(t *testing.T) {
 	// The agent (go-gost) reads these exact keys; keep them in sync.
-	if tunnelMetadataSecretKey != "secure.secret" {
-		t.Fatalf("tunnelMetadataSecretKey = %q", tunnelMetadataSecretKey)
+	if elyraxMetadataSecretKey != "secure.secret" {
+		t.Fatalf("elyraxMetadataSecretKey = %q", elyraxMetadataSecretKey)
 	}
-	if tunnelMetadataRuleIDKey != "secure.ruleId" {
-		t.Fatalf("tunnelMetadataRuleIDKey = %q", tunnelMetadataRuleIDKey)
+	if elyraxMetadataRouteKey != "secure.ruleId" {
+		t.Fatalf("elyraxMetadataRouteKey = %q", elyraxMetadataRouteKey)
 	}
 	if !strings.HasPrefix(tunnelRuleID(1), "rule-") {
 		t.Fatal("rule id must use the verified rule-<id> format")
