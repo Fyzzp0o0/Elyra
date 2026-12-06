@@ -154,6 +154,8 @@ remove_env_var() {
 
 get_env_var() {
   local file="$1" key="$2"
+  # 文件不存在(全新安装)时返回空,不向 stderr 报错。
+  [[ -f "$file" ]] || return 0
   sed -n "s|^${key}=||p" "$file" | tail -n 1
 }
 
