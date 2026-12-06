@@ -242,7 +242,7 @@ panel_listen_port() {
 # 由 curl 作为依赖自动带入，不能放进 command -v 检查）
 ensure_apt_packages() {
   local missing=()
-  for cmd in curl tar gzip; do
+  for cmd in curl tar gzip openssl; do
     command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
   done
   if [[ ${#missing[@]} -gt 0 ]] && command -v apt-get >/dev/null 2>&1; then
@@ -278,6 +278,22 @@ WantedBy=multi-user.target
 UNITEOF
   systemctl daemon-reload
 }
+
+# 生成自签证书(CN=Elyra-Panel,10 年),用于首次启动即 443;
+# 正式证书可随时经「配置 / 管理 HTTPS」替换。
+ensure_self_signed_cert() {
+  local tls_dir="$DEPLOY_DIR/tls" crt="$tls_dir/self-signed.crt" key="$tls_dir/self-signed.key"
+  if [[ -f "$crt" && -f "$key" ]]; then
+    SERVER_CERT_FILE="$crt"; SERVER_KEY_FILE="$key"
+    return
+  fi
+  mkdir -p "$tls_dir"
+  openssl req -x509 -newkey rsa:2048 -nodes -days 3650     -keyout "$key" -out "$crt"     -subj "/CN=Elyra-Panel/O=Elyra/C=US" >/dev/null 2>&1
+  chmod 600 "$key"
+  SERVER_CERT_FILE="$crt"; SERVER_KEY_FILE="$key"
+  echo "🔐 已生成自签证书: $crt"
+}
+
 
 write_guardd_unit() {
   cat > "${ELYRA_SYSTEMD_DIR:-/etc/systemd/system}/${GUARDD_SERVICE}.service" <<UNITEOF
@@ -389,7 +405,7 @@ write_panel_env() {
 
   touch "$env_file"
   chmod 600 "$env_file"
-  upsert_env_var "$env_file" "SERVER_ADDR" ":6365"
+  upsert_env_var "$env_file" "SERVER_ADDR" ":${backend_port}"
   upsert_env_var "$env_file" "BACKEND_PORT" "$backend_port"
   upsert_env_var "$env_file" "PANEL_WEB_DIR" "$DEPLOY_DIR/web"
   upsert_env_var "$env_file" "LOG_DIR" "$DEPLOY_DIR/logs"
@@ -480,6 +496,30 @@ install_panel() {
       DB_TYPE="sqlite"
       ;;
   esac
+
+  # HTTPS(默认):证书已在环境变量/部署目录提供则直接启用;
+  # 否则自动生成自签证书;用户可选纯 HTTP。
+  local https_mode="y"
+  if [[ -n "$(get_env_var "$DEPLOY_DIR/.env" "SERVER_CERT_FILE" 2>/dev/null)" || -n "${SERVER_CERT_FILE:-}" ]]; then
+    https_mode="y"
+  else
+    read -r -p "启用 HTTPS（默认 443，PFG 式；无证书时自动生成自签）？(Y/n): " https_mode || https_mode="y"
+  fi
+  if [[ "${https_mode:-y}" == "y" || "${https_mode:-y}" == "Y" ]]; then
+    if [[ -n "${SERVER_CERT_FILE:-}" ]]; then
+      upsert_env_var "$DEPLOY_DIR/.env" "SERVER_CERT_FILE" "$SERVER_CERT_FILE"
+      upsert_env_var "$DEPLOY_DIR/.env" "SERVER_KEY_FILE" "${SERVER_KEY_FILE:-}"
+    elif [[ -f "$DEPLOY_DIR/tls/origin.crt" && -f "$DEPLOY_DIR/tls/origin.key" ]]; then
+      upsert_env_var "$DEPLOY_DIR/.env" "SERVER_CERT_FILE" "$DEPLOY_DIR/tls/origin.crt"
+      upsert_env_var "$DEPLOY_DIR/.env" "SERVER_KEY_FILE" "$DEPLOY_DIR/tls/origin.key"
+    else
+      ensure_self_signed_cert
+      upsert_env_var "$DEPLOY_DIR/.env" "SERVER_CERT_FILE" "$SERVER_CERT_FILE"
+      upsert_env_var "$DEPLOY_DIR/.env" "SERVER_KEY_FILE" "$SERVER_KEY_FILE"
+    fi
+    backend_port="443"
+    upsert_env_var "$DEPLOY_DIR/.env" "BACKEND_PORT" "$backend_port"
+  fi
 
   # 下载与部署
   prepare_panel_dirs
@@ -760,7 +800,7 @@ configure_https() {
     3)
       upsert_env_var "$env_file" "SERVER_CERT_FILE" ""
       upsert_env_var "$env_file" "SERVER_KEY_FILE" ""
-      upsert_env_var "$env_file" "SERVER_ADDR" ":6365"
+      upsert_env_var "$env_file" "SERVER_ADDR" ":${backend_port}"
       upsert_env_var "$env_file" "BACKEND_PORT" "6365"
       systemctl restart "$PANEL_SERVICE"
       echo "✅ 已关闭 HTTPS，面板恢复纯 HTTP 访问（:6365）"
