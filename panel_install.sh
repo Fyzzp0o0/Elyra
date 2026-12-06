@@ -497,28 +497,17 @@ install_panel() {
       ;;
   esac
 
-  # HTTPS(默认):证书已在环境变量/部署目录提供则直接启用;
-  # 否则自动生成自签证书;用户可选纯 HTTP。
-  local https_mode="y"
-  if [[ -n "$(get_env_var "$DEPLOY_DIR/.env" "SERVER_CERT_FILE" 2>/dev/null)" || -n "${SERVER_CERT_FILE:-}" ]]; then
-    https_mode="y"
-  else
-    read -r -p "启用 HTTPS（默认 443，PFG 式；无证书时自动生成自签）？(Y/n): " https_mode || https_mode="y"
-  fi
-  if [[ "${https_mode:-y}" == "y" || "${https_mode:-y}" == "Y" ]]; then
-    if [[ -n "${SERVER_CERT_FILE:-}" ]]; then
-      upsert_env_var "$DEPLOY_DIR/.env" "SERVER_CERT_FILE" "$SERVER_CERT_FILE"
-      upsert_env_var "$DEPLOY_DIR/.env" "SERVER_KEY_FILE" "${SERVER_KEY_FILE:-}"
-    elif [[ -f "$DEPLOY_DIR/tls/origin.crt" && -f "$DEPLOY_DIR/tls/origin.key" ]]; then
-      upsert_env_var "$DEPLOY_DIR/.env" "SERVER_CERT_FILE" "$DEPLOY_DIR/tls/origin.crt"
-      upsert_env_var "$DEPLOY_DIR/.env" "SERVER_KEY_FILE" "$DEPLOY_DIR/tls/origin.key"
-    else
-      ensure_self_signed_cert
-      upsert_env_var "$DEPLOY_DIR/.env" "SERVER_CERT_FILE" "$SERVER_CERT_FILE"
-      upsert_env_var "$DEPLOY_DIR/.env" "SERVER_KEY_FILE" "$SERVER_KEY_FILE"
-    fi
+  # PFG 式安装:默认不拉起服务,用户放好证书、确认配置后手动
+  # systemctl enable --now。若环境/部署目录已提供证书,仅预填
+  # .env 与 443,依然不自动启动。
+  if [[ -n "${SERVER_CERT_FILE:-}" ]]; then
+    upsert_env_var "$DEPLOY_DIR/.env" "SERVER_CERT_FILE" "$SERVER_CERT_FILE"
+    upsert_env_var "$DEPLOY_DIR/.env" "SERVER_KEY_FILE" "${SERVER_KEY_FILE:-}"
     backend_port="443"
-    upsert_env_var "$DEPLOY_DIR/.env" "BACKEND_PORT" "$backend_port"
+  elif [[ -f "$DEPLOY_DIR/tls/cert.pem" && -f "$DEPLOY_DIR/tls/private.key" ]]; then
+    upsert_env_var "$DEPLOY_DIR/.env" "SERVER_CERT_FILE" "$DEPLOY_DIR/tls/cert.pem"
+    upsert_env_var "$DEPLOY_DIR/.env" "SERVER_KEY_FILE" "$DEPLOY_DIR/tls/private.key"
+    backend_port="443"
   fi
 
   # 下载与部署
@@ -526,36 +515,28 @@ install_panel() {
   stage_panel_files "$version" "$arch"
   write_panel_env "$DB_TYPE" "$backend_port" "$version"
 
-  # systemd 服务
+  # systemd 服务(仅写入单元,不拉起——PFG 式:配完证书再启动)
   write_systemd_unit
   if [[ "${HAS_GUARDD:-0}" == "1" ]] || [[ -x "$DEPLOY_DIR/bin/Elyra-Guardd" ]]; then
     write_guardd_unit
-    systemctl enable "$GUARDD_SERVICE" 2>/dev/null || true
-    systemctl restart "$GUARDD_SERVICE" 2>/dev/null || true
   fi
-  systemctl enable "$PANEL_SERVICE" 2>/dev/null || true
-  systemctl restart "$PANEL_SERVICE"
-  echo "⏳ 等待后端启动..."
-  if ! wait_for_backend_healthy "$backend_port"; then
-    echo "❌ 后端健康检查失败，请查看日志: journalctl -u $PANEL_SERVICE -n 100" >&2
-    exit 1
-  fi
-  echo "✅ 后端已启动"
 
   echo ""
   echo "==============================================="
-  echo "✅ 面板安装完成"
-  if [[ -n "$(get_env_var "$DEPLOY_DIR/.env" "SERVER_CERT_FILE")" ]]; then
-    panel_url="https://<服务器IP或域名>"
-  else
-    panel_url="http://<服务器IP>:${backend_port}"
-  fi
-  echo "   访问地址: ${panel_url}（面板内置静态前端，无需 nginx）"
-  echo "   默认账号: admin_user / admin_user（首次登录请立即修改）"
-  echo "   部署目录: $DEPLOY_DIR"
-  echo "   服务管理: systemctl status $PANEL_SERVICE"
-  echo "   查看日志: journalctl -u $PANEL_SERVICE -f"
-  echo "   面板自升级与一键更新已启用（设置 → 系统与升级）"
+  echo "✅ 面板文件已安装(服务未启动,PFG 式)"
+  echo ""
+  echo "  1. 放入证书(Cloudflare 回源证书等):"
+  echo "     $DEPLOY_DIR/tls/cert.pem    ← 证书内容"
+  echo "     $DEPLOY_DIR/tls/private.key ← 私钥内容"
+  echo "     (后端首次启动自动识别并监听 443;"
+  echo "      也可用维护菜单「配置 / 管理 HTTPS」填写路径)"
+  echo "  2. 启动面板:"
+  echo "     systemctl enable --now $PANEL_SERVICE"
+  echo "  3. 访问: https://<主机IP或绑定域名>"
+  echo "     默认账号: admin_user / admin_user（首次登录请立即修改）"
+  echo "  4. 日志: journalctl -u $PANEL_SERVICE -f"
+  echo ""
+  echo "   纯 HTTP 试跑:改 .env 的 SERVER_ADDR=:6365 再执行第 2 步。"
   echo "==============================================="
 }
 
