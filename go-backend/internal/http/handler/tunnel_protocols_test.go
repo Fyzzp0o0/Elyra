@@ -37,19 +37,6 @@ func TestNormalizeTunnelProtocol(t *testing.T) {
 	}
 }
 
-func TestIsSecureTunnelProtocol(t *testing.T) {
-	for _, p := range []string{"secure", "securex", "SecureX"} {
-		if !isSecureTunnelProtocol(p) {
-			t.Fatalf("isSecureTunnelProtocol(%q) = false, want true", p)
-		}
-	}
-	for _, p := range []string{"elyrax", "tls", "mtls", "kcp", ""} {
-		if isSecureTunnelProtocol(p) {
-			t.Fatalf("isSecureTunnelProtocol(%q) = true, want false", p)
-		}
-	}
-}
-
 func TestNewTunnelSecret(t *testing.T) {
 	a, b := newTunnelSecret(), newTunnelSecret()
 	if a == b {

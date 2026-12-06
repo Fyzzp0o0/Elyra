@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.8.0(2026-12-07)
+- Secure/SecureX 遗留完整剥离(见 docs/secure-removal-plan.md):
+  - 面板:协议常量/secure 元数据键/isSecureTunnelProtocol/
+    legacy codec 分支/normalizeTunnelShell 残留/默认值兜底
+    全部移除;密钥校验泛化(所有隧道必须有 Secret)
+  - 「Secure 接入」(secure_access)功能整体剥离:前后端字段/
+    UI/校验/下发分支删除,迁移 v12 删除 forward.secure_access 列
+  - Agent:删除 dialer/listener/internal 下三个空 secure 目录
+
 ## 5.7.5(2026-12-07)
 - 修复既有隧道更新报「不支持的隧道协议: secure」:写路径先把
   历史拼写(secure/securex/tls)精确映射为 elyrax 再严格校验,

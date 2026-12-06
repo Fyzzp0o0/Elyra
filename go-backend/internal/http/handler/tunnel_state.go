@@ -138,7 +138,6 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 		Type:      tunnelType,
 		Transport: transport,
 		Shape:     asBool(req["shape"], false),
-		Shell:     normalizeTunnelShell(asString(req["shell"])),
 		InNodes:   make([]tunnelRuntimeNode, 0),
 		ChainHops: make([][]tunnelRuntimeNode, 0),
 		OutNodes:  make([]tunnelRuntimeNode, 0),
@@ -498,7 +497,7 @@ func (h *Handler) replaceTunnelChainsTx(tx *gorm.DB, tunnelID int64, req map[str
 			sql.NullInt64{},
 			defaultString(asString(n["strategy"]), "round"),
 			i+1,
-			defaultString(asString(n["protocol"]), TunnelProtocolSecure),
+			defaultString(asString(n["protocol"]), TunnelProtocolElyraX),
 			"",
 		); err != nil {
 			return err
@@ -526,7 +525,7 @@ func (h *Handler) replaceTunnelChainsTx(tx *gorm.DB, tunnelID int64, req map[str
 			sql.NullInt64{Int64: int64(port), Valid: true},
 			defaultString(asString(n["strategy"]), "round"),
 			i+1,
-			defaultString(asString(n["protocol"]), TunnelProtocolSecure),
+			defaultString(asString(n["protocol"]), TunnelProtocolElyraX),
 			connectIp,
 		); err != nil {
 			return err
@@ -556,7 +555,7 @@ func (h *Handler) replaceTunnelChainsTx(tx *gorm.DB, tunnelID int64, req map[str
 				sql.NullInt64{Int64: int64(port), Valid: true},
 				defaultString(asString(n["strategy"]), "round"),
 				i+1,
-				defaultString(asString(n["protocol"]), TunnelProtocolSecure),
+				defaultString(asString(n["protocol"]), TunnelProtocolElyraX),
 				connectIp,
 			); err != nil {
 				return err

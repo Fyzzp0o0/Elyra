@@ -533,19 +533,6 @@ func buildForwardServiceConfigs(baseName string, forward *forwardRecord, tunnel 
 		listener := map[string]interface{}{
 			"type": protocol,
 		}
-		// Secure client access (PortForwardGo style): users connect to the
-		// entry port with a Secure/SecureX client; the listener terminates
-		// the handshake with the tunnel's secret and rule id.
-		if protocol == "tcp" && tunnel != nil && forward.SecureAccess > 0 && isSecureTunnelProtocol(tunnel.Protocol) {
-			secretKey, routeKey, _ := tunnelCodecMetadata(tunnel.Protocol)
-			listener = map[string]interface{}{
-				"type": tunnel.Protocol,
-				"metadata": map[string]interface{}{
-					secretKey: tunnel.Secret,
-					routeKey:  tunnelRuleID(tunnel.ID),
-				},
-			}
-		}
 		service := map[string]interface{}{
 			"name": fmt.Sprintf("%s_%s", baseName, protocol),
 			"addr": serviceAddr,

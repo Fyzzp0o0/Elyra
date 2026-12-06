@@ -310,7 +310,7 @@ func (h *Handler) rollbackTunnelRuntime(chainNodeIDs, serviceNodeIDs []int64, tu
 		return
 	}
 	if protocol == "" {
-		protocol = TunnelProtocolSecure
+		protocol = TunnelProtocolElyraX
 	}
 	seenServices := make(map[int64]struct{})
 	serviceNames := tunnelRuntimeServiceNames(tunnelID)
@@ -381,7 +381,7 @@ func buildTunnelChainConfig(tunnelID int64, fromNodeID int64, targets []tunnelRu
 		if port <= 0 {
 			return nil, errors.New("服务器端口不能为空")
 		}
-		protocol := defaultString(target.Protocol, TunnelProtocolSecure)
+		protocol := defaultString(target.Protocol, TunnelProtocolElyraX)
 		connector := map[string]interface{}{
 			"type": "relay",
 		}
@@ -443,7 +443,7 @@ func buildTunnelChainServiceConfig(tunnelID int64, chainNode tunnelRuntimeNode, 
 	if node == nil {
 		return nil
 	}
-	protocol := defaultString(chainNode.Protocol, TunnelProtocolSecure)
+	protocol := defaultString(chainNode.Protocol, TunnelProtocolElyraX)
 	handlerCfg := map[string]interface{}{
 		"type": "relay",
 	}

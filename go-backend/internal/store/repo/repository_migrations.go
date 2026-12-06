@@ -111,7 +111,7 @@ func prepareSQLiteNftablesColumns(db *gorm.DB) error {
 
 // ─── Migration ───────────────────────────────────────────────────────
 
-const currentSchemaVersion = 11
+const currentSchemaVersion = 12
 
 var ensurePostgresIDDefaultsFn = ensurePostgresIDDefaults
 var migrateViteConfigValueColumnTypeFn = migrateViteConfigValueColumnType
@@ -220,6 +220,12 @@ func migrateSchema(db *gorm.DB) error {
 
 	if ver < 11 {
 		if err := migrateTunnelProtocolElyraXFn(db); err != nil {
+			return err
+		}
+	}
+
+	if ver < 12 {
+		if err := migrateDropSecureAccessFn(db); err != nil {
 			return err
 		}
 	}
@@ -756,3 +762,14 @@ func migrateTunnelProtocolElyraX(db *gorm.DB) error {
 }
 
 var migrateTunnelProtocolElyraXFn = migrateTunnelProtocolElyraX
+
+// migrateDropSecureAccess drops the forward.secure_access column (Secure 接入
+// 功能随 Secure/SecureX 协议剥离移除)。
+func migrateDropSecureAccess(db *gorm.DB) error {
+	if !db.Migrator().HasColumn(&model.Forward{}, "secure_access") {
+		return nil
+	}
+	return db.Migrator().DropColumn(&model.Forward{}, "secure_access")
+}
+
+var migrateDropSecureAccessFn = migrateDropSecureAccess
