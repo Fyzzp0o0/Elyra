@@ -98,23 +98,30 @@ jobs:
 
       - name: Run the panel binary directly and check the built-in theme
         run: |
-          JWT_SECRET=ci-secret DB_PATH=/tmp/Elyra-Panel-smoke.db SERVER_ADDR=:6365 /tmp/Elyra-Panel > /tmp/Elyra-Panel.log 2>&1 &
+          mkdir -p /tmp/Elyra-Panel-tls
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+            -keyout /tmp/Elyra-Panel-tls/private.key -out /tmp/Elyra-Panel-tls/cert.pem \
+            -subj "/CN=ci" >/dev/null 2>&1
+          JWT_SECRET=ci-secret DB_PATH=/tmp/Elyra-Panel-smoke.db \
+            SERVER_ADDR=:443 SERVER_CERT_FILE=/tmp/Elyra-Panel-tls/cert.pem \
+            SERVER_KEY_FILE=/tmp/Elyra-Panel-tls/private.key \
+            /tmp/Elyra-Panel > /tmp/Elyra-Panel.log 2>&1 &
           PANEL_PID=$!
           trap 'kill $PANEL_PID 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
-            curl -fsS http://127.0.0.1:6365/flow/test >/dev/null 2>&1 && break
+            curl -kfsS https://127.0.0.1:443/flow/test >/dev/null 2>&1 && break
             sleep 1
           done
-          code=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:6365/status/)
-          loc=$(curl -sS -o /dev/null -w '%{redirect_url}' http://127.0.0.1:6365/status/)
-          if [ "$code" != "301" ] || [ "$loc" != "http://127.0.0.1:6365/" ]; then
+          code=$(curl -ksS -o /dev/null -w '%{http_code}' https://127.0.0.1:443/status/)
+          loc=$(curl -ksS -o /dev/null -w '%{redirect_url}' https://127.0.0.1:443/status/)
+          if [ "$code" != "301" ] || [ "$loc" != "https://127.0.0.1:443/" ]; then
             echo "/status/ answered $code -> $loc, want 301 -> /"; exit 1
           fi
-          # 前端 SPA 由 nginx 直接服务,后端只负责 /status 系列的重定向。
+          # 面板仅 HTTPS:后端同时承担前端静态与 /status 系列重定向。
           echo "ok: /status/ redirects to /"
 
           # E2E:与面板进程同一步内运行(步骤结束 trap 会回收面板)。
-          ELYRA_E2E_BASE=http://127.0.0.1:6365 go test -count=1 -v ./tests/e2e/
+          ELYRA_E2E_BASE=https://127.0.0.1:443 go test -count=1 -v ./tests/e2e/
         working-directory: go-backend
 
       - name: Panel log
