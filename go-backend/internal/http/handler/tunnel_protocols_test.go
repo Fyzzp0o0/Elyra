@@ -104,15 +104,15 @@ func TestSecureChainConfigMetadata(t *testing.T) {
 	}
 }
 
-// TestNonSecureChainConfigOmitsMetadata verifies non-secure protocols carry
-// no secure metadata (backwards compatibility).
-func TestNonSecureChainConfigOmitsMetadata(t *testing.T) {
+// TestNonCodecChainConfigOmitsMetadata verifies protocols without a codec
+// carry no tunnel metadata.
+func TestNonCodecChainConfigOmitsMetadata(t *testing.T) {
 	nodes := map[int64]*nodeRecord{
 		1: {ID: 1, Name: "entry", ServerIP: "10.0.0.1", ServerIPv4: "10.0.0.1", TCPListenAddr: "[::]"},
 		2: {ID: 2, Name: "exit", ServerIP: "10.0.0.2", ServerIPv4: "10.0.0.2", TCPListenAddr: "[::]"},
 	}
 	targets := []tunnelRuntimeNode{
-		{NodeID: 2, Protocol: "tls", Port: 10001},
+		{NodeID: 2, Protocol: "udp", Port: 10001},
 	}
 	chain, err := buildTunnelChainConfig(7, 1, targets, nodes, "", "secret-hex", "tcp", false)
 	if err != nil {
@@ -135,12 +135,12 @@ func TestNonSecureChainConfigOmitsMetadata(t *testing.T) {
 	}
 }
 
-func TestSecureMetadataKeysStable(t *testing.T) {
+func TestElyraXMetadataKeysStable(t *testing.T) {
 	// The agent (go-gost) reads these exact keys; keep them in sync.
-	if elyraxMetadataSecretKey != "secure.secret" {
+	if elyraxMetadataSecretKey != "elyrax.secret" {
 		t.Fatalf("elyraxMetadataSecretKey = %q", elyraxMetadataSecretKey)
 	}
-	if elyraxMetadataRouteKey != "secure.ruleId" {
+	if elyraxMetadataRouteKey != "elyrax.route" {
 		t.Fatalf("elyraxMetadataRouteKey = %q", elyraxMetadataRouteKey)
 	}
 	if !strings.HasPrefix(tunnelRuleID(1), "rule-") {
