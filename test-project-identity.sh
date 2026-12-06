@@ -52,12 +52,21 @@ test_panel_env_has_web_dir_and_no_frontend_port() (
   ! grep -Fq "FRONTEND_PORT" "$root/.env" || fail "FRONTEND_PORT 应已移除"
 )
 
+test_build_keyword_dsn_passes_special_chars() (
+  load_script panel_install.sh
+  dsn="$(build_keyword_dsn "Fyzzp0o0" "Fyzzp0o0Fyzzp0o0..@" "Fyzzp0o0_Elyra")"
+  grep -Fq "user=Fyzzp0o0" <<<"$dsn"
+  grep -Fq "password=Fyzzp0o0Fyzzp0o0..@" <<<"$dsn"
+  grep -Fq "dbname=Fyzzp0o0_Elyra" <<<"$dsn"
+  grep -Fq "sslmode=disable" <<<"$dsn"
+)
+
 test_panel_default_repo_points_to_elyra() (
   load_script panel_install.sh
   [[ "$REPO" == "Fyzzp0o0/Elyra" ]] || fail "REPO 应指向 Fyzzp0o0/Elyra,实际: $REPO"
 )
 
-for test_fn in test_version_precedence test_panel_service_unit_template test_panel_env_has_web_dir_and_no_frontend_port test_panel_default_repo_points_to_elyra; do
+for test_fn in test_version_precedence test_panel_service_unit_template test_panel_env_has_web_dir_and_no_frontend_port test_build_keyword_dsn_passes_special_chars test_panel_default_repo_points_to_elyra; do
   if $test_fn; then
     echo "PASS: $test_fn"
   else

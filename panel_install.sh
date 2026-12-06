@@ -349,6 +349,12 @@ prepare_panel_dirs() {
   mkdir -p "$DEPLOY_DIR/web.new"
 }
 
+# 以 libpq 关键字格式拼接连接串(host/user/password/dbname),密码原样透传。
+build_keyword_dsn() {
+  local user="$1" pass="$2" db="$3"
+  echo "host=127.0.0.1 user=${user} password=${pass} dbname=${db} port=5432 sslmode=disable"
+}
+
 prepare_postgres() {
   local db_user db_pass db_name
   db_user="${POSTGRES_USER:-elyrapanel}"
@@ -371,7 +377,9 @@ prepare_postgres() {
   POSTGRES_DB="$db_name"
   POSTGRES_USER="$db_user"
   POSTGRES_PASSWORD="$db_pass"
-  DATABASE_URL="postgres://${db_user}:${db_pass}@127.0.0.1:5432/${db_name}?sslmode=disable"
+  # 关键字格式:密码原样写入(含 @ 等特殊字符无需转义),
+  # 规避 URL 格式把密码里的 @ 当成分隔符的坑。
+  DATABASE_URL="$(build_keyword_dsn "$db_user" "$db_pass" "$db_name")"
 }
 
 # 写入 .env
@@ -585,6 +593,19 @@ derive_db_from_env() {
   echo "${db_name}|${db_user}"
 }
 
+# 百分号编码(用于构造必须为 URI 的第三方参数,如 pgloader 目标)
+urlencode() {
+  local out="" ch i
+  for ((i = 0; i < ${#1}; i++)); do
+    ch="${1:i:1}"
+    case "$ch" in
+      [A-Za-z0-9.~_-]) out+="$ch" ;;
+      *) printf -v out '%s%%%02X' "$out" "'$ch" ;;
+    esac
+  done
+  echo "$out"
+}
+
 # 卸载面板
 uninstall_panel() {
   if [[ "$(id -u)" -ne 0 ]]; then
@@ -665,7 +686,7 @@ migrate_to_postgres() {
   cp -a "$sqlite_path" "$DEPLOY_DIR/backups/Elyra-Panel.db.bak.$(date +%s)"
 
   echo "🔄 使用 pgloader 迁移数据..."
-  pgloader "$sqlite_path" "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:5432/${POSTGRES_DB}?sslmode=disable"
+  pgloader "$sqlite_path" "postgresql://$(urlencode "${POSTGRES_USER}"):$(urlencode "${POSTGRES_PASSWORD}")@127.0.0.1:5432/${POSTGRES_DB}?sslmode=disable"
 
   upsert_env_var "$DEPLOY_DIR/.env" "DB_TYPE" "postgres"
   upsert_env_var "$DEPLOY_DIR/.env" "DATABASE_URL" "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:5432/${POSTGRES_DB}?sslmode=disable"
