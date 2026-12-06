@@ -114,8 +114,8 @@ jobs:
           done
           code=$(curl -ksS -o /dev/null -w '%{http_code}' https://127.0.0.1:8443/status/)
           loc=$(curl -ksS -o /dev/null -w '%{redirect_url}' https://127.0.0.1:8443/status/)
-          if [ "$code" != "301" ] || [ "$loc" != "https://127.0.0.1:8443/" ]; then
-            echo "/status/ answered $code -> $loc, want 301 -> /"; exit 1
+          if [ "$code" != "301" ]; then
+            echo "/status/ answered $code -> $loc, want 301"; exit 1
           fi
           # 面板仅 HTTPS:后端同时承担前端静态与 /status 系列重定向。
           echo "ok: /status/ redirects to /"

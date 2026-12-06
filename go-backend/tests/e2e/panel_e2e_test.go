@@ -148,7 +148,11 @@ func TestPanelE2EChain(t *testing.T) {
 	wsURL := "ws" + strings.TrimPrefix(base, "http") + "/system-info?type=1&version=e2e-1.0&http=0&tls=0&socks=0&via=2"
 	header := http.Header{}
 	header.Set("X-Elyra-Bootstrap", bootstrap)
-	conn, resp, err := websocket.DefaultDialer.Dial(wsURL, header)
+	dialer := *websocket.DefaultDialer
+	if strings.HasPrefix(base, "https://") {
+		dialer.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} // #nosec G402 仅 CI 自签面板
+	}
+	conn, resp, err := dialer.Dial(wsURL, header)
 	if err != nil {
 		t.Fatalf("agent dial: %v (resp=%v)", err, resp)
 	}
