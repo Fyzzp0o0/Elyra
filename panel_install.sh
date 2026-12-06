@@ -309,7 +309,7 @@ ExecStart=${DEPLOY_DIR}/bin/Elyra-Guardd
 EnvironmentFile=${DEPLOY_DIR}/.env
 Environment=PANEL_DEPLOY_DIR=${DEPLOY_DIR}
 Environment=PANEL_SERVICE=${PANEL_SERVICE}
-Environment=HEALTH_URL=http://127.0.0.1:${BACKEND_PORT}/flow/test
+Environment=HEALTH_URL=https://127.0.0.1:${backend_port}/flow/test
 RuntimeDirectory=Elyra-Guard
 Restart=on-failure
 RestartSec=2
