@@ -258,14 +258,6 @@ export default function NodePage({
     interfaceName: "",
     extraIPs: "",
     forwardMode: "agent",
-    sshHost: "",
-    sshPort: "22",
-    sshUsername: "",
-    sshAuthType: "private_key",
-    sshPassword: "",
-    sshPrivateKey: "",
-    sshPassphrase: "",
-    sshSudoMode: "none",
     http: 0,
     tls: 0,
     socks: 0,
@@ -778,21 +770,6 @@ export default function NodePage({
     if (!portValidation.valid) {
       newErrors.port = portValidation.error || "端口格式错误";
     }
-      const sshPort = Number(form.sshPort);
-
-      if (!Number.isInteger(sshPort) || sshPort < 1 || sshPort > 65535) {
-        newErrors.sshPort = "SSH 端口必须为 1-65535";
-      }
-      if (!form.sshUsername.trim()) {
-        newErrors.sshUsername = "请输入 SSH 用户名";
-      }
-      if (form.sshAuthType === "password") {
-        if (!isEdit && !form.sshPassword.trim()) {
-          newErrors.sshPassword = "请输入 SSH 密码";
-        }
-      } else if (!isEdit && !form.sshPrivateKey.trim()) {
-        newErrors.sshPrivateKey = "请输入 SSH 私钥";
-      }
 
     setErrors(newErrors);
 
@@ -858,14 +835,6 @@ export default function NodePage({
       interfaceName: (node as any).interfaceName || "",
       extraIPs: node.extraIPs || "",
       forwardMode: "agent" as const,
-      sshHost: node.sshConfig?.host || normalizedHost || legacy,
-      sshPort: String(node.sshConfig?.port || 22),
-      sshUsername: node.sshConfig?.username || "",
-      sshAuthType: node.sshConfig?.authType || "private_key",
-      sshPassword: node.sshConfig?.password || "",
-      sshPrivateKey: node.sshConfig?.privateKey || "",
-      sshPassphrase: node.sshConfig?.passphrase || "",
-      sshSudoMode: node.sshConfig?.sudoMode || "none",
       http: typeof node.http === "number" ? node.http : 1,
       tls: typeof node.tls === "number" ? node.tls : 1,
       socks: typeof node.socks === "number" ? node.socks : 1,
@@ -1391,14 +1360,6 @@ export default function NodePage({
       interfaceName: "",
       extraIPs: "",
       forwardMode: "agent",
-      sshHost: "",
-      sshPort: "22",
-      sshUsername: "",
-      sshAuthType: "password",
-      sshPassword: "",
-      sshPrivateKey: "",
-      sshPassphrase: "",
-      sshSudoMode: "none",
       http: 0,
       tls: 0,
       socks: 0,

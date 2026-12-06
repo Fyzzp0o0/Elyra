@@ -111,14 +111,6 @@ export interface NodeForm {
   interfaceName: string;
   extraIPs: string;
   forwardMode: "agent";
-  sshHost: string;
-  sshPort: string;
-  sshUsername: string;
-  sshAuthType: "password" | "private_key";
-  sshPassword: string;
-  sshPrivateKey: string;
-  sshPassphrase: string;
-  sshSudoMode: "none" | "sudo" | "sudo_su";
   http: number; // 0 关 1 开
   tls: number; // 0 关 1 开
   socks: number; // 0 关 1 开
