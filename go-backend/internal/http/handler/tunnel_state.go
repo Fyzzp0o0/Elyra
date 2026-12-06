@@ -162,6 +162,17 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 	if len(state.InNodes) == 0 {
 		return nil, errors.New("入口不能为空")
 	}
+	for i := range state.InNodes {
+		state.InNodes[i].Protocol = normalizeTunnelProtocol(state.InNodes[i].Protocol)
+	}
+	for i := range state.OutNodes {
+		state.OutNodes[i].Protocol = normalizeTunnelProtocol(state.OutNodes[i].Protocol)
+	}
+	for hi := range state.ChainHops {
+		for i := range state.ChainHops[hi] {
+			state.ChainHops[hi][i].Protocol = normalizeTunnelProtocol(state.ChainHops[hi][i].Protocol)
+		}
+	}
 	for _, item := range append(append([]tunnelRuntimeNode(nil), state.InNodes...), state.OutNodes...) {
 		if err := validateTunnelProtocol(item.Protocol); err != nil {
 			return nil, err

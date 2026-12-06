@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.7.5(2026-12-07)
+- 修复既有隧道更新报「不支持的隧道协议: secure」:写路径先把
+  历史拼写(secure/securex/tls)精确映射为 elyrax 再严格校验,
+  存量数据可正常编辑保存;真正未知的协议仍拒绝
+
 ## 5.7.4(2026-12-07)
 - 修复新建隧道「unregistered dialer: tls」:前端表单三处硬编码
   旧协议 tls 全部改为 elyrax;后端写入路径仅接受 elyrax
