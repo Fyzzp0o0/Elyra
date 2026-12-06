@@ -1740,7 +1740,7 @@ export default function ConfigPage() {
 
   const summaries: Record<SectionKey, React.ReactNode> = {
     basic: `${configs.app_name || tr("未设置")} · ${
-      configs.ip || tr("未设置")
+      configs.panel_domain || tr("未设置域名")
     }`,
     appearance: `${tr(describeBackground(configs.app_bg_image))} · ${tr("规则页面精简模式")} ${onOff(
       "forward_compact_mode",
