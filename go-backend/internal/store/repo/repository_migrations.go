@@ -111,7 +111,7 @@ func prepareSQLiteNftablesColumns(db *gorm.DB) error {
 
 // ─── Migration ───────────────────────────────────────────────────────
 
-const currentSchemaVersion = 10
+const currentSchemaVersion = 11
 
 var ensurePostgresIDDefaultsFn = ensurePostgresIDDefaults
 var migrateViteConfigValueColumnTypeFn = migrateViteConfigValueColumnType
@@ -214,6 +214,12 @@ func migrateSchema(db *gorm.DB) error {
 
 	if ver < 10 {
 		if err := migratePortForwardRemovalFn(db); err != nil {
+			return err
+		}
+	}
+
+	if ver < 11 {
+		if err := migrateTunnelProtocolElyraXFn(db); err != nil {
 			return err
 		}
 	}
@@ -733,3 +739,20 @@ func migratePortForwardRemoval(db *gorm.DB) error {
 }
 
 var migratePortForwardRemovalFn = migratePortForwardRemoval
+
+// migrateTunnelProtocolElyraX rewrites legacy tunnel protocol spellings
+// (secure/securex/tls from pre-ElyraX panels or old frontend builds) to
+// elyrax in chain_tunnel rows.
+func migrateTunnelProtocolElyraX(db *gorm.DB) error {
+	err := db.Exec("UPDATE chain_tunnel SET protocol = 'elyrax' WHERE LOWER(protocol) IN ('secure', 'securex', 'tls')").Error
+	if err != nil {
+		msg := strings.ToLower(err.Error())
+		if strings.Contains(msg, "no such table") || (strings.Contains(msg, "relation") && strings.Contains(msg, "does not exist")) {
+			return nil // 旧库尚无 chain_tunnel,由后续建表迁移处理
+		}
+		return err
+	}
+	return nil
+}
+
+var migrateTunnelProtocolElyraXFn = migrateTunnelProtocolElyraX

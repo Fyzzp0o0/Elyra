@@ -145,14 +145,14 @@ func TestIssue313_EntryPortCrossTunnelConflictContract(t *testing.T) {
 		"trafficRatio": 1.0,
 		"status":       1,
 		"inNodeId": []map[string]interface{}{
-			{"nodeId": entryB1, "protocol": "secure", "strategy": "round"},
-			{"nodeId": entryB2, "protocol": "secure", "strategy": "round"},
+			{"nodeId": entryB1, "protocol": "elyrax", "strategy": "round"},
+			{"nodeId": entryB2, "protocol": "elyrax", "strategy": "round"},
 		},
 		"chainNodes": []interface{}{
-			[]map[string]interface{}{{"nodeId": chainB, "protocol": "secure", "strategy": "round"}},
+			[]map[string]interface{}{{"nodeId": chainB, "protocol": "elyrax", "strategy": "round"}},
 		},
 		"outNodeId": []map[string]interface{}{
-			{"nodeId": exitB, "protocol": "secure", "strategy": "round"},
+			{"nodeId": exitB, "protocol": "elyrax", "strategy": "round"},
 		},
 	}
 	body, err := json.Marshal(payload)

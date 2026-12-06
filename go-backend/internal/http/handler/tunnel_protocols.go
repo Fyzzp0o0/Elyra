@@ -27,21 +27,28 @@ const (
 	elyraxMetadataRouteKey  = "elyrax.route"
 )
 
+// legacyTunnelProtocols maps pre-ElyraX protocol spellings (also produced by
+// old frontend builds) to ElyraX. Reading legacy backups migrates them; the
+// write path rejects everything except elyrax (see validateTunnelProtocol).
+var legacyTunnelProtocols = map[string]bool{
+	TunnelProtocolSecure:  true,
+	TunnelProtocolSecureX: true,
+	"tls":                 true,
+}
+
 // supportedTunnelProtocols is the set of tunnel protocols the agent can
 // render. "secure"/"securex" are the bare-metal Secure/SecureX protocols.
 // 产品策略:链路协议只保留 Secure/SecureX(PFG 完全体),其余历史协议
 // (TLS/WSS/TCP/MTLS/MWSS/MTCP/KCP)已全部剥离。
 var supportedTunnelProtocols = map[string]bool{
-	TunnelProtocolElyraX:  true,
-	TunnelProtocolSecure:  true,
-	TunnelProtocolSecureX: true,
+	TunnelProtocolElyraX: true,
 }
 
 // normalizeTunnelProtocol lowercases and trims a protocol name, falling
 // back to "secure" when empty.
 func normalizeTunnelProtocol(protocol string) string {
 	p := strings.ToLower(strings.TrimSpace(protocol))
-	if p == "" {
+	if p == "" || legacyTunnelProtocols[p] {
 		return TunnelProtocolElyraX
 	}
 	return p
@@ -51,10 +58,10 @@ func normalizeTunnelProtocol(protocol string) string {
 func validateTunnelProtocol(protocol string) error {
 	p := strings.ToLower(strings.TrimSpace(protocol))
 	if p == "" {
-		return nil // empty falls back to the tls default
+		return nil // empty falls back to elyrax
 	}
 	if !supportedTunnelProtocols[p] {
-		return fmt.Errorf("不支持的隧道协议: %s", protocol)
+		return fmt.Errorf("不支持的隧道协议: %s（仅支持 elyrax）", protocol)
 	}
 	return nil
 }

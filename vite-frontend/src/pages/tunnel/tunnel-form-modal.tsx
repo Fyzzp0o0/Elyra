@@ -228,7 +228,7 @@ export function TunnelFormModal({
                                 {
                                   nodeId: -1,
                                   chainType: 2,
-                                  protocol: "tls",
+                                  protocol: "elyrax",
                                   strategy: "round",
                                 },
                               ],
@@ -699,8 +699,8 @@ export function TunnelFormModal({
                                       prev.outNodeId || [];
                                     const currentProtocol =
                                       currentOutNodes.length > 0
-                                        ? currentOutNodes[0].protocol || "tls"
-                                        : "tls";
+                                        ? currentOutNodes[0].protocol || "elyrax"
+                                        : "elyrax";
 
                                     if (currentOutNodes.length === 0) {
                                       return {
@@ -828,7 +828,7 @@ export function TunnelFormModal({
                                       {
                                         nodeId: -1,
                                         chainType: 3,
-                                        protocol: "tls",
+                                        protocol: "elyrax",
                                         strategy: "round",
                                         connectIp: value,
                                       },

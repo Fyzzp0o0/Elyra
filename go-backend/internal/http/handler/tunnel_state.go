@@ -154,7 +154,7 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 		nodeIDs = append(nodeIDs, nodeID)
 		state.InNodes = append(state.InNodes, tunnelRuntimeNode{
 			NodeID:    nodeID,
-			Protocol:  defaultString(asString(item["protocol"]), TunnelProtocolSecure),
+			Protocol:  defaultString(asString(item["protocol"]), TunnelProtocolElyraX),
 			Strategy:  defaultString(asString(item["strategy"]), "round"),
 			ChainType: 1,
 		})
@@ -208,7 +208,7 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 			}
 			state.OutNodes = append(state.OutNodes, tunnelRuntimeNode{
 				NodeID:    nodeID,
-				Protocol:  defaultString(asString(item["protocol"]), TunnelProtocolSecure),
+				Protocol:  defaultString(asString(item["protocol"]), TunnelProtocolElyraX),
 				Strategy:  defaultString(asString(item["strategy"]), "round"),
 				ChainType: 3,
 				Port:      port,
@@ -247,7 +247,7 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 				}
 				hop = append(hop, tunnelRuntimeNode{
 					NodeID:    nodeID,
-					Protocol:  defaultString(asString(item["protocol"]), TunnelProtocolSecure),
+					Protocol:  defaultString(asString(item["protocol"]), TunnelProtocolElyraX),
 					Strategy:  defaultString(asString(item["strategy"]), "round"),
 					Inx:       hopIdx + 1,
 					ChainType: 2,

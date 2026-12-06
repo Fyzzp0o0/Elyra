@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.7.4(2026-12-07)
+- 修复新建隧道「unregistered dialer: tls」:前端表单三处硬编码
+  旧协议 tls 全部改为 elyrax;后端写入路径仅接受 elyrax
+  (secure/securex/tls 等历史拼写仅经 normalize 读取映射,
+  迁移 v11 统一存量 chain_tunnel 协议)
+- 修复转发链 service handler 对 elyrax 未注入 secret/route
+  元数据(改用 tunnelCodecMetadata,覆盖 elyrax)
+
 ## 5.7.3(2026-12-07)
 - 修复「服务管理」无法新建服务:节点表单仍校验已删除的 SSH
   字段(无输入框,校验静默失败)——全部剥离

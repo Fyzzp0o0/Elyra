@@ -58,7 +58,7 @@ func buildFederationMiddleChainConfig(chainName string, runtimeID int64, protoco
 	if len(targets) == 0 {
 		return nil, fmt.Errorf("targets are required for middle role")
 	}
-	protocol = defaultString(protocol, TunnelProtocolSecure)
+	protocol = defaultString(protocol, TunnelProtocolElyraX)
 	nodeItems := make([]map[string]interface{}, 0, len(targets))
 	for i, target := range targets {
 		host := strings.TrimSpace(target.Host)

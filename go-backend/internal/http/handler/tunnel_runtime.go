@@ -209,11 +209,11 @@ func (h *Handler) applyRemoteBestExitChainOrder(tunnelID, ownerNodeID int64, own
 		applyTargets = append(applyTargets, client.RuntimeTarget{
 			Host:     host,
 			Port:     target.Port,
-			Protocol: defaultString(target.Protocol, TunnelProtocolSecure),
+			Protocol: defaultString(target.Protocol, TunnelProtocolElyraX),
 		})
 	}
 
-	ownerRuntimeNode := tunnelRuntimeNode{NodeID: ownerNodeID, Protocol: TunnelProtocolSecure, Strategy: "round", ChainType: 2}
+	ownerRuntimeNode := tunnelRuntimeNode{NodeID: ownerNodeID, Protocol: TunnelProtocolElyraX, Strategy: "round", ChainType: 2}
 	if chainRows, listErr := h.repo.ListChainNodesForTunnel(tunnelID); listErr == nil {
 		for _, row := range chainRows {
 			if row.NodeID == ownerNodeID && row.ChainType == 2 {
@@ -234,7 +234,7 @@ func (h *Handler) applyRemoteBestExitChainOrder(tunnelID, ownerNodeID int64, own
 	_, err = client.NewFederationClient().ApplyRole(remoteURL, remoteToken, h.federationLocalDomain(), client.RuntimeApplyRoleRequest{
 		ResourceKey: strings.TrimSpace(binding.ResourceKey),
 		Role:        "middle",
-		Protocol:    defaultString(ownerRuntimeNode.Protocol, TunnelProtocolSecure),
+		Protocol:    defaultString(ownerRuntimeNode.Protocol, TunnelProtocolElyraX),
 		Strategy:    runtimeStrategyForTargets(ownerRuntimeNode, targets),
 		Targets:     applyTargets,
 	})
@@ -448,9 +448,9 @@ func buildTunnelChainServiceConfig(tunnelID int64, chainNode tunnelRuntimeNode, 
 		"type": "relay",
 	}
 	handlerMetadata := map[string]interface{}{}
-	if isSecureTunnelProtocol(protocol) {
-		handlerMetadata[tunnelMetadataSecretKey] = secret
-		handlerMetadata[tunnelMetadataRuleIDKey] = tunnelRuleID(tunnelID)
+	if secretKey, routeKey, ok := tunnelCodecMetadata(protocol); ok {
+		handlerMetadata[secretKey] = secret
+		handlerMetadata[routeKey] = tunnelRuleID(tunnelID)
 	}
 	if len(handlerMetadata) > 0 {
 		handlerCfg["metadata"] = handlerMetadata

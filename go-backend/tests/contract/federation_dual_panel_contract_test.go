@@ -89,13 +89,13 @@ func TestFederationDualPanelRemoteDiagnosisContract(t *testing.T) {
 		"flow":   2,
 		"status": 1,
 		"inNodeId": []map[string]interface{}{
-			{"nodeId": entryRemoteNodeID, "protocol": "secure", "strategy": "round"},
+			{"nodeId": entryRemoteNodeID, "protocol": "elyrax", "strategy": "round"},
 		},
 		"chainNodes": [][]map[string]interface{}{
-			{{"nodeId": middleRemoteNodeID, "protocol": "secure", "strategy": "round"}},
+			{{"nodeId": middleRemoteNodeID, "protocol": "elyrax", "strategy": "round"}},
 		},
 		"outNodeId": []map[string]interface{}{
-			{"nodeId": exitRemoteNodeID, "protocol": "secure", "strategy": "round"},
+			{"nodeId": exitRemoteNodeID, "protocol": "elyrax", "strategy": "round"},
 		},
 	}
 	body, err := json.Marshal(createPayload)
@@ -239,13 +239,13 @@ func TestFederationDualPanelRemoteEntryRuntimeContract(t *testing.T) {
 			"flow":   2,
 			"status": 1,
 			"inNodeId": []map[string]interface{}{
-				{"nodeId": entryRemoteNodeID, "protocol": "secure", "strategy": "round"},
+				{"nodeId": entryRemoteNodeID, "protocol": "elyrax", "strategy": "round"},
 			},
 			"chainNodes": [][]map[string]interface{}{
-				{{"nodeId": middleRemoteNodeID, "protocol": "secure", "strategy": "round"}},
+				{{"nodeId": middleRemoteNodeID, "protocol": "elyrax", "strategy": "round"}},
 			},
 			"outNodeId": []map[string]interface{}{
-				{"nodeId": exitRemoteNodeID, "protocol": "secure", "strategy": "round"},
+				{"nodeId": exitRemoteNodeID, "protocol": "elyrax", "strategy": "round"},
 			},
 		}
 		body, err := json.Marshal(payload)
