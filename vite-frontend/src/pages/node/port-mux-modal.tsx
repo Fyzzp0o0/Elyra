@@ -42,7 +42,7 @@ const CADDY_SNIPPET = `{
 
 panel.example.com {
   bind 127.0.0.1
-  reverse_proxy 127.0.0.1:6365
+  reverse_proxy https://127.0.0.1:443
 }`;
 
 const NGINX_SNIPPET = `server {
@@ -53,7 +53,7 @@ const NGINX_SNIPPET = `server {
   ssl_certificate_key /path/to/privkey.pem;
 
   location / {
-    proxy_pass http://127.0.0.1:6365;
+    proxy_pass https://127.0.0.1:443;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";
