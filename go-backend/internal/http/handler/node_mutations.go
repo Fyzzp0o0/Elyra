@@ -397,18 +397,9 @@ func (h *Handler) nodeInstall(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}
-	panelAddr, err := h.repo.GetViteConfigValue("ip")
-	if err != nil {
-		if err == sql.ErrNoRows {
-			response.WriteJSON(w, response.ErrDefault("请先在设置 → 基本中填写并保存面板后端地址（IP:端口或域名:端口），再生成安装命令"))
-			return
-		}
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	address := processServerAddress(panelAddr)
+	address := h.panelPublicAddress(r.Host)
 	if address == "" {
-		response.WriteJSON(w, response.ErrDefault("请先在设置 → 基本中填写并保存面板后端地址（IP:端口或域名:端口），再生成安装命令"))
+		response.WriteJSON(w, response.ErrDefault("无法确定面板地址，请在设置 → 基本中填写面板域名"))
 		return
 	}
 
@@ -426,6 +417,25 @@ func (h *Handler) nodeInstall(w http.ResponseWriter, r *http.Request) {
 	response.WriteJSON(w, response.OK(nodeInstallCommands{
 		Script: cmd,
 	}))
+}
+
+// panelPublicAddress returns the public address nodes dial: the configured
+// panel domain first, otherwise the request Host. The panel is HTTPS-only, so
+// the port defaults to 443 unless the host already carries one.
+func (h *Handler) panelPublicAddress(requestHost string) string {
+	host := strings.TrimSpace(h.federationLocalDomain())
+	if host == "" {
+		host = strings.TrimSpace(requestHost)
+	}
+	host = strings.TrimPrefix(strings.TrimPrefix(host, "https://"), "http://")
+	host = strings.Trim(host, "/")
+	if host == "" {
+		return ""
+	}
+	if !strings.Contains(host, ":") {
+		host += ":443"
+	}
+	return processServerAddress(host)
 }
 
 // buildNodeInstallCommand assembles the one-line installer command shared by

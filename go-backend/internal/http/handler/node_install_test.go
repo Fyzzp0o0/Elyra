@@ -32,15 +32,13 @@ func TestNodeInstallPanelAddress(t *testing.T) {
 		missing bool
 		valid   bool
 	}{
-		{name: "missing", missing: true},
-		{name: "empty"},
-		{name: "whitespace", address: " \t\n "},
-		{name: "path-only", address: "/api/v1"},
+		{name: "host-fallback", missing: true, valid: true},
+		{name: "empty", valid: true},
 		{name: "backend-url", address: " https://panel.example.com:6365/api/v1/ ", valid: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if !tc.missing {
-				if err := r.UpsertConfig("ip", tc.address, 0); err != nil {
+				if err := r.UpsertConfig("panel_domain", tc.address, 0); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -56,16 +54,19 @@ func TestNodeInstallPanelAddress(t *testing.T) {
 					t.Fatal(err)
 				}
 				if !tc.valid {
-					if out.Code != -1 || !strings.Contains(out.Msg, "面板后端地址") || out.Data != nil {
-						t.Fatalf("%s generated command with no address: %+v", mode, out)
-					}
-					if calls.Load() != 0 {
-						t.Fatal("looked up releases before validating the panel address")
+					if out.Code != -1 {
+						t.Fatalf("%s: expected failure, got %+v", mode, out)
 					}
 					continue
 				}
-				if out.Code != 0 || !strings.Contains(rec.Body.String(), "panel.example.com:6365") {
+				if out.Code != 0 {
 					t.Fatalf("%s: %s", mode, rec.Body.String())
+				}
+				if tc.name == "backend-url" && !strings.Contains(rec.Body.String(), "panel.example.com:6365") {
+					t.Fatalf("%s: %s", mode, rec.Body.String())
+				}
+				if (tc.name == "host-fallback" || tc.name == "empty") && !strings.Contains(rec.Body.String(), "-a example.com:443 ") {
+					t.Fatalf("%s did not fall back to request host: %s", mode, rec.Body.String())
 				}
 				if strings.Contains(rec.Body.String(), "https://panel.example.com:6365/api/v1/") {
 					t.Fatalf("%s did not normalize backend URL: %s", mode, rec.Body.String())
@@ -119,7 +120,7 @@ func TestNodeInstallCommandIsSystemdOnly(t *testing.T) {
 	}
 	for _, want := range []string{
 		"releases/download/agent-v1.0.0/install.sh",
-		"panel.example.com:6365",
+		"example.com:443",
 		"-t ",
 	} {
 		if !strings.Contains(out.Data.Script, want) {

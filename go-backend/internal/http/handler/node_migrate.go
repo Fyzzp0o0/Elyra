@@ -48,7 +48,7 @@ func (h *Handler) nodeMigrateCommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	address, err := h.panelAddressOrError()
+	address, err := h.panelAddressOrError(r.Host)
 	if err != nil {
 		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
@@ -175,14 +175,10 @@ func (h *Handler) redeployNode(nodeID int64) map[string]interface{} {
 
 // panelAddressOrError returns the configured panel address for install
 // commands, or a user-facing error.
-func (h *Handler) panelAddressOrError() (string, error) {
-	panelAddr, err := h.repo.GetViteConfigValue("ip")
-	if err != nil {
-		return "", fmt.Errorf("请先在设置 → 基本中填写并保存面板后端地址（IP:端口或域名:端口），再生成安装命令")
-	}
-	address := processServerAddress(panelAddr)
+func (h *Handler) panelAddressOrError(requestHost string) (string, error) {
+	address := h.panelPublicAddress(requestHost)
 	if address == "" {
-		return "", fmt.Errorf("请先在设置 → 基本中填写并保存面板后端地址（IP:端口或域名:端口），再生成安装命令")
+		return "", fmt.Errorf("无法确定面板地址，请在设置 → 基本中填写面板域名")
 	}
 	return address, nil
 }

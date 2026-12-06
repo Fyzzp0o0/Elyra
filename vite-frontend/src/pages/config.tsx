@@ -135,18 +135,11 @@ const CONFIG_ITEMS: ConfigItem[] = [
     type: "bg_image",
   },
   {
-    key: "ip",
-    label: "面板后端地址",
-    placeholder: "请输入面板后端IP:PORT",
-    description:
-      "服务器连接面板用，格式 ip:port 或 域名:port；可套 CDN / HTTPS，通讯已加密",
-    type: "input",
-  },
-  {
     key: "panel_domain",
     label: "面板域名",
     placeholder: "请输入面板域名",
-    description: "与其他面板联邦共享时用来验证身份",
+    description:
+      "面板对外访问地址（HTTPS，默认 443）：节点安装命令、订阅链接与联邦身份均以此为准；留空则按访问面板时使用的地址推导",
     type: "input",
   },
   {
@@ -348,7 +341,6 @@ const getInitialConfigs = (): Record<string, string> => {
     "monitor_tunnel_quality_enabled",
     TUNNEL_QUALITY_INTERVAL_CONFIG_KEY,
     "monitor_retention_days",
-    "ip",
     "panel_domain",
     "app_logo",
     "app_favicon",
@@ -446,7 +438,6 @@ const SECTION_CONFIG_KEYS: Partial<Record<SectionKey, string[]>> = {
   latency: [LATENCY_TARGETS_KEY],
   basic: [
     "app_name",
-    "ip",
     "panel_domain",
     "app_logo",
     "app_favicon",
@@ -488,12 +479,11 @@ const describeBackground = (value?: string) => {
 const DEFAULT_GITHUB_PROXY = "https://gcode.hostcentral.cc";
 
 /**
- * The panel's GitHub mirror as nodes reach it: 面板后端地址 (what nodes connect
- * to) plus /api/v1/open_api/gh. Without a scheme, port 443 or a page opened
- * over HTTPS on the same address means https.
+ * The panel's GitHub mirror as nodes reach it: 面板域名 plus
+ * /api/v1/open_api/gh. Without a scheme, HTTPS on 443 is assumed.
  */
-function panelMirrorURL(ip: string): string {
-  const raw = ip.trim().replace(/\/+$/, "");
+function panelMirrorURL(domain: string): string {
+  const raw = domain.trim().replace(/\/+$/, "");
 
   if (!raw) return "";
   if (/^https?:\/\//i.test(raw)) return `${raw}/api/v1/open_api/gh`;
@@ -1488,7 +1478,7 @@ export default function ConfigPage() {
   // Quick picks for 加速地址: the panel's own mirror (built from 面板后端地址)
   // or the public proxy.
   const renderGithubProxyPresets = () => {
-    const mirror = panelMirrorURL(configs.ip || "");
+    const mirror = panelMirrorURL(configs.panel_domain || "");
     const current = (configs.github_proxy_url || "").replace(/\/+$/, "");
 
     return (
@@ -1499,7 +1489,7 @@ export default function ConfigPage() {
           variant={current === mirror && mirror ? "solid" : "bordered"}
           onPress={() => {
             if (!mirror) {
-              toast.error("请先填写面板后端地址");
+              toast.error("请先填写面板域名");
 
               return;
             }
@@ -1862,7 +1852,7 @@ export default function ConfigPage() {
         <ConfigCardGrid>
           <ConfigCard title={tr("面板信息")}>
             {renderItem("app_name")}
-            {renderItem("ip")}
+
             {renderItem("panel_domain")}
           </ConfigCard>
           <ConfigCard title={tr("品牌与图标")}>

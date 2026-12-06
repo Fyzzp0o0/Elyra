@@ -627,7 +627,6 @@ export const EN_DICT: Record<string, string> = {
   下一步选择文件: "Next: Choose File",
   确认面板升级: "Confirm Panel Upgrade",
   背景壁纸: "Background Wallpaper",
-  面板后端地址: "Panel Backend Address",
   面板域名: "Panel Domain",
   应用名称: "Application Name",
   导航栏图标: "Navigation Logo",
