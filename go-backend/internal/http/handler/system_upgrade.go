@@ -229,12 +229,12 @@ const guarddSocketPath = "/run/Elyra-Guard/guard.sock"
 func (e *systemUpgradeExecutor) healthURL() string {
 	port := strings.Trim(strings.TrimSpace(readEnvValue(e.envPath(), "BACKEND_PORT")), `"'`)
 	if port == "" {
-		port = "6365"
+		port = "443"
 	}
 	if strings.Contains(port, ":") {
-		return "http://" + port + "/flow/test"
+		return "https://" + port + "/flow/test"
 	}
-	return "http://127.0.0.1:" + port + "/flow/test"
+	return "https://127.0.0.1:" + port + "/flow/test"
 }
 
 // readEnvValue reads KEY=VALUE from an env file, keeping the last match.
@@ -373,7 +373,7 @@ fi
 
 healthy=false
 for _ in $(seq 1 60); do
-  if curl -fsS "$HEALTH_URL" >/dev/null 2>&1 || wget -q -O /dev/null "$HEALTH_URL" 2>/dev/null; then
+  if curl -kfsS "$HEALTH_URL" >/dev/null 2>&1 || wget -q --no-check-certificate -O /dev/null "$HEALTH_URL" 2>/dev/null; then
     healthy=true
     break
   fi

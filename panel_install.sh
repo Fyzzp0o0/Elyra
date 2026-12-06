@@ -230,11 +230,11 @@ wait_for_backend_healthy() {
   return 1
 }
 
-# 面板监听端口:HTTPS 配置存在时为 443,否则 6365
+# 面板监听端口(仅 HTTPS):默认 443
 panel_listen_port() {
   local env_file="$DEPLOY_DIR/.env" addr
   addr="$(get_env_var "$env_file" "SERVER_ADDR")"
-  addr="${addr:-:6365}"
+  addr="${addr:-:443}"
   echo "${addr##*:}"
 }
 
@@ -454,7 +454,7 @@ install_panel() {
   echo "🏷️  安装版本: $version (linux/${arch})"
 
   # 端口
-  backend_port="$(next_free_port "$(read_panel_port BACKEND_PORT 6365)")"
+  backend_port="$(next_free_port "$(read_panel_port BACKEND_PORT 443)")"
   if [[ -n "${BACKEND_PORT:-}" ]]; then backend_port="$BACKEND_PORT"; fi
   echo "🔌 面板端口: $backend_port"
 
@@ -536,7 +536,7 @@ install_panel() {
   echo "     默认账号: admin_user / admin_user（首次登录请立即修改）"
   echo "  4. 日志: journalctl -u $PANEL_SERVICE -f"
   echo ""
-  echo "   纯 HTTP 试跑:改 .env 的 SERVER_ADDR=:6365 再执行第 2 步。"
+  echo "   面板仅支持 HTTPS(纯 HTTP 模式已移除)。"
   echo "==============================================="
 }
 
@@ -566,7 +566,7 @@ update_panel() {
   fi
 
   backend_port="$(panel_listen_port)"
-  backend_port="${backend_port:-6365}"
+  backend_port="${backend_port:-443}"
 
   backup_dir="$DEPLOY_DIR/backups/$(date +%Y%m%d%H%M%S)"
   mkdir -p "$backup_dir"
@@ -734,7 +734,7 @@ configure_https() {
   echo "配置 HTTPS（面板原生，无需反代）："
   echo "  1) 使用自定义证书（fullchain 证书 + 私钥，默认监听 443）"
   echo "  2) 查看 HTTPS 状态"
-  echo "  3) 关闭 HTTPS（回滚为纯 HTTP 访问 :6365）"
+  echo "  3) 生成自签证书（试跑用，之后再换正式证书）"
   local choice
   if ! read -r -p "请输入选项 [1]: " choice; then
     choice="1"
@@ -772,19 +772,20 @@ configure_https() {
       echo "--- HTTPS 状态 ---"
       echo "证书: ${cert:-未配置}"
       echo "私钥: ${key:-未配置}"
-      echo "监听: ${addr:-:6365}"
+      echo "监听: ${addr:-:443}"
       if [[ -n "$cert" ]]; then
         systemctl is-active "$PANEL_SERVICE" || true
         curl -sk -o /dev/null -w "健康检查: %{http_code}\n" "https://127.0.0.1:${addr##*:}/flow/test" 2>/dev/null || echo "健康检查失败"
       fi
       ;;
     3)
-      upsert_env_var "$env_file" "SERVER_CERT_FILE" ""
-      upsert_env_var "$env_file" "SERVER_KEY_FILE" ""
-      upsert_env_var "$env_file" "SERVER_ADDR" ":${backend_port}"
-      upsert_env_var "$env_file" "BACKEND_PORT" "6365"
+      ensure_self_signed_cert
+      upsert_env_var "$env_file" "SERVER_CERT_FILE" "$SERVER_CERT_FILE"
+      upsert_env_var "$env_file" "SERVER_KEY_FILE" "$SERVER_KEY_FILE"
+      upsert_env_var "$env_file" "SERVER_ADDR" ":443"
+      upsert_env_var "$env_file" "BACKEND_PORT" "443"
       systemctl restart "$PANEL_SERVICE"
-      echo "✅ 已关闭 HTTPS，面板恢复纯 HTTP 访问（:6365）"
+      echo "✅ 已生成自签证书并重启（访问 https://<服务器IP>）"
       ;;
   esac
 

@@ -14,6 +14,7 @@
 package main
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -49,7 +50,7 @@ func loadConfig() config {
 	return config{
 		deployDir:     env("PANEL_DEPLOY_DIR", "/opt/Elyra-Panel"),
 		service:       env("PANEL_SERVICE", "Elyra-Panel"),
-		healthURL:     env("HEALTH_URL", "http://127.0.0.1:6365/flow/test"),
+		healthURL:     env("HEALTH_URL", "https://127.0.0.1:443/flow/test"),
 		healthTimeout: 60 * time.Second,
 		socket:        env("GUARD_SOCKET", "/run/Elyra-Guard/guard.sock"),
 		stateDir:      env("GUARD_STATE_DIR", "/run/Elyra-Guard"),
@@ -113,7 +114,13 @@ func command(name string, args ...string) error {
 
 func (g *Guard) healthy(timeout time.Duration) bool {
 	deadline := time.Now().Add(timeout)
-	client := &http.Client{Timeout: 2 * time.Second}
+	// 本机回环自检:面板证书可能是自签/回源证书,跳过校验仅限此用途。
+	client := &http.Client{
+		Timeout: 2 * time.Second,
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, // #nosec G402 仅本机健康自检
+		},
+	}
 	for time.Now().Before(deadline) {
 		resp, err := client.Get(g.cfg.healthURL)
 		if err == nil {

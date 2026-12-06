@@ -70,11 +70,11 @@ func (a *App) Run() error {
 	if a.h != nil {
 		a.h.StartBackgroundJobs()
 	}
-	if a.cfg.CertFile != "" && a.cfg.KeyFile != "" {
-		log.Printf("serving HTTPS with cert=%s", a.cfg.CertFile)
-		return a.server.ListenAndServeTLS(a.cfg.CertFile, a.cfg.KeyFile)
+	if a.cfg.CertFile == "" || a.cfg.KeyFile == "" {
+		return fmt.Errorf("未找到 TLS 证书:请将证书放到 %s/tls/cert.pem 与 %s/tls/private.key,或设置 SERVER_CERT_FILE/SERVER_KEY_FILE", a.cfg.DeployDir, a.cfg.DeployDir)
 	}
-	return a.server.ListenAndServe()
+	log.Printf("serving HTTPS on %s with cert=%s", a.cfg.Addr, a.cfg.CertFile)
+	return a.server.ListenAndServeTLS(a.cfg.CertFile, a.cfg.KeyFile)
 }
 
 func (a *App) Shutdown(ctx context.Context) error {

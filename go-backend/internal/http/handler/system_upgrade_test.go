@@ -143,9 +143,9 @@ func TestHealthURLParsesBackendPort(t *testing.T) {
 	cases := []struct {
 		value, want string
 	}{
-		{"BACKEND_PORT=6365\n", "http://127.0.0.1:6365/flow/test"},
-		{"BACKEND_PORT=127.0.0.1:6365\n", "http://127.0.0.1:6365/flow/test"},
-		{"BACKEND_PORT=8443\n", "http://127.0.0.1:8443/flow/test"},
+		{"BACKEND_PORT=6365\n", "https://127.0.0.1:6365/flow/test"},
+		{"BACKEND_PORT=127.0.0.1:6365\n", "https://127.0.0.1:6365/flow/test"},
+		{"BACKEND_PORT=8443\n", "https://127.0.0.1:8443/flow/test"},
 	}
 	for _, tc := range cases {
 		if err := os.WriteFile(envPath, []byte(tc.value), 0o600); err != nil {
@@ -162,7 +162,7 @@ func TestHealthURLParsesBackendPort(t *testing.T) {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 	exec := &systemUpgradeExecutor{deployDir: dir}
-	if got := exec.healthURL(); got != "http://127.0.0.1:6365/flow/test" {
+	if got := exec.healthURL(); got != "https://127.0.0.1:443/flow/test" {
 		t.Fatalf("healthURL() default = %q", got)
 	}
 }
@@ -181,7 +181,7 @@ func TestHelperScriptEmbedsValidatedValues(t *testing.T) {
 	for _, want := range []string{
 		`DEPLOY_DIR="` + dir + `"`,
 		`SERVICE="elyra-panel"`,
-		`HEALTH_URL="http://127.0.0.1:7001/flow/test"`,
+		`HEALTH_URL="https://127.0.0.1:7001/flow/test"`,
 		"systemctl stop",
 		"paneld.upgrade.old",
 		// 成功后清理 .env 备份，失败回滚时恢复 .env

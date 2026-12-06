@@ -53,11 +53,8 @@ func FromEnv() Config {
 			cfg.KeyFile = key
 		}
 	}
-	if cfg.CertFile != "" && cfg.KeyFile != "" && os.Getenv("SERVER_ADDR") == "" {
+	if os.Getenv("SERVER_ADDR") == "" {
 		cfg.Addr = ":443"
-	}
-	if cfg.Addr == "" {
-		cfg.Addr = ":6365"
 	}
 
 	return cfg

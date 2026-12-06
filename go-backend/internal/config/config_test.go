@@ -48,7 +48,7 @@ func TestTLSFromDeployDirConvention(t *testing.T) {
 	}
 }
 
-func TestPlainHTTPWithoutCerts(t *testing.T) {
+func TestNoCertStillDefaultsTo443(t *testing.T) {
 	for key := range map[string]bool{
 		"SERVER_ADDR": true, "SERVER_CERT_FILE": true, "SERVER_KEY_FILE": true,
 		"PANEL_DEPLOY_DIR": true, "DB_TYPE": true, "DB_PATH": true,
@@ -57,8 +57,10 @@ func TestPlainHTTPWithoutCerts(t *testing.T) {
 	}
 	t.Setenv("PANEL_DEPLOY_DIR", t.TempDir())
 	cfg := FromEnv()
-	if cfg.Addr != ":6365" || cfg.CertFile != "" {
-		t.Fatalf("want plain :6365, got %+v", cfg)
+	// 纯 HTTP 已移除:无证书也默认 443;启动时由 app.Run 报出
+	// 「未找到 TLS 证书」的明确错误。
+	if cfg.Addr != ":443" || cfg.CertFile != "" {
+		t.Fatalf("want :443 with no cert, got %+v", cfg)
 	}
 }
 
