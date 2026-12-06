@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.7.0(2026-12-06)
+- 全量品牌改名(默认不向下兼容,详见 docs/rename-plan.md):
+  - 显示名 Elyra Panel;二进制 Elyra-Panel/Elyra-Guardd 与
+    Release 资产名;cmd 目录与升级链路全同步
+  - 默认库 elyrapanel、SQLite 默认 Elyra-Panel.db、卸载从 .env
+    推导库名(不再硬编码)
+  - 面板↔Agent 协议头 X-Flyx-* → X-Elyra-*(与 agent-v5.7.0
+    同窗口;旧 Agent 需重装)
+  - RuntimeDirectory/启动日志/文档/CI 统一
+
 ## 5.6.1(2026-12-06)
 - 原生 SSL(PFG 式):后端直挂证书监听 443,内置静态前端伺服,
   移除 nginx/Caddy 依赖(安装脚本同步清理,HTTPS 菜单改为
