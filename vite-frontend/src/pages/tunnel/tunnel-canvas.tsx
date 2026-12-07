@@ -160,8 +160,8 @@ export function TunnelCanvas({
     if (nodes.length === 0) problems.push("把左侧的机器拖进来,第一台就是入口");
     if (nodes.length > 0 && entries.length !== 1)
       problems.push("有且只有一个入口(没有入线的机器)");
-    if (nodes.length > 0 && exits.length !== 1)
-      problems.push("有且只有一个落地(没有出线的机器)");
+    if (nodes.length > 0 && exits.length === 0)
+      problems.push("至少有一台落地(没有出线的机器,可多台负载)");
     if (nodes.length > 0 && entries.length === 1) {
       const adj = new Map<number, number[]>();
 
@@ -188,12 +188,12 @@ export function TunnelCanvas({
     return { entries, exits, problems };
   }, [nodes, edges]);
 
-  // 全部路径(入口→落地),用于展开多条并行链
+  // 全部路径(入口→任意落地),用于展开多条并行链(支持多出口)
   const allPaths = useMemo((): number[][] => {
-    if (structure.entries.length !== 1 || structure.exits.length !== 1)
+    if (structure.entries.length !== 1 || structure.exits.length === 0)
       return [];
     const entry = structure.entries[0].id;
-    const exit = structure.exits[0].id;
+    const exitSet = new Set(structure.exits.map((n) => n.id));
     const adj = new Map<number, number[]>();
 
     for (const e of edges) {
@@ -206,7 +206,7 @@ export function TunnelCanvas({
     const walk = (cur: number, trail: number[]) => {
       const next = [...trail, cur];
 
-      if (cur === exit) {
+      if (exitSet.has(cur)) {
         paths.push(next);
         if (paths.length >= 16) return;
 
@@ -317,7 +317,6 @@ export function TunnelCanvas({
       return;
     }
     const entry = structure.entries[0];
-    const exit = structure.exits[0];
     let chainNodes: TunnelChainNodePayload[][] = allPaths.map((path) =>
       path.slice(1, -1).map((id) => payloadNode(id)),
     );
@@ -330,7 +329,7 @@ export function TunnelCanvas({
       transport,
       shape,
       inNodeId: [payloadNode(entry.id)],
-      outNodeId: [payloadNode(exit.id)],
+      outNodeId: structure.exits.map((n) => payloadNode(n.id)),
       chainNodes,
     };
 
