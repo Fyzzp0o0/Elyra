@@ -4,29 +4,24 @@ import type {
   TunnelChainNodePayload,
 } from "@/api/types";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 
 import { Alert } from "@/shadcn-bridge/heroui/alert";
 import { Button } from "@/shadcn-bridge/heroui/button";
 import { Input } from "@/shadcn-bridge/heroui/input";
+import { Modal } from "@/shadcn-bridge/heroui/modal";
 import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
 import { Switch } from "@/shadcn-bridge/heroui/switch";
-import {
-  createTunnel,
-  getNodeList,
-  getTopologyLinks,
-  saveTopologyLinks,
-  updateTunnel,
-} from "@/api";
+import { createTunnel, getNodeList, getTunnelList, updateTunnel } from "@/api";
+import { TunnelMonitorView } from "@/components/lazy-charts";
+import { LinesView } from "@/pages/relay-lines";
 
-/** 画布上的服务器卡片(可自由摆放)。 */
+/** 画布上的机器卡片。 */
 interface CanvasNode {
   id: number;
   name: string;
   region: string;
-  serverIp: string;
-  port: number;
   x: number;
   y: number;
 }
@@ -36,26 +31,27 @@ interface CanvasEdge {
   to: number;
 }
 
-const NODE_W = 168;
-const NODE_H = 64;
+const NODE_W = 172;
+const NODE_H = 66;
+const COL_W = 250;
+const ROW_H = 120;
 
 function payloadNode(nodeId: number): TunnelChainNodePayload {
   return { nodeId, protocol: "elyrax", strategy: "round" };
 }
 
 /**
- * TunnelCanvas — 画布建链编辑器:左侧拖入服务器,拉线组成
- * 用户 → 入口 → 中转(可多台并行)→ 落地,保存即创建/更新隧道。
- * 后端零改动:载荷映射到现有 inNodeId/outNodeId/chainNodes。
+ * TunnelCanvas — 画布建链编辑器(交互范式对齐 mmwx 画布编排,自研实现):
+ * 左侧拖入机器,第一台即入口;从机器右缘圆点拉线连下一台,同级多台
+ * 拉多条线 = 并行负载;最后无出线的唯一一台是落地。
+ * 保存映射到现有 inNodeId/outNodeId/chainNodes,走 tunnel create/update。
  */
 export function TunnelCanvas({
   initial,
   onSaved,
-  onCancel,
 }: {
   initial?: TunnelApiItem | null;
   onSaved: () => void;
-  onCancel: () => void;
 }) {
   const [servers, setServers] = useState<NodeApiItem[]>([]);
   const [serverQuery, setServerQuery] = useState("");
@@ -67,41 +63,43 @@ export function TunnelCanvas({
   );
   const [shape, setShape] = useState(initial?.shape ?? false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const [drawing, setDrawing] = useState<{
     from: number;
     x: number;
     y: number;
   } | null>(null);
-  const [error, setError] = useState("");
   const svgRef = useRef<SVGSVGElement | null>(null);
 
-  // 服务器列表
   useEffect(() => {
     void getNodeList().then((res) => setServers(res.data ?? []));
   }, []);
 
-  // 编辑既有隧道:回填节点与连线
+  // 编辑既有隧道:回填机器与连线
   useEffect(() => {
-    if (!initial) return;
+    if (!initial) {
+      setName("");
+      setTransport("tcp");
+      setShape(false);
+      setNodes([]);
+      setEdges([]);
+
+      return;
+    }
     void getNodeList().then((res) => {
-      const list = res.data ?? [];
-      const byID = new Map(list.map((n) => [n.id, n]));
+      const byID = new Map((res.data ?? []).map((n) => [n.id, n]));
       const placed = new Map<number, CanvasNode>();
       const addNode = (nodeId: number, depth: number) => {
         if (nodeId <= 0 || placed.has(nodeId)) return;
         const srv = byID.get(nodeId);
 
         if (!srv) return;
-        const y = 60 + placed.size * 110;
-
         placed.set(nodeId, {
           id: nodeId,
           name: srv.name,
           region: srv.region ?? "",
-          serverIp: String(srv.serverIp ?? ""),
-          port: Number(srv.port ?? 0),
-          x: 140 + depth * 260,
-          y,
+          x: 120 + depth * COL_W,
+          y: 60 + placed.size * ROW_H,
         });
       };
 
@@ -110,12 +108,13 @@ export function TunnelCanvas({
       }
       for (const hop of initial.inNodeId ?? []) addNode(hop.nodeId, 0);
       for (const hop of initial.outNodeId ?? []) addNode(hop.nodeId, 1);
+      setName(initial.name ?? "");
+      setTransport(initial.transport ?? "tcp");
+      setShape(initial.shape ?? false);
       setNodes([...placed.values()]);
       const newEdges: CanvasEdge[] = [];
       const addEdge = (from: number, to: number) => {
-        if (from > 0 && to > 0 && from !== to) {
-          newEdges.push({ from, to });
-        }
+        if (from > 0 && to > 0 && from !== to) newEdges.push({ from, to });
       };
 
       for (const chain of initial.chainNodes ?? []) {
@@ -137,13 +136,11 @@ export function TunnelCanvas({
     if (!q) return servers;
 
     return servers.filter((s) =>
-      `${s.name} ${s.region ?? ""} ${s.serverIp ?? ""}`
-        .toLowerCase()
-        .includes(q),
+      `${s.name} ${s.region ?? ""}`.toLowerCase().includes(q),
     );
   }, [servers, serverQuery]);
 
-  // 结构判定
+  // 结构判定:唯一入口(无入线)、唯一落地(无出线)、无环、全连通
   const structure = useMemo(() => {
     const inDeg = new Map<number, number>();
     const outDeg = new Map<number, number>();
@@ -160,10 +157,11 @@ export function TunnelCanvas({
     const exits = nodes.filter((n) => (outDeg.get(n.id) ?? 0) === 0);
     const problems: string[] = [];
 
-    if (nodes.length === 0) problems.push("先把服务器拖进画布");
-    if (entries.length !== 1) problems.push("有且只有一个入口(无入线的机器)");
-    if (exits.length !== 1) problems.push("有且只有一个落地(无出线的机器)");
-    // 环检测:BFS 可达
+    if (nodes.length === 0) problems.push("把左侧的机器拖进来,第一台就是入口");
+    if (nodes.length > 0 && entries.length !== 1)
+      problems.push("有且只有一个入口(没有入线的机器)");
+    if (nodes.length > 0 && exits.length !== 1)
+      problems.push("有且只有一个落地(没有出线的机器)");
     if (nodes.length > 0 && entries.length === 1) {
       const adj = new Map<number, number[]>();
 
@@ -184,13 +182,13 @@ export function TunnelCanvas({
         for (const t of adj.get(cur) ?? []) queue.push(t);
       }
       if (seen.size !== nodes.length)
-        problems.push("有机器不在入口到落地的路径上(含环)");
+        problems.push("有机器不在入口到落地的路径上(或连成了环)");
     }
 
     return { entries, exits, problems };
   }, [nodes, edges]);
 
-  // 全部路径(枚举入口→落地,用于生成多条并行链)
+  // 全部路径(入口→落地),用于展开多条并行链
   const allPaths = useMemo((): number[][] => {
     if (structure.entries.length !== 1 || structure.exits.length !== 1)
       return [];
@@ -215,7 +213,7 @@ export function TunnelCanvas({
         return;
       }
       for (const t of adj.get(cur) ?? []) {
-        if (trail.includes(t)) continue; // 防环
+        if (trail.includes(t)) continue;
         walk(t, next);
         if (paths.length >= 16) return;
       }
@@ -232,23 +230,66 @@ export function TunnelCanvas({
 
       return;
     }
-    const col = nodes.length;
-
     setNodes((prev) => [
       ...prev,
       {
         id: srv.id,
         name: srv.name,
         region: srv.region ?? "",
-        serverIp: String(srv.serverIp ?? ""),
-        port: Number(srv.port ?? 0),
-        x: x ?? 140 + (col % 4) * 260,
-        y: y ?? 80 + Math.floor(col / 4) * 140,
+        x: x ?? 120 + (prev.length % 4) * COL_W,
+        y: y ?? 60 + Math.floor(prev.length / 4) * ROW_H,
       },
     ]);
   };
 
-  const svgPoint = (e: React.PointerEvent) => {
+  // 自动排版:入口在最左,按深度分列,同级纵向排开
+  const autoLayout = useCallback(() => {
+    if (structure.entries.length !== 1) return;
+    const adj = new Map<number, number[]>();
+
+    for (const e of edges) {
+      const l = adj.get(e.from) ?? [];
+
+      l.push(e.to);
+      adj.set(e.from, l);
+    }
+    const depth = new Map<number, number>();
+    const queue = [structure.entries[0].id];
+
+    depth.set(structure.entries[0].id, 0);
+    while (queue.length) {
+      const cur = queue.shift()!;
+
+      for (const t of adj.get(cur) ?? []) {
+        const nd = (depth.get(cur) ?? 0) + 1;
+
+        if ((depth.get(t) ?? -1) === -1 || (depth.get(t) ?? 0) < nd) {
+          depth.set(t, nd);
+          queue.push(t);
+        }
+      }
+    }
+    const byDepth = new Map<number, number[]>();
+
+    for (const n of nodes) {
+      const d = depth.get(n.id) ?? 0;
+      const l = byDepth.get(d) ?? [];
+
+      l.push(n.id);
+      byDepth.set(d, l);
+    }
+    setNodes((prev) =>
+      prev.map((n) => {
+        const d = depth.get(n.id) ?? 0;
+        const col = byDepth.get(d) ?? [];
+        const row = col.indexOf(n.id);
+
+        return { ...n, x: 120 + d * COL_W, y: 60 + row * ROW_H };
+      }),
+    );
+  }, [nodes, edges, structure]);
+
+  const svgPoint = (e: { clientX: number; clientY: number }) => {
     const rect = svgRef.current?.getBoundingClientRect();
 
     if (!rect) return { x: 0, y: 0 };
@@ -271,25 +312,22 @@ export function TunnelCanvas({
       return;
     }
     if (!name.trim()) {
-      setError("请填写隧道名称");
+      setError("请先填写隧道名称");
 
       return;
     }
     const entry = structure.entries[0];
     const exit = structure.exits[0];
-    const chainNodes: TunnelChainNodePayload[][] = allPaths.map((path) =>
-      // 路径去掉首尾(入口/落地),中段即链上跳
+    let chainNodes: TunnelChainNodePayload[][] = allPaths.map((path) =>
       path.slice(1, -1).map((id) => payloadNode(id)),
     );
 
-    if (chainNodes.length === 0) {
-      chainNodes.push([]); // 直连:入口→落地
-    }
+    if (chainNodes.length === 0) chainNodes.push([]);
     const payload = {
       id: initial?.id,
       name: name.trim(),
       forwardMode: "agent" as const,
-      transport: transport as "tcp" | "kcp" | "adaptive",
+      transport,
       shape,
       inNodeId: [payloadNode(entry.id)],
       outNodeId: [payloadNode(exit.id)],
@@ -303,16 +341,8 @@ export function TunnelCanvas({
         ? await updateTunnel(payload)
         : await createTunnel(payload);
 
-      if (res.code !== 0) {
-        throw new Error(res.msg || "保存失败");
-      }
-      const created = res.data as { id?: number } | undefined;
-      const tunnelID = created?.id ?? initial?.id ?? 0;
-
-      if (tunnelID > 0) {
-        await attachHopProbes(tunnelID, edges, nodes);
-      }
-      toast.success(initial?.id ? "更新成功" : "创建成功");
+      if (res.code !== 0) throw new Error(res.msg || "保存失败");
+      toast.success(initial?.id ? "已更新隧道" : "隧道已创建并下发");
       onSaved();
     } catch (e) {
       setError(e instanceof Error ? e.message : "保存失败");
@@ -321,14 +351,13 @@ export function TunnelCanvas({
     }
   };
 
-  // 拖放
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     const id = Number(e.dataTransfer.getData("text/plain"));
     const srv = servers.find((s) => s.id === id);
 
     if (!srv) return;
-    const p = svgPoint(e as unknown as React.PointerEvent);
+    const p = svgPoint(e);
 
     addServerToCanvas(srv, p.x, p.y);
   };
@@ -346,13 +375,10 @@ export function TunnelCanvas({
           const start = svgPoint(e);
           const origin = { x: n.x, y: n.y };
           const move = (ev: PointerEvent) => {
-            const p = {
-              x:
-                ev.clientX -
-                (svgRef.current?.getBoundingClientRect().left ?? 0),
-              y:
-                ev.clientY - (svgRef.current?.getBoundingClientRect().top ?? 0),
-            };
+            const rect = svgRef.current?.getBoundingClientRect();
+
+            if (!rect) return;
+            const p = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
 
             setNodes((prev) =>
               prev.map((v) =>
@@ -391,18 +417,20 @@ export function TunnelCanvas({
         <text
           className="fill-foreground text-[13px] font-medium"
           textAnchor="middle"
-          y={-10}
+          y={-12}
         >
           {n.name}
         </text>
         <text
           className="fill-muted-foreground text-[11px]"
           textAnchor="middle"
-          y={10}
+          y={8}
         >
           {isEntry ? "入口" : isExit ? "落地" : n.region || "中转"}
         </text>
-        {/* 出线圆点 */}
+        <text className="fill-slate-400 text-[10px]" textAnchor="middle" y={24}>
+          {isEntry ? "没有入线" : isExit ? "没有出线" : "中转"}
+        </text>
         <circle
           cx={NODE_W / 2}
           cy={0}
@@ -410,7 +438,6 @@ export function TunnelCanvas({
           r={6}
           onPointerDown={(e) => startEdge(n.id, e)}
         />
-        {/* 删除 */}
         <circle
           cx={-NODE_W / 2 - 8}
           cy={-NODE_H / 2 - 8}
@@ -431,7 +458,7 @@ export function TunnelCanvas({
   };
 
   return (
-    <div className="flex h-[calc(100vh-220px)] flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {/* 工具栏 */}
       <div className="flex flex-wrap items-center gap-3">
         <Input
@@ -463,10 +490,10 @@ export function TunnelCanvas({
         <Switch isSelected={shape} size="sm" onValueChange={setShape}>
           流量整形
         </Switch>
-        <div className="flex-1" />
-        <Button size="sm" variant="bordered" onPress={onCancel}>
-          取消
+        <Button size="sm" variant="bordered" onPress={autoLayout}>
+          自动排版
         </Button>
+        <div className="flex-1" />
         <Button isDisabled={saving} size="sm" onPress={() => void handleSave()}>
           {initial?.id ? "保存修改" : "创建隧道"}
         </Button>
@@ -486,6 +513,7 @@ export function TunnelCanvas({
       <div className="flex min-h-0 flex-1 gap-3">
         {/* 左侧服务器列表 */}
         <div className="flex w-60 flex-col gap-2 overflow-hidden rounded-lg border border-border p-3">
+          <p className="text-sm font-medium">服务器</p>
           <Input
             placeholder="搜索服务器"
             size="sm"
@@ -505,12 +533,12 @@ export function TunnelCanvas({
                   e.dataTransfer.effectAllowed = "copy";
                 }}
               >
-                <div className="flex items-center gap-1.5">
+                <span className="flex items-center gap-1.5">
                   <span
                     className={`inline-block size-2 rounded-full ${s.status === 1 ? "bg-emerald-500" : "bg-red-500"}`}
                   />
                   <span className="truncate">{s.name}</span>
-                </div>
+                </span>
               </button>
             ))}
             {filteredServers.length === 0 && (
@@ -518,7 +546,7 @@ export function TunnelCanvas({
             )}
           </div>
           <p className="text-[11px] text-muted-foreground">
-            拖入画布,或点击添加;从机器右缘圆点拉线到下一台
+            拖入或点击添加;从机器右缘圆点拉线到下一台
           </p>
         </div>
 
@@ -540,14 +568,11 @@ export function TunnelCanvas({
               if (!drawing) return;
               setDrawing(null);
               const p = svgPoint(e);
-              const target = nodes.find((n) => {
-                const x = n.x;
-                const y = n.y;
-
-                return (
-                  Math.hypot(p.x - x, p.y - y) < 120 && n.id !== drawing.from
-                );
-              });
+              const target = nodes.find(
+                (n) =>
+                  Math.hypot(p.x - n.x, p.y - n.y) < 120 &&
+                  n.id !== drawing.from,
+              );
 
               if (target) {
                 setEdges((prev) =>
@@ -593,12 +618,11 @@ export function TunnelCanvas({
 
                 if (!from) return null;
                 const x1 = from.x + NODE_W / 2;
-                const y1 = from.y;
                 const bend = Math.max(40, (drawing.x - x1) / 2);
 
                 return (
                   <path
-                    d={`M ${x1} ${y1} C ${x1 + bend} ${y1}, ${drawing.x - bend} ${drawing.y}, ${drawing.x} ${drawing.y}`}
+                    d={`M ${x1} ${from.y} C ${x1 + bend} ${from.y}, ${drawing.x - bend} ${drawing.y}, ${drawing.x} ${drawing.y}`}
                     fill="none"
                     stroke="#f472b6"
                     strokeDasharray="4 3"
@@ -614,42 +638,115 @@ export function TunnelCanvas({
   );
 }
 
-/** 保存后为每段连线自动生成逐跳探测任务(上游→下游,复用探测通道)。 */
-async function attachHopProbes(
-  tunnelID: number,
-  edges: CanvasEdge[],
-  nodes: CanvasNode[],
-) {
-  try {
-    const res = await getTopologyLinks();
-    const existing = (res.data ?? []).filter(
-      (l) => !l.id.startsWith(`hop-${tunnelID}-`),
-    );
-    const byID = new Map(nodes.map((n) => [n.id, n]));
+/** 画布 Tab 主视图:隧道选择/新建 + 编辑器与线路视角切换 + 质量抽屉。 */
+export function CanvasView() {
+  const [viewMode, setViewMode] = useState<"canvas" | "lines">("canvas");
+  const [tunnels, setTunnels] = useState<TunnelApiItem[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [qualityId, setQualityId] = useState<number | null>(null);
+  const [editorKey, setEditorKey] = useState(0);
 
-    for (const e of edges) {
-      const to = byID.get(e.to);
+  const reloadTunnels = useCallback(async () => {
+    try {
+      const res = await getTunnelList();
 
-      if (!to || !to.serverIp || to.port <= 0) continue;
-      existing.push({
-        id: `hop-${tunnelID}-${e.from}-${e.to}`,
-        fromNodeId: e.from,
-        mode: "tcp",
-        host: to.serverIp,
-        port: to.port,
-      });
+      setTunnels(res.data ?? []);
+    } catch {
+      // 静默
     }
-    await saveTopologyLinks(
-      existing.map((l) => ({
-        id: l.id,
-        fromNodeId: l.fromNodeId,
-        mode: l.mode,
-        host: l.host,
-        port: l.port,
-        interval: l.interval,
-      })),
-    );
-  } catch {
-    // 探测任务失败不影响隧道保存
-  }
+  }, []);
+
+  useEffect(() => {
+    void reloadTunnels();
+  }, [reloadTunnels]);
+
+  const selected = tunnels.find((t) => t.id === selectedId) ?? null;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex gap-1 rounded-md border border-border p-0.5">
+          {(
+            [
+              ["canvas", "画布"],
+              ["lines", "线路"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              className={`rounded px-2.5 py-1 text-xs ${
+                viewMode === key
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-default-100"
+              }`}
+              type="button"
+              onClick={() => setViewMode(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {viewMode === "canvas" && (
+          <>
+            <Select
+              className="w-56"
+              label="编辑隧道"
+              placeholder="新建隧道…"
+              selectedKeys={selectedId ? [String(selectedId)] : ["__new__"]}
+              size="sm"
+              onSelectionChange={(keys) => {
+                const key = String(Array.from(keys)[0] ?? "__new__");
+
+                if (key === "__new__") {
+                  setSelectedId(null);
+                } else {
+                  setSelectedId(Number(key));
+                }
+                setEditorKey((k) => k + 1);
+              }}
+            >
+              <SelectItem key="__new__">＋ 新建隧道</SelectItem>
+              {tunnels.map((t) => (
+                <SelectItem key={String(t.id)}>{t.name}</SelectItem>
+              ))}
+            </Select>
+            <Button
+              isDisabled={!selectedId}
+              size="sm"
+              variant="bordered"
+              onPress={() => selectedId && setQualityId(selectedId)}
+            >
+              质量
+            </Button>
+          </>
+        )}
+      </div>
+
+      {viewMode === "lines" ? (
+        <LinesView />
+      ) : (
+        <div className="flex min-h-[calc(100vh-320px)] flex-col">
+          <TunnelCanvas
+            key={`${editorKey}-${selectedId ?? "new"}`}
+            initial={selected}
+            onSaved={() => {
+              void reloadTunnels();
+            }}
+          />
+        </div>
+      )}
+
+      <Modal
+        isOpen={qualityId !== null}
+        size="4xl"
+        onOpenChange={(open) => !open && setQualityId(null)}
+      >
+        {qualityId !== null && (
+          <div className="max-h-[80vh] overflow-auto p-4">
+            <TunnelMonitorView tunnelId={qualityId} />
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
 }

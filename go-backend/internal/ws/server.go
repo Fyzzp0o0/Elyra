@@ -84,7 +84,6 @@ type Server struct {
 	onNodeOnline     func(nodeID int64)
 	onNodeMetric     func(nodeID int64, info SystemInfo)
 	onNodeOffline    func(nodeID int64)
-	onProbeReport    func(nodeID int64, results []ProbeReportItem)
 	getUserAuthState func(userID int64) (*auth.UserAuthState, error)
 
 	mu      sync.RWMutex
@@ -144,27 +143,6 @@ func (s *Server) SetNodeOnlineHook(fn func(nodeID int64)) {
 	}
 	s.mu.Lock()
 	s.onNodeOnline = fn
-	s.mu.Unlock()
-}
-
-// ProbeReportItem is one continuous-probe result the agent pushed in a
-// {type:"probeReport"} envelope.
-type ProbeReportItem struct {
-	ID        string  `json:"id"`
-	OK        bool    `json:"ok"`
-	LatencyMs float64 `json:"latencyMs,omitempty"`
-	LossPct   float64 `json:"lossPct,omitempty"`
-	Error     string  `json:"error,omitempty"`
-	At        int64   `json:"at"`
-}
-
-// SetProbeReportHook receives agent probe results (topology canvas links).
-func (s *Server) SetProbeReportHook(fn func(nodeID int64, results []ProbeReportItem)) {
-	if s == nil {
-		return
-	}
-	s.mu.Lock()
-	s.onProbeReport = fn
 	s.mu.Unlock()
 }
 
@@ -472,20 +450,6 @@ func (s *Server) handleNodeWithHeader(w http.ResponseWriter, r *http.Request, no
 				continue
 			case "UpgradeProgress":
 				s.broadcastTyped(nodeID, "upgrade_progress", msg)
-				continue
-			case "probeReport":
-				// Agent 持续探测结果:{type:"probeReport", data:[{id,ok,latencyMs,lossPct,error,at}]}
-				var envelope struct {
-					Data []ProbeReportItem `json:"data"`
-				}
-				if json.Unmarshal([]byte(msg), &envelope) == nil && len(envelope.Data) > 0 {
-					s.mu.RLock()
-					onProbe := s.onProbeReport
-					s.mu.RUnlock()
-					if onProbe != nil {
-						go onProbe(nodeID, envelope.Data)
-					}
-				}
 				continue
 			default:
 				// Unknown typed messages still get broadcast so future

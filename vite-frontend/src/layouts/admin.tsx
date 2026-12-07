@@ -283,7 +283,7 @@ export default function AdminLayout({
                 location.pathname === item.path ||
                 (admin &&
                   item.path === "/relay" &&
-                  ["/tunnel", "/forward"].includes(location.pathname));
+                  location.pathname === "/tunnel");
 
               return (
                 <li key={item.path} className="relative z-10">

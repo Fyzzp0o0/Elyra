@@ -6,7 +6,7 @@ import { PageHeader, PageTabs } from "@/components/page-kit";
 import { getStoredValue, setStoredValue } from "@/utils/identity-storage";
 import { useI18n } from "@/i18n";
 import TunnelPage from "@/pages/tunnel";
-import TopologyPage from "@/pages/topology";
+import { CanvasView } from "@/pages/tunnel/tunnel-canvas";
 
 export type RelayTab = "canvas" | "tunnels";
 
@@ -81,7 +81,7 @@ export default function RelayPage() {
         onChange={setTab}
       />
       {tab === "canvas" ? (
-        <TopologyPage />
+        <CanvasView />
       ) : (
         <TunnelPage
           embedded
