@@ -509,7 +509,7 @@ function LinkModal({
         </div>
         {mode !== "tcp" && (
           <p className="text-xs text-muted-foreground">
-            ICMP 探测将在后续版本生效;当前可先保存,agent 会回报占位状态
+            ICMP 探测需要节点以 root 运行(安装脚本默认具备)
           </p>
         )}
         <div className="flex items-center justify-between pt-2">
