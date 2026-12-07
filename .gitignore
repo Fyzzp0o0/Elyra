@@ -71,6 +71,9 @@ tmp/
 *.swp
 *.bak
 
+# 本地构建产物(曾被误提交的二进制)
+go-backend/guardd
+
 # Vim
 *.swp
 *.swo

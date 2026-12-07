@@ -90,7 +90,7 @@ curl -L https://github.com/Fyzzp0o0/Elyra/releases/latest/download/panel_install
 
 - 版本历史与更新内容：[CHANGELOG.md](CHANGELOG.md)
 - 节点 Agent 安装/升级：在面板「服务器管理」页生成安装命令（Agent 仓库：[Fyzzp0o0/Elyra-agent](https://github.com/Fyzzp0o0/Elyra-agent)）
-- 历史设计文档：`docs/`(计划文档,归档)
+- 历史设计文档：`archive/docs/`(计划文档,归档)
 
 ---
 

@@ -14,7 +14,8 @@ Elyra — traffic forwarding panel: Go admin API + Vite/React UI. The node agent
 | `go-backend/internal/kernel/` | Kernel capability table & downloads (xray/sing-box/snell/mieru) | — |
 | `vite-frontend/` | React dashboard (shadcn bridge + Tailwind v4, rolldown-vite) | `src/App.tsx` |
 | `vite-frontend/src/status-theme/` | Built-in public status page, served by the backend at `/status/` → `/` | imported from `src/App.tsx` |
-| `tests/e2e/` | Python/Playwright e2e suite (not wired into CI; archived) | — |
+| `archive/python-e2e/` | Python/Playwright e2e suite (archived, not wired into CI) | — |
+| `archive/docs/` | Historical design docs (archived) | — |
 | `.github/workflows/` | CI (`ci-build.yml`), panel release (`release-panel.yml`), skill publish (`publish-skill.yml`) | — |
 | `.github/scripts/release-notes.sh` | Release notes generator (reads root `CHANGELOG.md`) | — |
 

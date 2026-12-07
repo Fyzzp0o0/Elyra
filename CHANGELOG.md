@@ -1,7 +1,7 @@
 # Changelog
 
 ## 5.8.0(2026-12-07)
-- Secure/SecureX 遗留完整剥离(见 docs/secure-removal-plan.md):
+- Secure/SecureX 遗留完整剥离(见 archive/docs/secure-removal-plan.md):
   - 面板:协议常量/secure 元数据键/isSecureTunnelProtocol/
     legacy codec 分支/normalizeTunnelShell 残留/默认值兜底
     全部移除;密钥校验泛化(所有隧道必须有 Secret)
@@ -45,7 +45,7 @@
 - 「关闭 HTTPS」菜单改为「生成自签证书」
 
 ## 5.7.0(2026-12-06)
-- 全量品牌改名(默认不向下兼容,详见 docs/rename-plan.md):
+- 全量品牌改名(默认不向下兼容,详见 archive/docs/rename-plan.md):
   - 显示名 Elyra Panel;二进制 Elyra-Panel/Elyra-Guardd 与
     Release 资产名;cmd 目录与升级链路全同步
   - 默认库 elyrapanel、SQLite 默认 Elyra-Panel.db、卸载从 .env
