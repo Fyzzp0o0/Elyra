@@ -151,11 +151,6 @@ func (h *Handler) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 	newTLS := asInt(req["tls"], currentTLS)
 	newSocks := asInt(req["socks"], currentSocks)
 	forwardMode := defaultNodeForwardMode(strings.TrimSpace(asString(req["forwardMode"])))
-	currentForwardMode, err := h.repo.GetNodeForwardMode(id)
-	if err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
 	serverIP := asString(req["serverIp"])
 	if serverIP != "" {
 		if err := IsValidNodeAddress(serverIP); err != nil {
@@ -163,10 +158,9 @@ func (h *Handler) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	usesNftablesRuntime := forwardMode == "nftables" || defaultNodeForwardMode(currentForwardMode) == "nftables"
 	existingNode, _ := h.repo.GetNodeByID(id)
 	isRemoteNode := existingNode != nil && existingNode.IsRemote == 1
-	if !isRemoteNode && currentStatus == 1 && !usesNftablesRuntime && (newHTTP != currentHTTP || newTLS != currentTLS || newSocks != currentSocks) {
+	if !isRemoteNode && currentStatus == 1 && (newHTTP != currentHTTP || newTLS != currentTLS || newSocks != currentSocks) {
 		if err := h.applyNodeProtocolChange(id, newHTTP, newTLS, newSocks); err != nil {
 			response.WriteJSON(w, response.ErrDefault(err.Error()))
 			return
@@ -210,12 +204,6 @@ func (h *Handler) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.nudgeNodeRegions()
-	if forwardMode == "nftables" && currentStatus != 1 {
-		if err := h.repo.UpdateNodeStatus(id, 1); err != nil {
-			response.WriteJSON(w, response.Err(-2, err.Error()))
-			return
-		}
-	}
 	response.WriteJSON(w, response.OKEmpty())
 }
 
@@ -645,13 +633,11 @@ func normalizeNodeRenewalCycle(v string) string {
 	return model.CanonicalRenewalCycle(model.RenewalCycleMonths(strings.ToLower(strings.TrimSpace(v))))
 }
 
+// defaultNodeForwardMode coerces any request value to the only supported
+// forward mode ("agent"). nftables 运行时已剥离(v10 迁移清洗存量),
+// 历史 "nftables" 值在写入时统一归一化为 agent。
 func defaultNodeForwardMode(mode string) string {
-	switch strings.TrimSpace(strings.ToLower(mode)) {
-	case "nftables":
-		return "nftables"
-	default:
-		return "agent"
-	}
+	return "agent"
 }
 
 // nodeResetSecret rotates a node's long-term secret: the new secret is
