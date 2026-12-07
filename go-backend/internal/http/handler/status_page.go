@@ -282,12 +282,6 @@ func (h *Handler) publicStatus(w http.ResponseWriter, r *http.Request) {
 	writeStatusBody(w, r, body, int(statusCacheMaxAge/time.Second))
 }
 
-// statusPageResponse returns the encoded (uncompressed) response.
-func (h *Handler) statusPageResponse(now time.Time) ([]byte, error) {
-	b, err := h.statusPageBody(now)
-	return b.raw, err
-}
-
 // statusPageBody returns the encoded response, rebuilt (and compressed) at
 // most once per statusCacheMaxAge however many requests arrive. While the
 // page is off the response says so and holds no data.

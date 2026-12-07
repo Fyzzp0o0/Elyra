@@ -31,7 +31,6 @@ const (
 type User = model.User
 type ViteConfig = model.ViteConfig
 type Announcement = model.Announcement
-type UserTunnelDetail = model.UserTunnelDetail
 type UserForwardDetail = model.UserForwardDetail
 type StatisticsFlow = model.StatisticsFlow
 type Node = model.Node

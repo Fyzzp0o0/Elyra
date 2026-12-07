@@ -23,7 +23,11 @@ func TestPostgresMonthlyRollPreservesConcurrentUploads(t *testing.T) {
 	errs := make(chan error, 24)
 	for i := 0; i < 12; i++ {
 		wg.Add(2)
-		go func() { defer wg.Done(); errs <- r.RollMonthlyFlows(now) }()
+		go func() {
+			defer wg.Done()
+			_, err := r.RollMonthlyFlowsWithResetUsers(now)
+			errs <- err
+		}()
 		go func() {
 			defer wg.Done()
 			errs <- r.ApplyFlowUploadDeltasBatchAt([]FlowUploadCounterDelta{{UserID: id, InFlow: 100}}, now)
@@ -60,7 +64,10 @@ func TestPostgresMonthlyMaintenanceDoesNotLockCurrentCycles(t *testing.T) {
 				t.Fatal(err)
 			}
 			done := make(chan error, 1)
-			go func() { done <- r.RollMonthlyFlows(now) }()
+			go func() {
+				_, err := r.RollMonthlyFlowsWithResetUsers(now)
+				done <- err
+			}()
 			select {
 			case err := <-done:
 				if err != nil {
@@ -110,7 +117,10 @@ func TestPostgresMonthlyMaintenanceRechecksCandidateAfterUpload(t *testing.T) {
 			}
 			defer r.DB().Callback().Query().Remove("test:monthly_candidate")
 			done := make(chan error, 1)
-			go func() { done <- r.RollMonthlyFlows(now) }()
+			go func() {
+				_, err := r.RollMonthlyFlowsWithResetUsers(now)
+				done <- err
+			}()
 			select {
 			case <-read:
 			case <-time.After(5 * time.Second):

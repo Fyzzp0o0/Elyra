@@ -22,22 +22,6 @@ type namedConfigItem struct {
 	} `json:"handler,omitempty"`
 }
 
-func (h *Handler) processFlowItem(nodeID int64, item flowItem) {
-	if h == nil || h.repo == nil || nodeID <= 0 {
-		return
-	}
-	metas, err := h.repo.GetFlowUploadForwardMetas(collectFlowUploadForwardIDs([]flowItem{item}))
-	if err != nil {
-		log.Printf("flow metadata read failed node_id=%d err=%v", nodeID, err)
-		return
-	}
-	if err := validateFlowUploadItems([]flowItem{item}); err != nil {
-		log.Printf("flow upload rejected node_id=%d err=%v", nodeID, err)
-		return
-	}
-	h.applyFlowUploadBatch(nodeID, h.buildNodeFlowUploadBatch(nodeID, []flowItem{item}, metas), time.Now())
-}
-
 func parseFlowServiceIDs(serviceName string) (int64, int64, int64, bool) {
 	parts := strings.Split(serviceName, "_")
 	if len(parts) < 3 {
@@ -215,18 +199,6 @@ func (h *Handler) loadForwardServiceProtection(nodeID int64) (forwardServiceProt
 func (p forwardServiceProtection) preserves(serviceName string) bool {
 	_, shared := p.sharedNames[normalizeForwardRuntimeServiceName(serviceName)]
 	return shared || p.unbound
-}
-
-func (h *Handler) cleanOrphanedServices(nodeID int64, services []namedConfigItem) {
-	if h == nil || h.repo == nil || nodeID <= 0 {
-		return
-	}
-	protection, err := h.loadForwardServiceProtection(nodeID)
-	if err != nil {
-		// A failed ownership lookup must never authorize deletion.
-		return
-	}
-	h.cleanOrphanedServicesWithProtection(nodeID, services, protection)
 }
 
 func (h *Handler) cleanOrphanedServicesWithProtection(nodeID int64, services []namedConfigItem, protection forwardServiceProtection) {

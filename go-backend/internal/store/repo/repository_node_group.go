@@ -28,18 +28,6 @@ func (r *Repository) ListNodeGroups() ([]model.NodeGroup, error) {
 	return out, err
 }
 
-func (r *Repository) GetNodeGroup(id int64) (*model.NodeGroup, error) {
-	if r == nil || r.db == nil {
-		return nil, errors.New("repository not initialized")
-	}
-	var g model.NodeGroup
-	res := r.db.Where("id = ?", id).Limit(1).Find(&g)
-	if res.Error != nil || res.RowsAffected == 0 {
-		return nil, res.Error
-	}
-	return &g, nil
-}
-
 func (r *Repository) SaveNodeGroup(g *model.NodeGroup) error {
 	if r == nil || r.db == nil {
 		return errors.New("repository not initialized")

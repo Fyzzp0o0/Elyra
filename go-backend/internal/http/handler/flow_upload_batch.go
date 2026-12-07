@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"errors"
 	"sort"
 	"strings"
 	"time"
@@ -106,20 +105,6 @@ func (h *Handler) commitFlowUploadBatch(nodeID int64, batch *flowUploadBatch, no
 			return err
 		}
 	}
-	return nil
-}
-
-func (h *Handler) applyFlowUploadBatch(nodeID int64, batch flowUploadBatch, now time.Time) error {
-	if h == nil || h.repo == nil {
-		return errors.New("repository unavailable")
-	}
-	err := h.repo.Transaction(func(tx *repo.Repository) error {
-		return (&Handler{repo: tx}).commitFlowUploadBatch(nodeID, &batch, now)
-	})
-	if err != nil {
-		return err
-	}
-	h.enforceFlowUploadBatch(nodeID, batch)
 	return nil
 }
 

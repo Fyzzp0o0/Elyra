@@ -38,12 +38,6 @@ func (in Inbound) countedUsers() []int64 {
 	return ids
 }
 
-// CheckChain reports whether a kernel can dial the given endpoint as a
-// chained outbound.
-func CheckChain(kernelType string, via Endpoint) error {
-	return CheckChainWith(kernelType, via, RenderOptions{})
-}
-
 // CheckChainWith is CheckChain for a kernel with the given options (what
 // its version supports).
 func CheckChainWith(kernelType string, via Endpoint, opts RenderOptions) error {

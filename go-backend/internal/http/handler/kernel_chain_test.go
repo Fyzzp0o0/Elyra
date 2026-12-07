@@ -59,7 +59,7 @@ func TestInboundChain(t *testing.T) {
 	entry := seedChainInbound(t, r, frontXray, "front-vless", kernel.Inbound{Protocol: kernel.ProtocolVLESS, Port: 8443,
 		Security: kernel.Security{Type: kernel.SecurityNone}}, target.ID)
 
-	if err := h.validateChain(*entry, kernel.TypeXray); err != nil {
+	if err := h.validateChainFor(*entry, kernel.TypeXray, ""); err != nil {
 		t.Fatalf("valid chain rejected: %v", err)
 	}
 	payload, _, err := h.buildKernelApplyPayload(frontXray)
@@ -79,12 +79,12 @@ func TestInboundChain(t *testing.T) {
 
 	loop := *target
 	loop.OutboundID = entry.ID
-	if err := h.validateChain(loop, kernel.TypeSingbox); err == nil || !strings.Contains(err.Error(), "循环") {
+	if err := h.validateChainFor(loop, kernel.TypeSingbox, ""); err == nil || !strings.Contains(err.Error(), "循环") {
 		t.Fatalf("loop not detected: %v", err)
 	}
 	self := *entry
 	self.OutboundID = entry.ID
-	if err := h.validateChain(self, kernel.TypeXray); err == nil {
+	if err := h.validateChainFor(self, kernel.TypeXray, ""); err == nil {
 		t.Fatal("chaining to itself must fail")
 	}
 
@@ -105,7 +105,7 @@ func TestInboundChain(t *testing.T) {
 	if err := r.SaveNodeInbound(target); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.validateChain(*entry, kernel.TypeXray); err == nil || !strings.Contains(err.Error(), "PROXY") {
+	if err := h.validateChainFor(*entry, kernel.TypeXray, ""); err == nil || !strings.Contains(err.Error(), "PROXY") {
 		t.Fatalf("PROXY protocol target must be refused: %v", err)
 	}
 
@@ -145,7 +145,7 @@ func TestInboundSplitTargets(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := h.validateChain(*entry, kernel.TypeSingbox); err != nil {
+	if err := h.validateChainFor(*entry, kernel.TypeSingbox, ""); err != nil {
 		t.Fatalf("valid split rejected: %v", err)
 	}
 	payload, _, err := h.buildKernelApplyPayload(frontBox)
@@ -169,7 +169,7 @@ func TestInboundSplitTargets(t *testing.T) {
 	// The unlock node routing back through the entry would loop.
 	loop := *target
 	loop.SplitRules = `[{"categories":["ads"],"action":"proxy","outboundId":` + jsonID(entry.ID) + `}]`
-	if err := h.validateChain(loop, kernel.TypeXray); err == nil || !strings.Contains(err.Error(), "循环") {
+	if err := h.validateChainFor(loop, kernel.TypeXray, ""); err == nil || !strings.Contains(err.Error(), "循环") {
 		t.Fatalf("loop through a 分流 rule: %v", err)
 	}
 	if got := changedTargets([]int64{1, 2}, []int64{2, 3}); len(got) != 2 || got[0] != 1 || got[1] != 3 {
@@ -251,7 +251,7 @@ func TestInboundChainThroughSnell(t *testing.T) {
 	if err := h.validateChainFor(*entry, kernel.TypeSingbox, "1.14.3"); err != nil {
 		t.Fatalf("sing-box 1.14 dials snell: %v", err)
 	}
-	if err := h.validateChain(*entry, kernel.TypeXray); err == nil {
+	if err := h.validateChainFor(*entry, kernel.TypeXray, ""); err == nil {
 		t.Fatal("xray cannot dial snell")
 	}
 

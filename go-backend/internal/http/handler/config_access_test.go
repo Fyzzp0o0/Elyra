@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"go-backend/internal/auth"
 	"go-backend/internal/http/middleware"
@@ -302,7 +303,7 @@ func seedConfigValue(t *testing.T, r *repo.Repository, name, value string) {
 
 func mustGenerateConfigAccessToken(t *testing.T, userID int64, username string, roleID int) string {
 	t.Helper()
-	token, err := auth.GenerateToken(userID, username, roleID, "unit-test-secret")
+	token, err := auth.GenerateTokenAt(userID, username, roleID, "unit-test-secret", time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}

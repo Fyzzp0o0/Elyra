@@ -23,7 +23,7 @@ func singboxSnellInbounds(t *testing.T) []Inbound {
 
 func TestRenderSingboxSnell(t *testing.T) {
 	ins := singboxSnellInbounds(t)
-	out, err := Render(TypeSingbox, ins)
+	out, err := RenderWith(TypeSingbox, ins, RenderOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestSingboxChainThroughSnell(t *testing.T) {
 	if err := CheckChainWith(TypeSingbox, via, RenderOptions{SingboxSnell: true}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Render(TypeSingbox, []Inbound{in}); err == nil {
+	if _, err := RenderWith(TypeSingbox, []Inbound{in}, RenderOptions{}); err == nil {
 		t.Fatal("rendering a snell chain for an old sing-box must fail")
 	}
 	out, err := RenderWith(TypeSingbox, []Inbound{in}, RenderOptions{SingboxSnell: true})
@@ -214,7 +214,7 @@ func TestSnellKernelV6(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	out, err := Render(TypeSnell, ins)
+	out, err := RenderWith(TypeSnell, ins, RenderOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

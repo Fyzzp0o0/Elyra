@@ -2,12 +2,11 @@ package repo
 
 import (
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
 
-func TestNftablesNodeModeSSHConfigAndBindingPersistence(t *testing.T) {
+func TestNftablesNodeModeAndSSHConfigPersistence(t *testing.T) {
 	r, err := Open(":memory:")
 	if err != nil {
 		t.Fatalf("open repo: %v", err)
@@ -75,53 +74,6 @@ func TestNftablesNodeModeSSHConfigAndBindingPersistence(t *testing.T) {
 	}
 	if loaded.Host != cfg.Host || loaded.Port != cfg.Port || loaded.Username != cfg.Username || loaded.AuthType != cfg.AuthType {
 		t.Fatalf("unexpected ssh config: %+v", loaded)
-	}
-
-	binding := NftRuleBindingInput{
-		ForwardID:  42,
-		NodeID:     nodeID,
-		InPort:     24000,
-		Protocols:  "tcp,udp",
-		TargetAddr: "198.51.100.20:443",
-		BindIP:     "",
-		RuleHash:   "hash-a",
-		Status:     "applied",
-		LastError:  "",
-	}
-	if err := r.UpsertNftRuleBinding(binding, now); err != nil {
-		t.Fatalf("UpsertNftRuleBinding: %v", err)
-	}
-	bindings, err := r.ListNftRuleBindingsByNode(nodeID)
-	if err != nil {
-		t.Fatalf("ListNftRuleBindingsByNode: %v", err)
-	}
-	if len(bindings) != 1 {
-		t.Fatalf("expected 1 binding, got %d", len(bindings))
-	}
-	if bindings[0].ForwardID != 42 || bindings[0].RuleHash != "hash-a" || bindings[0].Status != "applied" {
-		t.Fatalf("unexpected binding: %+v", bindings[0])
-	}
-
-	if err := r.MarkNftRuleBindingError(42, nodeID, "nft failed", now+1); err != nil {
-		t.Fatalf("MarkNftRuleBindingError: %v", err)
-	}
-	bindings, err = r.ListNftRuleBindingsByNode(nodeID)
-	if err != nil {
-		t.Fatalf("ListNftRuleBindingsByNode after error: %v", err)
-	}
-	if bindings[0].Status != "error" || !strings.Contains(bindings[0].LastError, "nft failed") {
-		t.Fatalf("expected error binding, got %+v", bindings[0])
-	}
-
-	if err := r.DeleteNftRuleBindingsByForward(42); err != nil {
-		t.Fatalf("DeleteNftRuleBindingsByForward: %v", err)
-	}
-	bindings, err = r.ListNftRuleBindingsByNode(nodeID)
-	if err != nil {
-		t.Fatalf("ListNftRuleBindingsByNode after delete: %v", err)
-	}
-	if len(bindings) != 0 {
-		t.Fatalf("expected no bindings after delete, got %+v", bindings)
 	}
 }
 

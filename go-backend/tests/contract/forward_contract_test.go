@@ -66,7 +66,7 @@ func TestForwardAndTunnelDiagnoseContracts(t *testing.T) {
 	}
 	userForwardID := mustLastInsertID(t, repo, "user-forward")
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
@@ -148,7 +148,7 @@ func TestForwardSwitchTunnelRollbackOnSyncFailure(t *testing.T) {
 	router, repo := setupContractRouter(t, secret)
 	now := time.Now().UnixMilli()
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
@@ -255,7 +255,7 @@ func TestForwardBatchChangeTunnelRollbackOnSyncFailure(t *testing.T) {
 	router, repo := setupContractRouter(t, secret)
 	now := time.Now().UnixMilli()
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
@@ -364,7 +364,7 @@ func TestForwardCreateThenPauseResumeContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, repo := setupContractRouter(t, secret)
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
@@ -456,7 +456,7 @@ func TestForwardUpdateRecoversFromAddressInUseContract(t *testing.T) {
 	server := httptest.NewServer(router)
 	defer server.Close()
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}

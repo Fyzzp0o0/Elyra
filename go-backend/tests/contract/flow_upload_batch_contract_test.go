@@ -63,7 +63,7 @@ func TestFlowUploadAggregatesRepeatedItems(t *testing.T) {
 	if got := mustQueryInt(t, repo, `SELECT out_flow FROM forward WHERE id = 20`); got != 110 {
 		t.Fatalf("expected forward out_flow=110, got %d", got)
 	}
-	metrics, err := repo.GetTunnelMetrics(tunnel.ID, 0, nowMs+60_000)
+	metrics, err := repo.GetTunnelMetricsAggregated(tunnel.ID, 0, nowMs+60_000)
 	if err != nil {
 		t.Fatalf("get tunnel metrics: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestFlowUploadAggregatesRepeatedItems(t *testing.T) {
 	if got := mustQueryInt(t, repo, `SELECT out_flow FROM forward WHERE id = 20`); got != 140 {
 		t.Fatalf("expected forward out_flow=140 after second request, got %d", got)
 	}
-	metrics, err = repo.GetTunnelMetrics(tunnel.ID, 0, nowMs+60_000)
+	metrics, err = repo.GetTunnelMetricsAggregated(tunnel.ID, 0, nowMs+60_000)
 	if err != nil {
 		t.Fatalf("get tunnel metrics after second request: %v", err)
 	}

@@ -175,7 +175,7 @@ func TestIPv6OnlySplitChainAndAdvancedConfiguration(t *testing.T) {
 				if err := Normalize(kt, &in); err == nil {
 					t.Fatalf("IPv6 policy accepted conflicting advanced routing: %s", extra)
 				}
-				if _, err := Render(kt, []Inbound{in}); err == nil {
+				if _, err := RenderWith(kt, []Inbound{in}, RenderOptions{}); err == nil {
 					t.Fatalf("render accepted conflicting advanced routing: %s", extra)
 				}
 			}
@@ -254,7 +254,7 @@ func TestIPv4OnlyExtraCannotBypassPolicy(t *testing.T) {
 			if err := Normalize(kt, &in); err == nil {
 				t.Fatalf("%s normalization accepted conflicting extra %s", kt, extra)
 			}
-			if _, err := Render(kt, []Inbound{in}); err == nil {
+			if _, err := RenderWith(kt, []Inbound{in}, RenderOptions{}); err == nil {
 				t.Fatalf("%s rendering accepted conflicting extra %s", kt, extra)
 			}
 			in.OutboundIPStrategy = OutboundIPAuto

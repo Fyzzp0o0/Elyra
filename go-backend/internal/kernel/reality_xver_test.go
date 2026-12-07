@@ -31,7 +31,7 @@ func TestRealityXverNormalizeAndRender(t *testing.T) {
 		if in.Security.RealityXver != good {
 			t.Fatalf("got RealityXver=%d, want %d", in.Security.RealityXver, good)
 		}
-		rendered, err := Render(TypeXray, []Inbound{in})
+		rendered, err := RenderWith(TypeXray, []Inbound{in}, RenderOptions{})
 		if err != nil {
 			t.Fatalf("Render(xver=%d): %v", good, err)
 		}

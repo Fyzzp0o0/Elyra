@@ -43,7 +43,7 @@ func seedKernelNode(t *testing.T, r *repo.Repository, name string) int64 {
 func TestKernelInboundLifecycleContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
-	admin, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("token: %v", err)
 	}
@@ -234,7 +234,7 @@ func TestKernelInboundLifecycleContract(t *testing.T) {
 	})
 
 	t.Run("non admin forbidden", func(t *testing.T) {
-		userToken, err := auth.GenerateToken(2, "normal_user", 1, secret)
+		userToken, err := auth.GenerateTokenAt(2, "normal_user", 1, secret, time.Now())
 		if err != nil {
 			t.Fatal(err)
 		}

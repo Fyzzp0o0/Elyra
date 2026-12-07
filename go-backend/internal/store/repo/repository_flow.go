@@ -244,10 +244,6 @@ func sortedFlowUploadTargetIDs(totals map[int64][2]int64) []int64 {
 	return ids
 }
 
-func (r *Repository) ApplyFlowUploadDeltasBatch(deltas []FlowUploadCounterDelta) error {
-	return r.ApplyFlowUploadDeltasBatchAt(deltas, time.Now())
-}
-
 func (r *Repository) ApplyFlowUploadDeltasBatchAt(deltas []FlowUploadCounterDelta, now time.Time) error {
 	if r == nil || r.db == nil {
 		return errors.New("repository not initialized")

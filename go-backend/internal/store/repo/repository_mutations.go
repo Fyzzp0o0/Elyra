@@ -728,45 +728,6 @@ func (r *Repository) ReplaceFederationTunnelBindingsTx(tx *gorm.DB, tunnelID int
 	return tx.Create(&rows).Error
 }
 
-func (r *Repository) EnsureUserTunnelGrant(userID, tunnelID int64) (int64, bool, error) {
-	if r == nil || r.db == nil {
-		return 0, false, errors.New("repository not initialized")
-	}
-	var existing model.UserTunnel
-	err := r.db.Select("id").Where("user_id = ? AND tunnel_id = ?", userID, tunnelID).First(&existing).Error
-	if err == nil {
-		return existing.ID, false, nil
-	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return 0, false, err
-	}
-	var user model.User
-	if err := r.db.Select("flow, flow_mib, num, exp_time, flow_reset_time").Where("id = ?", userID).First(&user).Error; err != nil {
-		return 0, false, err
-	}
-	flow := user.Flow
-	num := user.Num
-	expTime := user.ExpTime
-	flowReset := user.FlowResetTime
-	ut := model.UserTunnel{
-		UserID:        userID,
-		TunnelID:      tunnelID,
-		Num:           num,
-		Flow:          flow,
-		FlowMiB:       user.FlowMiB,
-		InFlow:        0,
-		OutFlow:       0,
-		FlowResetTime: flowReset,
-		FlowResetAt:   time.Now().UnixMilli(),
-		ExpTime:       expTime,
-		Status:        1,
-	}
-	if err := r.db.Create(&ut).Error; err != nil {
-		return 0, false, err
-	}
-	return ut.ID, true, nil
-}
-
 func (r *Repository) CreateForwardTx(userID int64, userName, name string, tunnelID int64, remoteAddr, strategy string, now int64, inx int, entryNodeIDs []int64, port int, inIp string, proxyProtocol int, proxyProtocolReceive int, proxyProtocolSend int) (int64, error) {
 	if r == nil || r.db == nil {
 		return 0, errors.New("repository not initialized")

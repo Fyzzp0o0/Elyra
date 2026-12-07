@@ -30,7 +30,7 @@ func TestNodeTrafficFlushRetainsFailedBatchAndRestartBaseline(t *testing.T) {
 	if len(s.pending) != 1 {
 		t.Fatal("failed batch discarded")
 	}
-	totals, err := r.NodeTrafficSince(0)
+	totals, err := r.NodeTrafficSinceForNodes(0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestNodeTrafficFlushRetainsFailedBatchAndRestartBaseline(t *testing.T) {
 	s.RecordNodeMetric(7, SystemInfo{BytesReceived: 1300, Uptime: 12})
 	s.flushNodeMetrics()
 	s.flushNodeMetrics()
-	totals, err = r.NodeTrafficSince(0)
+	totals, err = r.NodeTrafficSinceForNodes(0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestNodeTrafficFlushRetainsFailedBatchAndRestartBaseline(t *testing.T) {
 	restarted := NewIngestionService(r)
 	restarted.RecordNodeMetric(7, SystemInfo{BytesReceived: 1400, Uptime: 13})
 	restarted.flushNodeMetrics()
-	totals, err = r.NodeTrafficSince(0)
+	totals, err = r.NodeTrafficSinceForNodes(0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestNodeHistoryCursorGapPreservesPendingAndBufferedSamples(t *testing.T) {
 			if s.stream != recoveredStream || s.sequence != 3 || len(s.pending) != 0 || len(s.nodeBuffer) != 0 {
 				t.Fatal("recovered queue did not drain")
 			}
-			totals, err := r.NodeTrafficSince(0)
+			totals, err := r.NodeTrafficSinceForNodes(0, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

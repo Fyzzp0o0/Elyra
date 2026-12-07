@@ -25,7 +25,7 @@ func TestRemoteSourceIncompleteSyncPreservesReferences(t *testing.T) {
 			t.Run(kind+"/"+failure, func(t *testing.T) {
 				const secret = "contract-jwt-secret"
 				router, r := setupContractRouter(t, secret)
-				admin, err := auth.GenerateToken(1, "admin_user", 0, secret)
+				admin, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -112,9 +112,8 @@ func TestRemoteSourceIncompleteSyncPreservesReferences(t *testing.T) {
 				if got := mustQueryInt64(t, r, `SELECT id FROM node_inbound WHERE source_id=? AND name='B'`, sourceID); got != bID {
 					t.Fatalf("recovery replaced B: %d -> %d", bID, got)
 				}
-				group, err := r.GetNodeGroup(groupID)
-				if err != nil || group.InboundIDs != jsonInt64(bID) {
-					t.Fatalf("group reference changed: %+v %v", group, err)
+				if got := mustQueryString(t, r, `SELECT inbound_ids FROM node_group WHERE id=?`, groupID); got != jsonInt64(bID) {
+					t.Fatalf("group reference changed: %s", got)
 				}
 				source, err = r.GetRemoteSource(sourceID)
 				if err != nil || source.LastError != "" {
@@ -135,7 +134,7 @@ func TestRemoteSourceIncompleteSyncPreservesReferences(t *testing.T) {
 func TestRemoteSourceTruncationKeepsExistingNodes(t *testing.T) {
 	const secret = "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
-	admin, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +175,7 @@ func ssLink(host, port, name string) string {
 func TestRemoteSourceContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 
 	var mu sync.Mutex
 	body := strings.Join([]string{ssLink("203.0.113.1", "8388", "香港 01"), ssLink("203.0.113.2", "8388", "日本 01")}, "\n")
@@ -308,7 +307,7 @@ func TestRemoteSourceContract(t *testing.T) {
 func TestFileSourceChainContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, _ := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	save := func(body string) map[string]interface{} {
 		out := kernelContractPost(t, router, admin, "/api/v1/subscription/source/save", body)
 		if out.Code != 0 {

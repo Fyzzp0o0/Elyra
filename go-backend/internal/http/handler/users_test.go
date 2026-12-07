@@ -59,7 +59,7 @@ func postJSON(t *testing.T, router http.Handler, token, path string, body interf
 
 func TestMultiUserCRUDAndAccessControl(t *testing.T) {
 	router, _, r, secret := setupUsersTestRouter(t)
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("admin token: %v", err)
 	}
@@ -171,7 +171,7 @@ func TestMultiUserCRUDAndAccessControl(t *testing.T) {
 
 func TestUserQuotaExpiryAndAutoResumeOnReset(t *testing.T) {
 	router, h, r, secret := setupUsersTestRouter(t)
-	adminToken, _ := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 
 	now := time.Now().UnixMilli()
 	if err := r.DB().Exec(`INSERT INTO tunnel(name, type, protocol, flow, status, created_time, updated_time, inx) VALUES('T1', 1, 'tls', 1, 1, ?, ?, 1)`, now, now).Error; err != nil {

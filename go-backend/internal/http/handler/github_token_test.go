@@ -55,10 +55,18 @@ func fakePrivateGitHub(t *testing.T, token string) {
 	releaseAPIBase = srv.URL
 	ghMirrorDir = t.TempDir()
 	ghMirrorHTTP = &http.Client{Timeout: 10 * time.Second}
-	resetGithubCaches()
+	clearGithubCaches := func() {
+		releaseCacheMu.Lock()
+		releaseCache = map[string]releaseCacheEntry{}
+		releaseCacheMu.Unlock()
+		ghMirrorTagMu.Lock()
+		ghMirrorTags = map[string]ghMirrorTag{}
+		ghMirrorTagMu.Unlock()
+	}
+	clearGithubCaches()
 	t.Cleanup(func() {
 		ghMirrorBases, ghMirrorDir, ghMirrorHTTP, releaseAPIBase = oldBases, oldDir, oldHTTP, oldAPI
-		resetGithubCaches()
+		clearGithubCaches()
 	})
 }
 

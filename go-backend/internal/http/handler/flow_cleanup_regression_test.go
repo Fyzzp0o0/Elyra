@@ -165,6 +165,47 @@ func (a *cleanupAgent) addRuntime(t *testing.T, name string, nodeID int64, statu
 	return stored.ID
 }
 
+// applyFlowUploadForTest drives the live upload accounting pipeline the way
+// serveFlowUpload does: transactional commit, then enforcement. It replaces
+// the removed applyFlowUploadBatch wrapper in tests.
+func applyFlowUploadForTest(h *Handler, nodeID int64, batch flowUploadBatch, now time.Time) error {
+	err := h.repo.Transaction(func(tx *repo.Repository) error {
+		return (&Handler{repo: tx}).commitFlowUploadBatch(nodeID, &batch, now)
+	})
+	if err != nil {
+		return err
+	}
+	h.enforceFlowUploadBatch(nodeID, batch)
+	return nil
+}
+
+// processFlowForTest mirrors the removed processFlowItem convenience: validate
+// one item, build its batch, and drive the live commit + enforcement path.
+func processFlowForTest(h *Handler, nodeID int64, item flowItem) {
+	metas, err := h.repo.GetFlowUploadForwardMetas(collectFlowUploadForwardIDs([]flowItem{item}))
+	if err != nil {
+		return
+	}
+	if err := validateFlowUploadItems([]flowItem{item}); err != nil {
+		return
+	}
+	_ = applyFlowUploadForTest(h, nodeID, h.buildNodeFlowUploadBatch(nodeID, []flowItem{item}, metas), time.Now())
+}
+
+// cleanOrphanedForTest mirrors the removed cleanOrphanedServices wrapper:
+// resolve the forward service protection, then run the live cleanup.
+func cleanOrphanedForTest(h *Handler, nodeID int64, services []namedConfigItem) {
+	if h == nil || h.repo == nil || nodeID <= 0 {
+		return
+	}
+	protection, err := h.loadForwardServiceProtection(nodeID)
+	if err != nil {
+		// A failed ownership lookup must never authorize deletion.
+		return
+	}
+	h.cleanOrphanedServicesWithProtection(nodeID, services, protection)
+}
+
 func TestSharedForwardCleanupRegression(t *testing.T) {
 	for _, mode := range []string{"single", "batch", "config"} {
 		for _, runtimeName := range []string{"70_1_0", "70_1_0_tcp", "70_1_0_udp"} {
@@ -240,12 +281,12 @@ func runCleanupPath(h *Handler, mode string, names []string) {
 	switch mode {
 	case "single":
 		for _, item := range items {
-			h.processFlowItem(1, item)
+			processFlowForTest(h, 1, item)
 		}
 	case "batch":
-		h.applyFlowUploadBatch(1, h.buildNodeFlowUploadBatch(1, items, nil), time.Now())
+		_ = applyFlowUploadForTest(h, 1, h.buildNodeFlowUploadBatch(1, items, nil), time.Now())
 	case "config":
-		h.cleanOrphanedServices(1, services)
+		cleanOrphanedForTest(h, 1, services)
 	}
 }
 

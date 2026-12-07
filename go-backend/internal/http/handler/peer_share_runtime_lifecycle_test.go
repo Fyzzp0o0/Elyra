@@ -64,12 +64,30 @@ func roleRuntimeRequest(t *testing.T, h *Handler, body string, release bool) int
 	return result.Code
 }
 
+// activeRuntimeOccupiesPort reports whether the share still has an active
+// runtime on port, via the live listing used by runtime reconciliation.
+func activeRuntimeOccupiesPort(t *testing.T, agent *cleanupAgent, shareID int64, port int) bool {
+	t.Helper()
+	runtimes, err := agent.h.repo.ListActivePeerShareRuntimesByShareID(shareID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rt := range runtimes {
+		if rt.Port == port {
+			return true
+		}
+	}
+	return false
+}
+
 func TestPeerShareAppliedRuntimeRepairsEmptyAgent(t *testing.T) {
 	for _, role := range []string{"exit", "middle"} {
 		t.Run(role, func(t *testing.T) {
 			agent := newCleanupAgent(t)
 			roleRuntimeFixture(t, agent, role)
-			if !agent.h.redeployNodeRuntimeAfterUpgrade(1) {
+			sharedOK := agent.h.reconcileSharedNodeRuntime(1)
+			localOK := agent.h.redeployLocalNodeRuntime(1)
+			if !sharedOK || !localOK {
 				t.Fatal("reconnect reconciliation failed")
 			}
 			if got := len(agent.commandsOfType("UpdateService")); got != 1 {
@@ -117,15 +135,16 @@ func TestPeerShareReleaseOfflineKeepsPortAndReconnectDeletes(t *testing.T) {
 	if err != nil || stored.Status != 1 || stored.ReleasePending != 1 {
 		t.Fatalf("pending release lost: %+v err=%v", stored, err)
 	}
-	occupied, err := agent.h.repo.ExistsActivePeerShareRuntimeOnNodePort(1, 31000)
-	if err != nil || !occupied {
-		t.Fatalf("pending release freed occupied port: %t %v", occupied, err)
+	if !activeRuntimeOccupiesPort(t, agent, runtime.ShareID, 31000) {
+		t.Fatal("pending release freed occupied port")
 	}
 	if code := roleRuntimeRequest(t, agent.h, `{"reservationId":"role-reservation","role":"middle","targets":[{"host":"127.0.0.1","port":32000}]}`, false); code == 0 {
 		t.Fatal("pending release was revived by apply")
 	}
 	agent.h.wsServer = liveServer
-	if !agent.h.redeployNodeRuntimeAfterUpgrade(1) {
+	sharedOK := agent.h.reconcileSharedNodeRuntime(1)
+	localOK := agent.h.redeployLocalNodeRuntime(1)
+	if !sharedOK || !localOK {
 		t.Fatal("reconnect cleanup failed")
 	}
 	stored, err = agent.h.repo.GetPeerShareRuntimeByID(runtime.ID)
@@ -138,9 +157,8 @@ func TestPeerShareReleaseOfflineKeepsPortAndReconnectDeletes(t *testing.T) {
 	if len(agent.commandsOfType("UpdateService")) != 0 || len(agent.commandsOfType("UpdateChains")) != 0 {
 		t.Fatal("reconnect revived pending release")
 	}
-	occupied, err = agent.h.repo.ExistsActivePeerShareRuntimeOnNodePort(1, 31000)
-	if err != nil || occupied {
-		t.Fatalf("acknowledged release still occupies port: %t %v", occupied, err)
+	if activeRuntimeOccupiesPort(t, agent, runtime.ShareID, 31000) {
+		t.Fatal("acknowledged release still occupies port")
 	}
 }
 
@@ -204,7 +222,9 @@ func TestPeerShareUnacknowledgedApplyRecoversOrReleases(t *testing.T) {
 				}
 			}
 			agent.h.wsServer = liveServer
-			if !agent.h.redeployNodeRuntimeAfterUpgrade(1) {
+			sharedOK := agent.h.reconcileSharedNodeRuntime(1)
+			localOK := agent.h.redeployLocalNodeRuntime(1)
+			if !sharedOK || !localOK {
 				t.Fatal("reconnect failed")
 			}
 			stored, err = agent.h.repo.GetPeerShareRuntimeByID(runtime.ID)
@@ -245,12 +265,13 @@ func TestPeerShareDeleteOfflineRetainsDisabledShare(t *testing.T) {
 	if err != nil || share == nil || share.IsActive != 0 {
 		t.Fatalf("cleanup retry record lost or still accepts allocations: %+v %v", share, err)
 	}
-	occupied, err := agent.h.repo.ExistsActivePeerShareRuntimeOnNodePort(1, 31000)
-	if err != nil || !occupied {
+	if !activeRuntimeOccupiesPort(t, agent, runtime.ShareID, 31000) {
 		t.Fatal("offline share deletion released its port")
 	}
 	agent.h.wsServer = liveServer
-	if !agent.h.redeployNodeRuntimeAfterUpgrade(1) {
+	sharedOK := agent.h.reconcileSharedNodeRuntime(1)
+	localOK := agent.h.redeployLocalNodeRuntime(1)
+	if !sharedOK || !localOK {
 		t.Fatal("disabled share cleanup did not retry")
 	}
 	if len(agent.commandsOfType("DeleteService")) != 1 || len(agent.commandsOfType("UpdateService")) != 0 {
@@ -329,7 +350,9 @@ func TestPeerShareResourceFailureDoesNotBlockRoleOrLocalRecovery(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if agent.h.redeployNodeRuntimeAfterUpgrade(1) {
+	sharedOK := agent.h.reconcileSharedNodeRuntime(1)
+	localOK := agent.h.redeployLocalNodeRuntime(1)
+	if sharedOK && localOK {
 		t.Fatal("invalid shared resource was reported recovered")
 	}
 	if len(agent.commandsOfType("UpdateService")) != 1 {

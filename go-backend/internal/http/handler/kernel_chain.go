@@ -141,12 +141,6 @@ func (h *Handler) inboundSplit(row model.NodeInbound) ([]kernel.SplitRule, error
 	return rules, nil
 }
 
-// validateChain checks the outbound targets (chained outbound and 分流
-// targets) of an inbound about to be saved.
-func (h *Handler) validateChain(row model.NodeInbound, kernelType string) error {
-	return h.validateChainFor(row, kernelType, "")
-}
-
 // kernelCaps is what a kernel version can do, for config and chain checks.
 func kernelCaps(version string) kernel.RenderOptions {
 	modern := !versionBelow(version, 1, 14)

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/fxamacker/cbor/v2"
 	"go-backend/internal/auth"
@@ -75,8 +76,8 @@ func TestPasskeyRegistrationAndOwnership(t *testing.T) {
 	router, r := setupContractRouter(t, "passkey-test-secret")
 	seedLegacyUser(t, r, 9302, "passkey-alice", "alice-password")
 	seedLegacyUser(t, r, 9303, "passkey-bob", "bob-password")
-	aliceToken, _ := auth.GenerateToken(9302, "passkey-alice", 0, "passkey-test-secret")
-	bobToken, _ := auth.GenerateToken(9303, "passkey-bob", 0, "passkey-test-secret")
+	aliceToken, _ := auth.GenerateTokenAt(9302, "passkey-alice", 0, "passkey-test-secret", time.Now())
+	bobToken, _ := auth.GenerateTokenAt(9303, "passkey-bob", 0, "passkey-test-secret", time.Now())
 
 	if result := passkeyPost(t, router, "/api/v1/user/passkey/register/begin", "", map[string]string{"password": "alice-password"}); result.Code == 0 {
 		t.Fatal("unauthenticated registration was allowed")
@@ -150,7 +151,7 @@ func TestPasskeyDiscoverableLoginAndOwnership(t *testing.T) {
 	router, r := setupContractRouter(t, "passkey-test-secret")
 	seedLegacyUser(t, r, 9311, "discover-alice", "alice-password")
 	seedLegacyUser(t, r, 9312, "discover-bob", "bob-password")
-	aliceToken, _ := auth.GenerateToken(9311, "discover-alice", 0, "passkey-test-secret")
+	aliceToken, _ := auth.GenerateTokenAt(9311, "discover-alice", 0, "passkey-test-secret", time.Now())
 	privateKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)

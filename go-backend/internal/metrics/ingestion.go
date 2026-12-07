@@ -180,11 +180,3 @@ func (s *IngestionService) pruneMetricsAt(now time.Time) {
 		log.Printf("monitoring prune failed op=node_traffic err=%v", err)
 	}
 }
-
-func (s *IngestionService) GetLatestMetric(nodeID int64) (*model.NodeMetric, error) {
-	return s.repo.GetLatestNodeMetric(nodeID)
-}
-
-func (s *IngestionService) GetMetrics(nodeID int64, startMs, endMs int64) ([]model.NodeMetric, error) {
-	return s.repo.GetNodeMetrics(nodeID, startMs, endMs)
-}

@@ -260,7 +260,7 @@ func goldenInbounds(t *testing.T) []Inbound {
 }
 
 func TestRenderXrayGolden(t *testing.T) {
-	out, err := Render(TypeXray, goldenInbounds(t))
+	out, err := RenderWith(TypeXray, goldenInbounds(t), RenderOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,14 +273,14 @@ func TestRenderXrayGolden(t *testing.T) {
 	}
 	assertGolden(t, "xray.golden.json", out.Files[0].Content)
 
-	again, _ := Render(TypeXray, goldenInbounds(t))
+	again, _ := RenderWith(TypeXray, goldenInbounds(t), RenderOptions{})
 	if again.Hash != out.Hash {
 		t.Fatal("render must be deterministic")
 	}
 }
 
 func TestRenderEmptyXray(t *testing.T) {
-	out, err := Render(TypeXray, nil)
+	out, err := RenderWith(TypeXray, nil, RenderOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +376,7 @@ func TestRenderAcceptProxyProtocol(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	out, err := Render(TypeXray, ins)
+	out, err := RenderWith(TypeXray, ins, RenderOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -449,7 +449,7 @@ func phase3Inbounds(t *testing.T) []Inbound {
 }
 
 func TestRenderSingboxGolden(t *testing.T) {
-	out, err := Render(TypeSingbox, phase3Inbounds(t))
+	out, err := RenderWith(TypeSingbox, phase3Inbounds(t), RenderOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -474,7 +474,7 @@ func TestRenderSnell(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	out, err := Render(TypeSnell, ins)
+	out, err := RenderWith(TypeSnell, ins, RenderOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -490,7 +490,7 @@ func TestRenderSnell(t *testing.T) {
 	if ins[0].Network() != "tcp" || ins[1].Network() != "tcp" {
 		t.Fatal("snell v4 and shadowtls-fronted snell are tcp only")
 	}
-	idle, _ := Render(TypeSnell, nil)
+	idle, _ := RenderWith(TypeSnell, nil, RenderOptions{})
 	if !idle.Idle || len(idle.Processes) != 0 {
 		t.Fatal("snell without inbounds must be idle")
 	}
@@ -545,7 +545,7 @@ func TestSingboxACMEAndNaive(t *testing.T) {
 			t.Fatalf("inbound %d: %v", list[i].ID, err)
 		}
 	}
-	out, err := Render(TypeSingbox, list)
+	out, err := RenderWith(TypeSingbox, list, RenderOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -624,7 +624,7 @@ func TestRealityMinClientVer(t *testing.T) {
 	}
 	// Stored before the field existed: still rendered with the default.
 	in.Security.RealityMinClientVer = ""
-	out, err := Render(TypeXray, []Inbound{in})
+	out, err := RenderWith(TypeXray, []Inbound{in}, RenderOptions{})
 	if err != nil || !strings.Contains(out.Files[0].Content, `"minClientVer": "1.0.0"`) {
 		t.Fatalf("legacy inbound must get minClientVer: %v", err)
 	}

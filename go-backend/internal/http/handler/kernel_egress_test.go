@@ -41,7 +41,7 @@ func TestOutboundIPVersionAndChain(t *testing.T) {
 	exit := seedChainKernel(t, r, landing, kernel.TypeXray)
 	target := seedChainInbound(t, r, exit, "target", kernel.Inbound{Protocol: kernel.ProtocolShadowsocks, Port: 8388}, 0)
 	entry := seedChainInbound(t, r, box, "entry", kernel.Inbound{Protocol: kernel.ProtocolShadowsocks, Port: 8389, OutboundIPStrategy: kernel.OutboundIPv4Only}, target.ID)
-	if err := h.validateChain(*entry, kernel.TypeSingbox); err == nil || !strings.Contains(err.Error(), "IPv6") {
+	if err := h.validateChainFor(*entry, kernel.TypeSingbox, ""); err == nil || !strings.Contains(err.Error(), "IPv6") {
 		t.Fatalf("IPv6 next hop must fail before saving: %v", err)
 	}
 	if err := h.checkKernelVersionFits(box.ID, kernel.TypeSingbox, "1.11.15"); err == nil || !strings.Contains(err.Error(), "1.12") {
@@ -78,7 +78,7 @@ func TestIPv6OnlyChainValidation(t *testing.T) {
 		exit := seedChainKernel(t, r, landing, kernel.TypeXray)
 		target := seedChainInbound(t, r, exit, "target", kernel.Inbound{Protocol: kernel.ProtocolShadowsocks, Port: 8388}, 0)
 		entry := seedChainInbound(t, r, box, "entry", kernel.Inbound{Protocol: kernel.ProtocolShadowsocks, Port: 8389, OutboundIPStrategy: kernel.OutboundIPv6Only}, target.ID)
-		err := h.validateChain(*entry, kernel.TypeSingbox)
+		err := h.validateChainFor(*entry, kernel.TypeSingbox, "")
 		wantError := address == "192.0.2.2" || address == "::ffff:192.0.2.2"
 		if (err != nil) != wantError {
 			t.Fatalf("next hop %s: %v", address, err)

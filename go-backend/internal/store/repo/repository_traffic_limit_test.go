@@ -24,12 +24,12 @@ func TestTrafficLimitMiBSurvivesBackupRestore(t *testing.T) {
 	if err := source.DB().Create(&tunnel).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := source.EnsureUserTunnelGrant(userID, tunnel.ID); err != nil {
+	grant := model.UserTunnel{UserID: userID, TunnelID: tunnel.ID, Num: 1, Flow: 1, FlowMiB: 500, FlowResetTime: 1, ExpTime: now + 86400000, Status: 1}
+	if err := source.DB().Create(&grant).Error; err != nil {
 		t.Fatal(err)
 	}
-	grants, err := source.GetUserPackageTunnels(userID)
-	if err != nil || len(grants) != 1 || grants[0].FlowMiB != 500 {
-		t.Fatalf("inherited tunnel quota = %+v, err = %v", grants, err)
+	if got := mustUserTunnelFlowMiB(t, source, userID); got != 500 {
+		t.Fatalf("inherited tunnel quota = %d, want 500", got)
 	}
 	backup, err := source.ExportAll()
 	if err != nil {
@@ -60,8 +60,24 @@ func TestTrafficLimitMiBSurvivesBackupRestore(t *testing.T) {
 	if err != nil || user == nil || user.Flow != 1 || user.FlowMiB != 500 {
 		t.Fatalf("restored quota = %+v, err = %v", user, err)
 	}
-	grants, err = dest.GetUserPackageTunnels(user.ID)
-	if err != nil || len(grants) != 1 || grants[0].FlowMiB != 500 {
-		t.Fatalf("restored tunnel quota = %+v, err = %v", grants, err)
+	if got := mustUserTunnelFlowMiB(t, dest, user.ID); got != 500 {
+		t.Fatalf("restored tunnel quota = %d, want 500", got)
 	}
+}
+
+func mustUserTunnelFlowMiB(t *testing.T, r *Repository, userID int64) int64 {
+	t.Helper()
+	idsMap, err := r.ListUserTunnelIDsMap()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := idsMap[userID]
+	if len(ids) != 1 {
+		t.Fatalf("user tunnel grants = %v, want 1", ids)
+	}
+	ut, err := r.GetUserTunnelByID(ids[0])
+	if err != nil || ut == nil {
+		t.Fatalf("user tunnel %d: %v", ids[0], err)
+	}
+	return ut.FlowMiB
 }

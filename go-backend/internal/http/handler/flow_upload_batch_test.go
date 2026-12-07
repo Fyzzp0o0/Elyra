@@ -107,14 +107,18 @@ func TestApplyFlowUploadBatchRollsBackWhenFlowBatchFails(t *testing.T) {
 		t.Fatalf("create flow failure trigger: %v", err)
 	}
 
-	h := &Handler{repo: r}
-	h.applyFlowUploadBatch(1, flowUploadBatch{
+	batch := flowUploadBatch{
 		flowDeltas: []repo.FlowUploadCounterDelta{
 			{ForwardID: 20, UserID: 2, InFlow: 80, OutFlow: 120},
 			{ForwardID: 21, UserID: 2, InFlow: 30, OutFlow: 40},
 		},
 		peerShareForwardItems: map[string]flowItem{"20_2_10": {N: "20_2_10", U: 120, D: 80}},
-	}, now)
+	}
+	if err := r.Transaction(func(tx *repo.Repository) error {
+		return (&Handler{repo: tx}).commitFlowUploadBatch(1, &batch, now)
+	}); err == nil {
+		t.Fatal("expected the flow batch failure to abort the accounting transaction")
+	}
 
 	if got := mustQueryInt(t, r, `SELECT status FROM forward WHERE id = 20`); got != 1 {
 		t.Fatalf("expected no flow-policy side effect to pause forward after flow batch failure, got status=%d", got)

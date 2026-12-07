@@ -64,16 +64,6 @@ var systemManagedConfigKeys = map[string]struct{}{
 	"github_token": {},
 }
 
-func PolicyForConfig(name string) ConfigAccessPolicy {
-	if IsPublicConfigKey(name) {
-		return ConfigAccessPublic
-	}
-	if IsSensitiveConfigKey(name) {
-		return ConfigAccessSensitive
-	}
-	return ConfigAccessSensitive
-}
-
 func IsPublicConfigKey(name string) bool {
 	_, ok := publicConfigKeys[normalizeConfigKey(name)]
 	return ok

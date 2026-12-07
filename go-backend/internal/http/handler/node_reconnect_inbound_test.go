@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"go-backend/internal/store/model"
 )
@@ -41,8 +42,8 @@ func TestReconnectRefreshesBuiltInboundsAndClearsCachedPortFailure(t *testing.T)
 	if err := r.SaveNodeInbound(&disabled); err != nil {
 		t.Fatal(err)
 	}
-	h.reachProbes.replace(old, true)
-	h.nodeLatency.replace(map[int64]reachProbe{node: {CheckedAt: 123, Points: []latencyPoint{{Name: "电信", Error: "节点离线"}}}}, false)
+	h.reachProbes.replaceRound(old, true, time.Now().UnixNano())
+	h.nodeLatency.replaceRound(map[int64]reachProbe{node: {CheckedAt: 123, Points: []latencyPoint{{Name: "电信", Error: "节点离线"}}}}, false, time.Now().UnixNano())
 
 	oldDial := reachDial
 	t.Cleanup(func() { reachDial = oldDial })
@@ -97,7 +98,7 @@ func TestInboundReachOlderRoundCannotOverwriteNewerAndCancelKeepsCache(t *testin
 	if err := r.CreateNodeInbound(&row); err != nil {
 		t.Fatal(err)
 	}
-	h.reachProbes.replace(map[int64]reachProbe{row.ID: {OK: true, CheckedAt: 123}}, false)
+	h.reachProbes.replaceRound(map[int64]reachProbe{row.ID: {OK: true, CheckedAt: 123}}, false, time.Now().UnixNano())
 	oldDial := reachDial
 	t.Cleanup(func() { reachDial = oldDial })
 	started := make(chan struct{}, 2)
@@ -163,19 +164,19 @@ func TestInboundReachOlderRoundCannotOverwriteNewerAndCancelKeepsCache(t *testin
 func TestInboundRecoveryViewDoesNotGoBackToOlderNodeSampleTime(t *testing.T) {
 	h, _ := setupLatencyHandler(t, "")
 	row := model.NodeInbound{ID: 1, NodeID: 1, KernelID: 1}
-	h.nodeLatency.replace(map[int64]reachProbe{1: {OK: true, CheckedAt: 100, Points: []latencyPoint{{Name: "电信", OK: true, LatencyMs: 25}}}}, false)
-	h.reachProbes.replace(map[int64]reachProbe{1: {CheckedAt: 200, Error: "无法连接"}}, false)
+	h.nodeLatency.replaceRound(map[int64]reachProbe{1: {OK: true, CheckedAt: 100, Points: []latencyPoint{{Name: "电信", OK: true, LatencyMs: 25}}}}, false, time.Now().UnixNano())
+	h.reachProbes.replaceRound(map[int64]reachProbe{1: {CheckedAt: 200, Error: "无法连接"}}, false, time.Now().UnixNano())
 	if view := h.inboundProbeView(&row); view == nil || view.OK || view.CheckedAt != 200 {
 		t.Fatalf("initial port failure: %+v", view)
 	}
-	h.reachProbes.replace(map[int64]reachProbe{1: {OK: true, CheckedAt: 300}}, false)
+	h.reachProbes.replaceRound(map[int64]reachProbe{1: {OK: true, CheckedAt: 300}}, false, time.Now().UnixNano())
 	if view := h.inboundProbeView(&row); view == nil || !view.OK || view.CheckedAt != 300 || view.Points[0].LatencyMs != 25 {
 		t.Fatalf("recovered view would be rejected as older than the failure: %+v", view)
 	}
 	// A node sample collected while a port round was still running must not
 	// make the subsequent combined failure appear older than the shown view.
-	h.nodeLatency.replace(map[int64]reachProbe{1: {OK: true, CheckedAt: 400, Points: []latencyPoint{{Name: "电信", OK: true, LatencyMs: 20}}}}, false)
-	h.reachProbes.replace(map[int64]reachProbe{1: {CheckedAt: 350, Error: "无法连接"}}, false)
+	h.nodeLatency.replaceRound(map[int64]reachProbe{1: {OK: true, CheckedAt: 400, Points: []latencyPoint{{Name: "电信", OK: true, LatencyMs: 20}}}}, false, time.Now().UnixNano())
+	h.reachProbes.replaceRound(map[int64]reachProbe{1: {CheckedAt: 350, Error: "无法连接"}}, false, time.Now().UnixNano())
 	if view := h.inboundProbeView(&row); view == nil || view.OK || view.CheckedAt != 400 {
 		t.Fatalf("combined port failure: %+v", view)
 	}

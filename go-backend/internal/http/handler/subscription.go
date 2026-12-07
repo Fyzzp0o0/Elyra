@@ -330,31 +330,10 @@ func subDueReset(s *model.Subscription, now time.Time) bool {
 	return s.TrafficResetTime < lastResetAt(s.ResetDay, now).UnixMilli()
 }
 
-// applyUserCounters adds a node's per-user traffic to the subscriptions
-// and cuts off the ones that reached their limit right away.
-func (h *Handler) applyUserCounters(nodeID int64, epoch string, counters []agentUserCounter, now int64) {
-	samples := make([]repo.SubscriptionCounterSample, 0, len(counters))
-	for _, c := range counters {
-		samples = append(samples, repo.SubscriptionCounterSample{SubscriptionID: c.ID, Direction: c.Dir, Bytes: c.Bytes})
-	}
-	if err := h.repo.ApplySubscriptionCounterSamples(nodeID, epoch, samples, now); err != nil {
-		log.Printf("subscription traffic apply failed node_id=%d err=%v", nodeID, err)
-		return
-	}
-	h.syncSubscriptions(time.UnixMilli(now))
-}
-
 func isShare(s *model.Subscription) bool { return s.Kind == model.SubscriptionShare }
 
 func kernelUser(s *model.Subscription) kernel.User {
 	return kernel.User{ID: s.ID, UUID: s.UUID, Password: s.Password}
-}
-
-// activeUsersByInbound maps inbound ids to the share subscriptions whose
-// credentials the kernels must currently accept.
-func (h *Handler) activeUsersByInbound(now time.Time) map[int64][]kernel.User {
-	users, _ := h.activeUsersByInboundWithTracking(now)
-	return users
 }
 
 // activeUsersByInboundWithTracking also reports which inbounds serve at least

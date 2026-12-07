@@ -20,7 +20,7 @@ func TestFlowOwnershipSharedFlowDoesNotChargeLocalCollision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.h.applyFlowUploadBatch(1, a.h.buildNodeFlowUploadBatch(1, []flowItem{{N: "70_1_0_tcp", U: 120, D: 80}}, metas), time.Now())
+	_ = applyFlowUploadForTest(a.h, 1, a.h.buildNodeFlowUploadBatch(1, []flowItem{{N: "70_1_0_tcp", U: 120, D: 80}}, metas), time.Now())
 	var local model.Forward
 	if err := a.h.repo.DB().First(&local, 70).Error; err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func TestFlowOwnershipScopedServiceRequiresStoredNodeOwnership(t *testing.T) {
 	}
 	for _, nodeID := range []int64{2, 1} {
 		batch := a.h.buildNodeFlowUploadBatch(nodeID, []flowItem{{N: name, U: 120, D: 80}}, nil)
-		a.h.applyFlowUploadBatch(nodeID, batch, time.Now())
+		_ = applyFlowUploadForTest(a.h, nodeID, batch, time.Now())
 		share, err := a.h.repo.GetPeerShare(shareID)
 		if err != nil {
 			t.Fatal(err)
@@ -78,7 +78,7 @@ func TestFlowOwnershipRoleRuntimeRequiresReportingNode(t *testing.T) {
 	if err := a.h.repo.DB().Exec("UPDATE peer_share_runtime SET id = 17, role = 'exit'").Error; err != nil {
 		t.Fatal(err)
 	}
-	a.h.processFlowItem(2, flowItem{N: "fed_svc_17", U: 120, D: 80})
+	processFlowForTest(a.h, 2, flowItem{N: "fed_svc_17", U: 120, D: 80})
 	share, err := a.h.repo.GetPeerShare(shareID)
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +86,7 @@ func TestFlowOwnershipRoleRuntimeRequiresReportingNode(t *testing.T) {
 	if share.CurrentFlow != 0 {
 		t.Fatalf("wrong node charged role runtime: %d", share.CurrentFlow)
 	}
-	a.h.processFlowItem(1, flowItem{N: "fed_svc_17", U: 120, D: 80})
+	processFlowForTest(a.h, 1, flowItem{N: "fed_svc_17", U: 120, D: 80})
 	share, err = a.h.repo.GetPeerShare(shareID)
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +110,7 @@ func TestFlowOwnershipAmbiguousLegacyNameDoesNotDebitEitherOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	batch := a.h.buildNodeFlowUploadBatch(1, []flowItem{{N: "70_1_0_tcp", U: 120, D: 80}}, metas)
-	a.h.applyFlowUploadBatch(1, batch, time.Now())
+	_ = applyFlowUploadForTest(a.h, 1, batch, time.Now())
 	share, err := a.h.repo.GetPeerShare(shareID)
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +134,7 @@ func TestFlowOwnershipPreservesUnmigratedLegacyTransport(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	a.h.processFlowItem(1, flowItem{N: "70_1_0_udp", U: 120, D: 80})
+	processFlowForTest(a.h, 1, flowItem{N: "70_1_0_udp", U: 120, D: 80})
 	a.h.cleanNodeConfigs(1, `{"services":[{"name":"70_1_0_udp"}]}`)
 	a.probe(t)
 	if commands := a.commandsOfType("DeleteService"); len(commands) != 0 {
@@ -163,7 +163,7 @@ func TestFlowOwnershipLocalForwardRequiresReportingNode(t *testing.T) {
 	}
 	for _, nodeID := range []int64{1, 2} {
 		batch := a.h.buildNodeFlowUploadBatch(nodeID, []flowItem{{N: "70_1_0_tcp", U: 120, D: 80}}, metas)
-		a.h.applyFlowUploadBatch(nodeID, batch, time.Now())
+		_ = applyFlowUploadForTest(a.h, nodeID, batch, time.Now())
 		var forward model.Forward
 		if err := a.h.repo.DB().First(&forward, 70).Error; err != nil {
 			t.Fatal(err)
@@ -219,7 +219,7 @@ func TestFlowOwnershipDoesNotCrossNodes(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Node 2 has no shared runtime. It reports the same local numeric service name.
-	a.h.applyFlowUploadBatch(2, a.h.buildNodeFlowUploadBatch(2, []flowItem{{N: "70_1_0_tcp", U: 120, D: 80}}, nil), time.Now())
+	_ = applyFlowUploadForTest(a.h, 2, a.h.buildNodeFlowUploadBatch(2, []flowItem{{N: "70_1_0_tcp", U: 120, D: 80}}, nil), time.Now())
 	a.probe(t)
 	share, err = a.h.repo.GetPeerShare(shareID)
 	if err != nil {

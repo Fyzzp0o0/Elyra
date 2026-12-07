@@ -32,7 +32,7 @@ func TestXraySSSubscriptionUsers(t *testing.T) {
 	first := User{ID: 7, Password: "subscriber-one"}
 	second := User{ID: 8, Password: "subscriber-two"}
 	inbound.Users = []User{first, second, {ID: 9}, {ID: userMarkMax + 1, Password: "unmetered"}}
-	rendered, err := Render(TypeXray, []Inbound{inbound})
+	rendered, err := RenderWith(TypeXray, []Inbound{inbound}, RenderOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestXraySS2022SubscriptionUsers(t *testing.T) {
 				}
 			}
 			checkKey(inbound.Settings.Password)
-			rendered, err := Render(TypeXray, []Inbound{inbound})
+			rendered, err := RenderWith(TypeXray, []Inbound{inbound}, RenderOptions{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -144,7 +144,7 @@ func TestRenderUsers(t *testing.T) {
 	ss := Inbound{ID: 2, Protocol: ProtocolShadowsocks, Port: 8388,
 		Settings: Settings{Method: "2022-blake3-aes-128-gcm", Password: "c2VydmVyc2VydmVyc2VydmVy"}, Users: users}
 
-	r, err := Render(TypeXray, []Inbound{vless, ss})
+	r, err := RenderWith(TypeXray, []Inbound{vless, ss}, RenderOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestRenderUsers(t *testing.T) {
 		Security: Security{Type: SecurityTLS, SNI: "a.example.com", CertPEM: "c", KeyPEM: "k"}, Users: users}
 	naive := Inbound{ID: 4, Protocol: ProtocolNaive, Port: 444, Settings: Settings{Username: "me", Password: "owner"},
 		Security: Security{Type: SecurityTLS, SNI: "a.example.com", CertPEM: "c", KeyPEM: "k"}, Users: users}
-	r, err = Render(TypeSingbox, []Inbound{hy2, naive})
+	r, err = RenderWith(TypeSingbox, []Inbound{hy2, naive}, RenderOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestRenderUsers(t *testing.T) {
 
 	// Removing the user changes the config, so the panel re-applies it.
 	hy2.Users = nil
-	r2, _ := Render(TypeSingbox, []Inbound{hy2, naive})
+	r2, _ := RenderWith(TypeSingbox, []Inbound{hy2, naive}, RenderOptions{})
 	if r2.Hash == r.Hash {
 		t.Fatal("hash must change with the user list")
 	}
@@ -200,7 +200,7 @@ func TestRenderUserMarks(t *testing.T) {
 	vless := Inbound{ID: 1, Protocol: ProtocolVLESS, Port: 443,
 		Settings: Settings{UUID: "00000000-0000-4000-8000-000000000000"}, Users: users}
 
-	r, err := Render(TypeXray, []Inbound{vless})
+	r, err := RenderWith(TypeXray, []Inbound{vless}, RenderOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func TestRenderUserMarks(t *testing.T) {
 		t.Fatalf("xray must route the user through its marked outbound (%v):\n%s", r.UserMarks, cfg)
 	}
 
-	r, err = Render(TypeSingbox, []Inbound{vless})
+	r, err = RenderWith(TypeSingbox, []Inbound{vless}, RenderOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,11 +221,11 @@ func TestRenderUserMarks(t *testing.T) {
 	}
 
 	vless.Users = nil
-	if r, _ := Render(TypeXray, []Inbound{vless}); len(r.UserMarks) != 0 || strings.Contains(r.Files[0].Content, "routing") {
+	if r, _ := RenderWith(TypeXray, []Inbound{vless}, RenderOptions{}); len(r.UserMarks) != 0 || strings.Contains(r.Files[0].Content, "routing") {
 		t.Fatal("no users, nothing to mark")
 	}
-	if UserMark(70000) != 0 || UserFromMark(UserMark(12)) != 12 || UserFromMark(0x12345678) != 0 {
-		t.Fatal("mark round trip")
+	if UserMark(70000) != 0 {
+		t.Fatal("ids above the mark range are not counted")
 	}
 }
 

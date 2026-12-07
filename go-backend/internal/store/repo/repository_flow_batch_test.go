@@ -71,7 +71,7 @@ func TestGetFlowUploadForwardMetasAndApplyFlowUploadDeltasBatch(t *testing.T) {
 		t.Fatalf("did not expect meta for missing forward 99")
 	}
 
-	err = r.ApplyFlowUploadDeltasBatch([]FlowUploadCounterDelta{{ForwardID: 20, UserID: 2, UserTunnelID: 10, InFlow: 480, OutFlow: 660}})
+	err = r.ApplyFlowUploadDeltasBatchAt([]FlowUploadCounterDelta{{ForwardID: 20, UserID: 2, UserTunnelID: 10, InFlow: 480, OutFlow: 660}}, time.Now())
 	if err != nil {
 		t.Fatalf("apply flow batch: %v", err)
 	}

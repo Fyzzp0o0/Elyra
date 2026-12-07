@@ -364,22 +364,6 @@ func controlForwardServiceCommand(bases []string, commandType string, send func(
 	return false, lastNotFoundErr, nil
 }
 
-func deleteForwardServiceCandidates(bases []string, send func(name string) error) error {
-	for _, base := range bases {
-		for _, name := range append([]string{base + "_tcp", base + "_udp", base}, []string{}...) {
-			err := send(name)
-			if err == nil {
-				continue
-			}
-			if isNotFoundError(err) {
-				continue
-			}
-			return err
-		}
-	}
-	return nil
-}
-
 func shouldSelfHealForwardServiceControl(commandType string) bool {
 	cmd := strings.ToLower(strings.TrimSpace(commandType))
 	return cmd == "pauseservice" || cmd == "resumeservice"
@@ -421,14 +405,6 @@ func buildForwardServiceBaseCandidates(forwardID, userID, preferredUserTunnelID 
 	return bases
 }
 
-func buildForwardControlServiceNames(base, commandType string) []string {
-	names := []string{base + "_tcp", base + "_udp"}
-	if strings.EqualFold(strings.TrimSpace(commandType), "DeleteService") {
-		return append([]string{base}, names...)
-	}
-	return names
-}
-
 func shouldTryLegacySingleService(commandType string) bool {
 	cmd := strings.ToLower(strings.TrimSpace(commandType))
 	return cmd == "pauseservice" || cmd == "resumeservice"
@@ -452,17 +428,6 @@ func isAlreadyExistsMessage(message string) bool {
 	}
 	compact := compactErrorMessage(msg)
 	return strings.Contains(msg, "already exists") || strings.Contains(msg, "已存在") || strings.Contains(compact, "alreadyexists")
-}
-
-func isBindAddressInUseError(err error) bool {
-	if err == nil {
-		return false
-	}
-	msg := strings.ToLower(strings.TrimSpace(err.Error()))
-	if msg == "" {
-		return false
-	}
-	return isAddressAlreadyInUseMessage(msg) || strings.Contains(msg, "cannot assign requested address")
 }
 
 func isAddressAlreadyInUseError(err error) bool {

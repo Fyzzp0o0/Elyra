@@ -194,14 +194,6 @@ func UserMark(id int64) int64 {
 	return userMarkBase | id
 }
 
-// UserFromMark is the inverse of UserMark (0 for other marks).
-func UserFromMark(mark int64) int64 {
-	if mark&^userMarkMax != userMarkBase {
-		return 0
-	}
-	return mark & userMarkMax
-}
-
 // markedUsers returns the ids of the counted users, sorted.
 func markedUsers(inbounds []Inbound) []int64 {
 	seen := map[int64]bool{}

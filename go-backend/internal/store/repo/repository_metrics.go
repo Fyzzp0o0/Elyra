@@ -12,13 +12,6 @@ import (
 	"go-backend/internal/store/model"
 )
 
-func (r *Repository) InsertNodeMetric(m *model.NodeMetric) error {
-	if r == nil || r.db == nil {
-		return nil
-	}
-	return r.db.Create(m).Error
-}
-
 func (r *Repository) InsertNodeMetricBatch(metrics []*model.NodeMetric) error {
 	if r == nil || r.db == nil || len(metrics) == 0 {
 		return nil
@@ -110,20 +103,6 @@ func (r *Repository) PruneNodeMetrics(olderThanMs int64) error {
 	return r.db.Where("timestamp < ?", olderThanMs).Delete(&model.NodeMetric{}).Error
 }
 
-func (r *Repository) InsertTunnelMetric(m *model.TunnelMetric) error {
-	if r == nil || r.db == nil {
-		return nil
-	}
-	return r.db.Create(m).Error
-}
-
-func (r *Repository) InsertTunnelMetricBatch(metrics []*model.TunnelMetric) error {
-	if r == nil || r.db == nil || len(metrics) == 0 {
-		return nil
-	}
-	return r.db.CreateInBatches(metrics, 100).Error
-}
-
 // UpsertTunnelMetricBuckets adds the provided metric deltas into per-minute buckets.
 // Requires a unique index on (tunnel_id, node_id, timestamp) for safe upserts.
 func (r *Repository) UpsertTunnelMetricBuckets(metrics []*model.TunnelMetric) error {
@@ -184,23 +163,6 @@ func (r *Repository) UpsertTunnelMetricBuckets(metrics []*model.TunnelMetric) er
 			// avg_latency_ms is not additive; keep the existing bucket value.
 		}),
 	}).CreateInBatches(rows, 100).Error
-}
-
-func (r *Repository) GetTunnelMetrics(tunnelID int64, startMs, endMs int64) ([]model.TunnelMetric, error) {
-	if r == nil || r.db == nil {
-		return nil, nil
-	}
-	var metrics []model.TunnelMetric
-	err := r.db.Where("tunnel_id = ? AND timestamp >= ? AND timestamp <= ?", tunnelID, startMs, endMs).
-		Order("timestamp DESC").
-		Limit(5000).
-		Find(&metrics).Error
-	if len(metrics) > 1 {
-		for i, j := 0, len(metrics)-1; i < j; i, j = i+1, j-1 {
-			metrics[i], metrics[j] = metrics[j], metrics[i]
-		}
-	}
-	return metrics, err
 }
 
 // GetTunnelMetricsAggregated returns tunnel-level aggregated series (one point per timestamp).
@@ -448,11 +410,6 @@ func (r *Repository) AddNodeTraffic(rows []model.NodeTraffic) error {
 			"out_bytes":      gorm.Expr("node_traffic.out_bytes + excluded.out_bytes"),
 		}),
 	}).Create(&rows).Error
-}
-
-// NodeTrafficSince sums each node's traffic from fromMs on.
-func (r *Repository) NodeTrafficSince(fromMs int64) (map[int64][2]int64, error) {
-	return r.NodeTrafficSinceForNodes(fromMs, nil)
 }
 
 // NodeTrafficSinceForNodes sums traffic from fromMs on, optionally scoped to nodeIDs.

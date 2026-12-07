@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"go-backend/internal/auth"
 	"go-backend/internal/http/middleware"
@@ -47,7 +48,7 @@ func TestJWTMiddlewareContracts(t *testing.T) {
 	})
 
 	t.Run("valid token reaches next", func(t *testing.T) {
-		token, err := auth.GenerateToken(1, "admin_user", 0, secret)
+		token, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 		if err != nil {
 			t.Fatalf("generate token: %v", err)
 		}
@@ -59,7 +60,7 @@ func TestJWTMiddlewareContracts(t *testing.T) {
 	})
 
 	t.Run("non-admin token is refused on admin endpoints", func(t *testing.T) {
-		token, err := auth.GenerateToken(2, "normal_user", 1, secret)
+		token, err := auth.GenerateTokenAt(2, "normal_user", 1, secret, time.Now())
 		if err != nil {
 			t.Fatalf("generate token: %v", err)
 		}

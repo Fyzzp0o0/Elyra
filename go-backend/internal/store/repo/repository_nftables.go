@@ -107,62 +107,6 @@ func (r *Repository) DeleteNodeSSHConfig(nodeID int64) error {
 	return r.db.Where("node_id = ?", nodeID).Delete(&model.NodeSSHConfig{}).Error
 }
 
-func (r *Repository) UpsertNftRuleBinding(input NftRuleBindingInput, now int64) error {
-	if r == nil || r.db == nil {
-		return errors.New("repository not initialized")
-	}
-	row := model.NftRuleBinding{
-		ForwardID:   input.ForwardID,
-		NodeID:      input.NodeID,
-		InPort:      input.InPort,
-		Protocols:   defaultString(strings.TrimSpace(input.Protocols), "tcp,udp"),
-		TargetAddr:  strings.TrimSpace(input.TargetAddr),
-		BindIP:      strings.TrimSpace(input.BindIP),
-		RuleHash:    strings.TrimSpace(input.RuleHash),
-		Status:      defaultString(strings.TrimSpace(input.Status), "pending"),
-		LastError:   strings.TrimSpace(input.LastError),
-		AppliedTime: now,
-		CreatedTime: now,
-		UpdatedTime: now,
-	}
-	return r.db.Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "forward_id"}, {Name: "node_id"}},
-		DoUpdates: clause.Assignments(map[string]interface{}{
-			"in_port":      row.InPort,
-			"protocols":    row.Protocols,
-			"target_addr":  row.TargetAddr,
-			"bind_ip":      row.BindIP,
-			"rule_hash":    row.RuleHash,
-			"status":       row.Status,
-			"last_error":   row.LastError,
-			"applied_time": row.AppliedTime,
-			"updated_time": row.UpdatedTime,
-		}),
-	}).Create(&row).Error
-}
-
-func (r *Repository) MarkNftRuleBindingError(forwardID, nodeID int64, message string, now int64) error {
-	if r == nil || r.db == nil {
-		return errors.New("repository not initialized")
-	}
-	return r.db.Model(&model.NftRuleBinding{}).
-		Where("forward_id = ? AND node_id = ?", forwardID, nodeID).
-		Updates(map[string]interface{}{
-			"status":       "error",
-			"last_error":   strings.TrimSpace(message),
-			"updated_time": now,
-		}).Error
-}
-
-func (r *Repository) ListNftRuleBindingsByNode(nodeID int64) ([]model.NftRuleBinding, error) {
-	if r == nil || r.db == nil {
-		return nil, errors.New("repository not initialized")
-	}
-	var rows []model.NftRuleBinding
-	err := r.db.Where("node_id = ?", nodeID).Order("forward_id ASC").Find(&rows).Error
-	return rows, err
-}
-
 func (r *Repository) DeleteNftRuleBindingsByForward(forwardID int64) error {
 	if r == nil || r.db == nil {
 		return errors.New("repository not initialized")
@@ -189,13 +133,6 @@ func (r *Repository) GetNodeForwardModeTx(tx *gorm.DB, nodeID int64) (string, er
 		return "", normalizeNotFoundErr(err)
 	}
 	return defaultNodeForwardMode(row.ForwardMode.String), nil
-}
-
-func defaultString(value, fallback string) string {
-	if strings.TrimSpace(value) == "" {
-		return fallback
-	}
-	return value
 }
 
 func normalizeForwardProxyProtocol(legacy, receive, send int) (int, int) {

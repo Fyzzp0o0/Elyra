@@ -312,7 +312,7 @@ func TestUpdatePasswordStoresStrongHash(t *testing.T) {
 	router, r := setupContractRouter(t, "contract-jwt-secret")
 	seedLegacyUser(t, r, 9104, "legacy-self-user", "legacy-self-pass")
 	startedAt := time.Now().UnixMilli()
-	token, err := auth.GenerateToken(9104, "legacy-self-user", 0, "contract-jwt-secret")
+	token, err := auth.GenerateTokenAt(9104, "legacy-self-user", 0, "contract-jwt-secret", time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}
@@ -336,7 +336,7 @@ func TestMultiUserAndLimitRoutesRemoved(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, _ := setupContractRouter(t, secret)
 
-	token, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	token, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}
@@ -363,11 +363,11 @@ func TestBackupExportImportRestoreContracts(t *testing.T) {
 	router, r := setupContractRouter(t, secret)
 	seedContractUser(t, r, 2, "normal_user", 1, 1)
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
-	userToken, err := auth.GenerateToken(2, "normal_user", 1, secret)
+	userToken, err := auth.GenerateTokenAt(2, "normal_user", 1, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate user token: %v", err)
 	}
@@ -693,7 +693,7 @@ func TestBackupConfigFilteringContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}

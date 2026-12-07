@@ -78,11 +78,6 @@ func rollMonthlyFlowTx(tx *gorm.DB, table string, ids []int64, now time.Time) ([
 	return resetIDs, nil
 }
 
-func (r *Repository) RollMonthlyFlows(now time.Time) error {
-	_, err := r.RollMonthlyFlowsWithResetUsers(now)
-	return err
-}
-
 func (r *Repository) RollMonthlyFlowsWithResetUsers(now time.Time) ([]int64, error) {
 	var resetUsers []int64
 	err := r.db.Transaction(func(tx *gorm.DB) error {

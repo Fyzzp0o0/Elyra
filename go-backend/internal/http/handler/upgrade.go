@@ -549,19 +549,6 @@ func (h *Handler) markNodePendingUpgradeRedeploy(nodeID int64) {
 	h.upgradeMu.Unlock()
 }
 
-func (h *Handler) consumeNodePendingUpgradeRedeploy(nodeID int64) bool {
-	if h == nil || nodeID <= 0 {
-		return false
-	}
-	h.upgradeMu.Lock()
-	_, ok := h.pendingUpgradeRedeploy[nodeID]
-	if ok {
-		delete(h.pendingUpgradeRedeploy, nodeID)
-	}
-	h.upgradeMu.Unlock()
-	return ok
-}
-
 func (h *Handler) onNodeOnline(nodeID int64) {
 	if h == nil || h.repo == nil || h.wsServer == nil {
 		return
@@ -738,12 +725,6 @@ func (h *Handler) finishNodeOnlineRedeploy(nodeID int64) {
 	h.upgradeMu.Lock()
 	delete(h.nodeOnlineRedeploying, nodeID)
 	h.upgradeMu.Unlock()
-}
-
-func (h *Handler) redeployNodeRuntimeAfterUpgrade(nodeID int64) bool {
-	sharedOK := h.reconcileSharedNodeRuntime(nodeID)
-	localOK := h.redeployLocalNodeRuntime(nodeID)
-	return sharedOK && localOK
 }
 
 func (h *Handler) reconcileSharedNodeRuntime(nodeID int64) bool {

@@ -29,7 +29,7 @@ func TestFederationDualPanelRemoteDiagnosisContract(t *testing.T) {
 	consumerSecret := "consumer-contract-jwt"
 	consumerRouter, consumerRepo := setupContractRouter(t, consumerSecret)
 
-	consumerAdminToken, err := auth.GenerateToken(1, "consumer-admin", 0, consumerSecret)
+	consumerAdminToken, err := auth.GenerateTokenAt(1, "consumer-admin", 0, consumerSecret, time.Now())
 	if err != nil {
 		t.Fatalf("generate consumer admin token: %v", err)
 	}
@@ -170,7 +170,7 @@ func TestFederationDualPanelRemoteEntryRuntimeContract(t *testing.T) {
 	consumerSecret := "consumer-contract-jwt"
 	consumerRouter, consumerRepo := setupContractRouter(t, consumerSecret)
 
-	consumerAdminToken, err := auth.GenerateToken(1, "consumer-admin", 0, consumerSecret)
+	consumerAdminToken, err := auth.GenerateTokenAt(1, "consumer-admin", 0, consumerSecret, time.Now())
 	if err != nil {
 		t.Fatalf("generate consumer admin token: %v", err)
 	}

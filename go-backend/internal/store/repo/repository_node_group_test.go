@@ -37,9 +37,18 @@ func TestLegacySubscriptionBecomesItsOwnNodeGroup(t *testing.T) {
 	if len(ids) != 1 {
 		t.Fatalf("one group of its own: %q", s.GroupIDs)
 	}
-	g, err := r.GetNodeGroup(ids[0])
-	if err != nil || g == nil {
+	groups, err := r.ListNodeGroups()
+	if err != nil {
 		t.Fatal(err)
+	}
+	var g *model.NodeGroup
+	for i := range groups {
+		if groups[i].ID == ids[0] {
+			g = &groups[i]
+		}
+	}
+	if g == nil {
+		t.Fatalf("group %d not found", ids[0])
 	}
 	if g.Name != "旧订阅" || g.SourceAll != 0 || g.InboundIDs != "11,12" || g.SourceIDs != "5,7" {
 		t.Fatalf("group sources (the chain's source joins once): %+v", g)

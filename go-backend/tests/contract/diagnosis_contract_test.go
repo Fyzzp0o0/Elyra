@@ -77,11 +77,11 @@ func TestDiagnosisChainCoverageContracts(t *testing.T) {
 	}
 	forwardID := mustLastInsertID(t, r, "chain-forward")
 
-	userToken, err := auth.GenerateToken(2, "normal_user", 0, secret)
+	userToken, err := auth.GenerateTokenAt(2, "normal_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate user token: %v", err)
 	}
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
@@ -251,7 +251,7 @@ func TestForwardDiagnosisRespectsTunnelIPPreferenceContract(t *testing.T) {
 	}
 	forwardID := mustLastInsertID(t, r, "ip-pref-forward")
 
-	userToken, err := auth.GenerateToken(2, "normal_user", 0, secret)
+	userToken, err := auth.GenerateTokenAt(2, "normal_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate user token: %v", err)
 	}
@@ -410,7 +410,7 @@ func TestDiagnosisUsesFederationRuntimeForRemoteNodes(t *testing.T) {
 		t.Fatalf("insert exit chain: %v", err)
 	}
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
@@ -509,7 +509,7 @@ func TestTunnelDiagnosisUsesConfiguredConnectIPContract(t *testing.T) {
 		t.Fatalf("insert exit chain: %v", err)
 	}
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}

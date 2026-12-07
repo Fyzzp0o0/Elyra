@@ -33,7 +33,7 @@ rules:
 func TestSubscriptionTemplateContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	post := func(path, body string) response.R { return kernelContractPost(t, router, admin, path, body) }
 	allGroup := jsonInt64(saveNodeGroup(t, router, admin, `{"name":"全部","sourceAll":true}`))
 
@@ -153,7 +153,7 @@ func TestSubscriptionTemplateContract(t *testing.T) {
 func TestSubscriptionTemplateStashShadowrocketContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, _ := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	post := func(path, body string) response.R { return kernelContractPost(t, router, admin, path, body) }
 	allGroup := jsonInt64(saveNodeGroup(t, router, admin, `{"name":"全部","sourceAll":true}`))
 

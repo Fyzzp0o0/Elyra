@@ -25,8 +25,12 @@ func TestConfigPolicy(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := PolicyForConfig(tt.key); got != tt.want {
-				t.Fatalf("PolicyForConfig(%q) = %v, want %v", tt.key, got, tt.want)
+			want := ConfigAccessSensitive
+			if IsPublicConfigKey(tt.key) {
+				want = ConfigAccessPublic
+			}
+			if want != tt.want {
+				t.Fatalf("config policy for %q = %v, want %v", tt.key, want, tt.want)
 			}
 		})
 	}

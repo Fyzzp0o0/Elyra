@@ -110,7 +110,7 @@ func TestMieruNormalizeAndRegenerate(t *testing.T) {
 }
 
 func TestMieruRender(t *testing.T) {
-	idle, err := Render(TypeMieru, nil)
+	idle, err := RenderWith(TypeMieru, nil, RenderOptions{})
 	if err != nil {
 		t.Fatalf("render empty: %v", err)
 	}
@@ -151,7 +151,7 @@ func TestMieruRender(t *testing.T) {
 		}
 	}
 
-	rendered, err := Render(TypeMieru, []Inbound{in1, in2})
+	rendered, err := RenderWith(TypeMieru, []Inbound{in1, in2}, RenderOptions{})
 	if err != nil {
 		t.Fatalf("render mieru: %v", err)
 	}
@@ -214,12 +214,12 @@ func TestMieruRender(t *testing.T) {
 	// Chain and split must be rejected on render.
 	badChain := in1
 	badChain.Via = &Endpoint{Host: "1.2.3.4", Port: 443}
-	if _, err := Render(TypeMieru, []Inbound{badChain}); err == nil {
+	if _, err := RenderWith(TypeMieru, []Inbound{badChain}, RenderOptions{}); err == nil {
 		t.Fatal("render must reject Via on Mieru")
 	}
 	badSplit := in1
 	badSplit.Split = []SplitRule{{Action: SplitBlock, Domains: []string{"example.com"}}}
-	if _, err := Render(TypeMieru, []Inbound{badSplit}); err == nil {
+	if _, err := RenderWith(TypeMieru, []Inbound{badSplit}, RenderOptions{}); err == nil {
 		t.Fatal("render must reject Split on Mieru")
 	}
 }
@@ -337,11 +337,11 @@ func TestMieruShareAndSubscriptions(t *testing.T) {
 	}
 
 	// Chain checks reject Mieru as source and as target.
-	if err := CheckChain(TypeMieru, Endpoint{Host: "1.2.3.4", Port: 443}); err == nil {
+	if err := CheckChainWith(TypeMieru, Endpoint{Host: "1.2.3.4", Port: 443}, RenderOptions{}); err == nil {
 		t.Fatal("Mieru kernel must reject chaining out")
 	}
 	for _, kt := range []string{TypeXray, TypeSingbox} {
-		if err := CheckChain(kt, epTCP); err == nil {
+		if err := CheckChainWith(kt, epTCP, RenderOptions{}); err == nil {
 			t.Fatalf("%s must reject Mieru as chain target", kt)
 		}
 	}

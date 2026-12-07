@@ -89,7 +89,7 @@ func (f *fakeGist) revision(i int) string {
 func TestGistBackupContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	post := func(path, body string) map[string]interface{} {
 		t.Helper()
 		out := kernelContractPost(t, router, admin, path, body)
@@ -183,13 +183,13 @@ func TestGistBackupContract(t *testing.T) {
 	}
 	// Restoring users signs the admin out, as importing a file does.
 	time.Sleep(1100 * time.Millisecond)
-	admin, _ = auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, _ = auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	// The plain version restores without a password.
 	if res := post("/api/v1/backup/gist/restore", `{"version":"v1"}`); res["error"] != nil {
 		t.Fatalf("plain restore: %v", res)
 	}
 	time.Sleep(1100 * time.Millisecond)
-	admin, _ = auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, _ = auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	// Restoring keeps the current Gist settings.
 	if st := post("/api/v1/backup/gist/status", `{}`); st["configured"] != true || st["encrypted"] != true {
 		t.Fatalf("settings kept after restore: %v", st)

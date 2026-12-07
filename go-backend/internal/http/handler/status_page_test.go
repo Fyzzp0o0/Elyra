@@ -169,20 +169,20 @@ func TestPublicStatusMethodsAndCache(t *testing.T) {
 	}
 
 	now := time.Now()
-	if _, err := h.statusPageResponse(now); err != nil {
+	if _, err := h.statusPageBody(now); err != nil {
 		t.Fatal(err)
 	}
 	// Turning the page on is seen once the cached answer is old, not before.
 	if err := r.UpsertConfig(statusPageEnabledKey, "true", now.UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
-	raw, _ := h.statusPageResponse(now.Add(time.Second))
-	if !strings.Contains(string(raw), `"code":404`) {
-		t.Fatalf("cached answer not reused: %s", raw)
+	body, _ := h.statusPageBody(now.Add(time.Second))
+	if !strings.Contains(string(body.raw), `"code":404`) {
+		t.Fatalf("cached answer not reused: %s", body.raw)
 	}
-	raw, _ = h.statusPageResponse(now.Add(statusCacheMaxAge + time.Second))
-	if !strings.Contains(string(raw), `"code":0`) {
-		t.Fatalf("answer not rebuilt: %s", raw)
+	body, _ = h.statusPageBody(now.Add(statusCacheMaxAge + time.Second))
+	if !strings.Contains(string(body.raw), `"code":0`) {
+		t.Fatalf("answer not rebuilt: %s", body.raw)
 	}
 
 	w = httptest.NewRecorder()

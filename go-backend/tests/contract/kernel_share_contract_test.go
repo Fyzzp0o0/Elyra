@@ -78,7 +78,7 @@ func getSub(t *testing.T, router http.Handler, path, ua string) *httptest.Respon
 func TestInboundShareAndSubscriptionContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	landing := seedKernelNode(t, r, "东京落地")
 	relayNode := seedKernelNode(t, r, "香港中转")
 	if err := r.DB().Exec(`UPDATE node SET server_ip = '198.51.100.7' WHERE id = ?`, relayNode).Error; err != nil {
@@ -116,7 +116,7 @@ func TestInboundShareAndSubscriptionContract(t *testing.T) {
 
 	t.Run("token is not readable through config endpoints by users", func(t *testing.T) {
 		seedContractUser(t, r, 2, "normal_user", 1, 1)
-		userToken, _ := auth.GenerateToken(2, "normal_user", 1, secret)
+		userToken, _ := auth.GenerateTokenAt(2, "normal_user", 1, secret, time.Now())
 		out := kernelContractPost(t, router, userToken, "/api/v1/config/get", `{"name":"node_sub_token"}`)
 		if out.Code == 0 {
 			t.Fatalf("subscription token leaked: %+v", out)
@@ -276,7 +276,7 @@ func TestInboundShareAndSubscriptionContract(t *testing.T) {
 func TestInboundRelayValidationContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	landing := seedKernelNode(t, r, "landing")
 	relayNode := seedKernelNode(t, r, "relay")
 	other := seedKernelNode(t, r, "other")
@@ -313,7 +313,7 @@ func TestInboundRelayValidationContract(t *testing.T) {
 func TestInboundProxyProtocolAndWhitelistContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	landing := seedKernelNode(t, r, "landing")
 	relayNode := seedKernelNode(t, r, "relay")
 	inboundID := seedInboundOnNode(t, router, r, admin, landing,
@@ -362,7 +362,7 @@ func TestInboundProxyProtocolAndWhitelistContract(t *testing.T) {
 func TestPhase3KernelsContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	nodeID := seedKernelNode(t, r, "landing")
 
 	// Offline node: kernels are registered, versions resolved.
@@ -499,7 +499,7 @@ func TestPhase3KernelsContract(t *testing.T) {
 func TestACMEAndNaiveContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	nodeID := seedKernelNode(t, r, "landing")
 	oldNode := seedKernelNode(t, r, "old")
 	n, o := jsonInt64(nodeID), jsonInt64(oldNode)
@@ -553,7 +553,7 @@ func TestACMEAndNaiveContract(t *testing.T) {
 func TestMieruInboundAndSubscriptionContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	nodeID := seedKernelNode(t, r, "tokyo")
 	n := jsonInt64(nodeID)
 

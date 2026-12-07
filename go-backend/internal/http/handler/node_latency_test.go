@@ -159,9 +159,9 @@ func TestLatencyPointPreservesFailureReason(t *testing.T) {
 
 func TestInboundProbeViewUsesNodeLatency(t *testing.T) {
 	h, _ := setupLatencyHandler(t, "")
-	h.nodeLatency.replace(map[int64]reachProbe{
+	h.nodeLatency.replaceRound(map[int64]reachProbe{
 		5: latencyProbe([]latencyPoint{{Name: "电信", Error: "超时"}}, 1),
-	}, true)
+	}, true, time.Now().UnixNano())
 	built := &model.NodeInbound{ID: 1, NodeID: 5, KernelID: 9}
 
 	// No panel check yet: the node's points, reachable.
@@ -171,20 +171,20 @@ func TestInboundProbeViewUsesNodeLatency(t *testing.T) {
 	}
 
 	// A port the panel found down wins over the node's points.
-	h.reachProbes.replace(map[int64]reachProbe{1: {Error: "连接超时", CheckedAt: 2}}, true)
+	h.reachProbes.replaceRound(map[int64]reachProbe{1: {Error: "连接超时", CheckedAt: 2}}, true, time.Now().UnixNano())
 	if v := h.inboundProbeView(built); v == nil || v.OK || v.Error != "连接超时" || len(v.Points) != 0 {
 		t.Fatalf("down port view = %+v", v)
 	}
 
 	// Skipped panel checks (UDP, whitelist) still show the node's points.
-	h.reachProbes.replace(map[int64]reachProbe{1: {Skipped: true, CheckedAt: 2}}, true)
+	h.reachProbes.replaceRound(map[int64]reachProbe{1: {Skipped: true, CheckedAt: 2}}, true, time.Now().UnixNano())
 	if v := h.inboundProbeView(built); v == nil || !v.OK || len(v.Points) != 1 {
 		t.Fatalf("skipped view = %+v", v)
 	}
 
 	// A node without measurements falls back to the panel check.
 	other := &model.NodeInbound{ID: 2, NodeID: 6, KernelID: 9}
-	h.reachProbes.replace(map[int64]reachProbe{2: {OK: true, LatencyMs: 80, CheckedAt: 2}}, true)
+	h.reachProbes.replaceRound(map[int64]reachProbe{2: {OK: true, LatencyMs: 80, CheckedAt: 2}}, true, time.Now().UnixNano())
 	if v := h.inboundProbeView(other); v == nil || v.LatencyMs != 80 || len(v.Points) != 0 {
 		t.Fatalf("fallback view = %+v", v)
 	}

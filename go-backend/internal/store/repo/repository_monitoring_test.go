@@ -17,22 +17,22 @@ func TestGetTunnelMetricsAggregatedSumsAcrossNodes(t *testing.T) {
 
 	ts := time.Now().UnixMilli()
 
-	if err := r.InsertTunnelMetric(&model.TunnelMetric{
+	if err := r.DB().Create(&model.TunnelMetric{
 		TunnelID:  1,
 		NodeID:    1,
 		Timestamp: ts,
 		BytesIn:   100,
 		BytesOut:  200,
-	}); err != nil {
+	}).Error; err != nil {
 		t.Fatalf("insert tunnel metric n1: %v", err)
 	}
-	if err := r.InsertTunnelMetric(&model.TunnelMetric{
+	if err := r.DB().Create(&model.TunnelMetric{
 		TunnelID:  1,
 		NodeID:    2,
 		Timestamp: ts,
 		BytesIn:   300,
 		BytesOut:  400,
-	}); err != nil {
+	}).Error; err != nil {
 		t.Fatalf("insert tunnel metric n2: %v", err)
 	}
 
@@ -71,7 +71,7 @@ func TestUpsertTunnelMetricBucketsAggregatesDuplicateKeysInBatch(t *testing.T) {
 		t.Fatalf("upsert buckets: %v", err)
 	}
 
-	rows, err := r.GetTunnelMetrics(1, ts-1000, ts+1000)
+	rows, err := r.GetTunnelMetricsAggregated(1, ts-1000, ts+1000)
 	if err != nil {
 		t.Fatalf("get tunnel metrics: %v", err)
 	}
@@ -115,7 +115,7 @@ func TestUpsertTunnelMetricBucketsIsSafeUnderConcurrency(t *testing.T) {
 	}
 	wg.Wait()
 
-	rows, err := r.GetTunnelMetrics(1, ts-1000, ts+1000)
+	rows, err := r.GetTunnelMetricsAggregated(1, ts-1000, ts+1000)
 	if err != nil {
 		t.Fatalf("get tunnel metrics: %v", err)
 	}

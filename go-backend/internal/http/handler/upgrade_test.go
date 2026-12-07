@@ -22,7 +22,10 @@ func TestStartNodeOnlineRedeploySkipsRecentReconnects(t *testing.T) {
 	if h.startNodeOnlineRedeploy(54, now.Add(5*time.Second)) {
 		t.Fatalf("expected recent reconnect to skip redeploy")
 	}
-	if h.consumeNodePendingUpgradeRedeploy(54) {
+	h.upgradeMu.Lock()
+	_, pendingUpgrade := h.pendingUpgradeRedeploy[54]
+	h.upgradeMu.Unlock()
+	if pendingUpgrade {
 		t.Fatalf("did not expect pending upgrade marker to be consumed")
 	}
 }
@@ -45,7 +48,10 @@ func TestStartNodeOnlineRedeployAllowsPendingUpgradeDuringCooldown(t *testing.T)
 	if !h.startNodeOnlineRedeploy(54, now.Add(5*time.Second)) {
 		t.Fatalf("expected pending upgrade reconnect to bypass cooldown")
 	}
-	if h.consumeNodePendingUpgradeRedeploy(54) {
+	h.upgradeMu.Lock()
+	_, pendingUpgrade := h.pendingUpgradeRedeploy[54]
+	h.upgradeMu.Unlock()
+	if pendingUpgrade {
 		t.Fatalf("expected pending upgrade marker to be consumed during redeploy")
 	}
 }
@@ -92,7 +98,10 @@ func TestStartNodeOnlineRedeployKeepsPendingUpgradeWhileInFlight(t *testing.T) {
 	if h.startNodeOnlineRedeploy(54, now.Add(time.Second)) {
 		t.Fatalf("expected in-flight redeploy to suppress parallel restart")
 	}
-	if !h.consumeNodePendingUpgradeRedeploy(54) {
+	h.upgradeMu.Lock()
+	_, pendingUpgrade := h.pendingUpgradeRedeploy[54]
+	h.upgradeMu.Unlock()
+	if !pendingUpgrade {
 		t.Fatalf("expected pending upgrade marker to remain for the next retry")
 	}
 	h.finishNodeOnlineRedeploy(54)

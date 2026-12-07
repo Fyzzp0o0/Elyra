@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"go-backend/internal/store/model"
 )
@@ -273,20 +272,6 @@ func (r *Repository) ListActiveForwardPeerShareRuntimesByNode(nodeID int64) ([]m
 	return items, nil
 }
 
-func (r *Repository) ExistsActivePeerShareRuntimeOnNodePort(nodeID int64, port int) (bool, error) {
-	if r == nil || r.db == nil {
-		return false, errors.New("repository not initialized")
-	}
-	var count int64
-	err := r.db.Model(&model.PeerShareRuntime{}).
-		Where("node_id = ? AND port = ? AND status = 1", nodeID, port).
-		Count(&count).Error
-	if err != nil {
-		return false, err
-	}
-	return count > 0, nil
-}
-
 func (r *Repository) MarkPeerShareRuntimeReleasedByPort(shareID int64, port int, updatedTime int64) error {
 	if r == nil || r.db == nil {
 		return errors.New("repository not initialized")
@@ -306,24 +291,6 @@ func (r *Repository) MarkPeerShareRuntimeReleasedByPort(shareID int64, port int,
 }
 
 // ─── FederationTunnelBinding ─────────────────────────────────────────
-
-func (r *Repository) UpsertFederationTunnelBinding(item *model.FederationTunnelBinding) error {
-	if r == nil || r.db == nil {
-		return errors.New("repository not initialized")
-	}
-	if item == nil {
-		return errors.New("binding item is nil")
-	}
-	return r.db.Clauses(clause.OnConflict{
-		Columns: []clause.Column{
-			{Name: "tunnel_id"}, {Name: "node_id"}, {Name: "chain_type"}, {Name: "hop_inx"},
-		},
-		DoUpdates: clause.AssignmentColumns([]string{
-			"remote_url", "resource_key", "remote_binding_id",
-			"allocated_port", "status", "updated_time",
-		}),
-	}).Create(item).Error
-}
 
 func (r *Repository) ListActiveFederationTunnelBindingsByTunnel(tunnelID int64) ([]model.FederationTunnelBinding, error) {
 	if r == nil || r.db == nil {

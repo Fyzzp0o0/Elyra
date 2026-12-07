@@ -69,7 +69,8 @@ func TestNodeGroupChangeMovesShareCredentials(t *testing.T) {
 	}
 	sub := int64(out.Data.(map[string]interface{})["id"].(float64))
 	has := func(inbound int64) bool {
-		for _, u := range h.activeUsersByInbound(time.Now())[inbound] {
+		users, _ := h.activeUsersByInboundWithTracking(time.Now())
+		for _, u := range users[inbound] {
 			if u.ID == sub {
 				return true
 			}
@@ -97,11 +98,17 @@ func TestNodeGroupChangeMovesShareCredentials(t *testing.T) {
 
 func mustGroup(t *testing.T, r *repo.Repository, id int64) *model.NodeGroup {
 	t.Helper()
-	g, err := r.GetNodeGroup(id)
-	if err != nil || g == nil {
-		t.Fatalf("group %d: %v", id, err)
+	groups, err := r.ListNodeGroups()
+	if err != nil {
+		t.Fatalf("groups: %v", err)
 	}
-	return g
+	for i := range groups {
+		if groups[i].ID == id {
+			return &groups[i]
+		}
+	}
+	t.Fatalf("group %d not found", id)
+	return nil
 }
 
 func TestNodeGroupExplicitLineSelection(t *testing.T) {

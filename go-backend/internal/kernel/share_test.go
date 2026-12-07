@@ -257,7 +257,7 @@ func TestHysteria2Salamander(t *testing.T) {
 		t.Fatalf("obfs password not trimmed: %q", in.Settings.ObfsPassword)
 	}
 
-	rendered, err := Render(TypeSingbox, []Inbound{in})
+	rendered, err := RenderWith(TypeSingbox, []Inbound{in}, RenderOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +296,7 @@ func TestHysteria2Salamander(t *testing.T) {
 	// Empty ObfsPassword omits obfs from server config and exports.
 	plain := in
 	plain.Settings.ObfsPassword = ""
-	if r, err := Render(TypeSingbox, []Inbound{plain}); err != nil || strings.Contains(r.Files[0].Content, `"obfs"`) {
+	if r, err := RenderWith(TypeSingbox, []Inbound{plain}, RenderOptions{}); err != nil || strings.Contains(r.Files[0].Content, `"obfs"`) {
 		t.Fatalf("plain hy2 must omit obfs: %v\n%s", err, r.Files[0].Content)
 	}
 

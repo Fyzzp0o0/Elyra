@@ -38,17 +38,6 @@ func githubToken() string {
 	return strings.TrimSpace(source())
 }
 
-// resetGithubCaches drops what was looked up without (or with another)
-// token, so a new token takes effect at once.
-func resetGithubCaches() {
-	releaseCacheMu.Lock()
-	releaseCache = map[string]releaseCacheEntry{}
-	releaseCacheMu.Unlock()
-	ghMirrorTagMu.Lock()
-	ghMirrorTags = map[string]ghMirrorTag{}
-	ghMirrorTagMu.Unlock()
-}
-
 // githubReleaseAssetURL finds the API URL of a release file of the panel's
 // own repository, which with the token can be downloaded from a private
 // repository (github.com/…/releases/download/… cannot).

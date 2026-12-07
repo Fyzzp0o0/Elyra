@@ -3,6 +3,7 @@ package contract_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"go-backend/internal/auth"
 )
@@ -10,7 +11,7 @@ import (
 func TestSingboxSnellNeedsSingbox114Contract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
-	admin, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("token: %v", err)
 	}

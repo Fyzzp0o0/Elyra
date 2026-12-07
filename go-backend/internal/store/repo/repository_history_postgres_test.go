@@ -18,7 +18,7 @@ func TestPostgresNodeTrafficBatchAcknowledgementIsIdempotent(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	totals, err := r.NodeTrafficSince(0)
+	totals, err := r.NodeTrafficSinceForNodes(0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestPostgresNodeTrafficBatchAcknowledgementIsIdempotent(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	totals, err = r.NodeTrafficSince(0)
+	totals, err = r.NodeTrafficSinceForNodes(0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

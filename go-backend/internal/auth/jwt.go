@@ -30,10 +30,6 @@ type tokenHeader struct {
 	Typ string `json:"typ"`
 }
 
-func GenerateToken(userID int64, username string, roleID int, secret string) (string, error) {
-	return GenerateTokenAt(userID, username, roleID, secret, time.Now())
-}
-
 func GenerateTokenAt(userID int64, username string, roleID int, secret string, now time.Time) (string, error) {
 	header := tokenHeader{Alg: algorithm, Typ: "JWT"}
 	claims := Claims{

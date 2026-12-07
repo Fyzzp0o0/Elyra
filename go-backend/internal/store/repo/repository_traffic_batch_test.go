@@ -23,7 +23,7 @@ func TestNodeTrafficBatchAcknowledgementIsIdempotent(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	totals, err := r.NodeTrafficSince(0)
+	totals, err := r.NodeTrafficSinceForNodes(0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestNodeTrafficUpgradeUsesLastSavedRawSample(t *testing.T) {
 	if err := r.SaveNodeMetricBatch("after-upgrade", 1, next); err != nil {
 		t.Fatal(err)
 	}
-	totals, err := r.NodeTrafficSince(0)
+	totals, err := r.NodeTrafficSinceForNodes(0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestNodeTrafficCounterDropsAndReboots(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	totals, err := r.NodeTrafficSince(0)
+	totals, err := r.NodeTrafficSinceForNodes(0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

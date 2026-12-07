@@ -11,8 +11,8 @@ import (
 func TestNodeTrafficMonthContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
-	user, _ := auth.GenerateToken(2, "normal_user", 1, secret)
+	admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
+	user, _ := auth.GenerateTokenAt(2, "normal_user", 1, secret, time.Now())
 	node := seedKernelNode(t, r, "香港 HKT")
 
 	hour := time.Now().UnixMilli() - time.Now().UnixMilli()%3600000
@@ -31,8 +31,8 @@ func TestNodeTrafficMonthContract(t *testing.T) {
 func TestNodeTrafficHistoryContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
-	user, _ := auth.GenerateToken(2, "normal_user", 1, secret)
+	admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
+	user, _ := auth.GenerateTokenAt(2, "normal_user", 1, secret, time.Now())
 	node1 := seedKernelNode(t, r, "东京 Tokyo")
 	node2 := seedKernelNode(t, r, "新加坡 SG")
 

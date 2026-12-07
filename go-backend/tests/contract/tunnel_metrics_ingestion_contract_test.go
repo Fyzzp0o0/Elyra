@@ -77,7 +77,7 @@ func TestFlowUploadInsertsTunnelMetrics(t *testing.T) {
 		t.Fatalf("expected status 200, got %d", res.Code)
 	}
 
-	metrics, err := repo.GetTunnelMetrics(tunnel.ID, 0, now+60_000)
+	metrics, err := repo.GetTunnelMetricsAggregated(tunnel.ID, 0, now+60_000)
 	if err != nil {
 		t.Fatalf("get tunnel metrics: %v", err)
 	}
@@ -88,13 +88,17 @@ func TestFlowUploadInsertsTunnelMetrics(t *testing.T) {
 	if metrics[0].TunnelID != tunnel.ID {
 		t.Fatalf("expected tunnelId %d, got %d", tunnel.ID, metrics[0].TunnelID)
 	}
-	if metrics[0].NodeID != node.ID {
-		t.Fatalf("expected nodeId %d, got %d", node.ID, metrics[0].NodeID)
-	}
 	if metrics[0].BytesIn != 100 {
 		t.Fatalf("expected bytesIn 100, got %d", metrics[0].BytesIn)
 	}
 	if metrics[0].BytesOut != 200 {
 		t.Fatalf("expected bytesOut 200, got %d", metrics[0].BytesOut)
+	}
+	var storedNodeID int64
+	if err := repo.DB().Model(&model.TunnelMetric{}).Where("tunnel_id = ?", tunnel.ID).Pluck("node_id", &storedNodeID).Error; err != nil {
+		t.Fatalf("read stored node id: %v", err)
+	}
+	if storedNodeID != node.ID {
+		t.Fatalf("expected nodeId %d, got %d", node.ID, storedNodeID)
 	}
 }

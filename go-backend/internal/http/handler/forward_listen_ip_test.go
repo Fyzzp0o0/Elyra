@@ -2,7 +2,6 @@ package handler
 
 import (
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
@@ -17,7 +16,6 @@ func TestTunnelListenOptions(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = r.Close() })
-	h := New(r, "unit-test-secret")
 	db := r.DB()
 	now := time.Now().UnixMilli()
 
@@ -66,15 +64,5 @@ func TestTunnelListenOptions(t *testing.T) {
 	}
 	if got := opts[multi]; got.EntryCount != 2 {
 		t.Fatalf("multi-entry count: %+v", got)
-	}
-
-	if err := h.validateUserListenIP(withNodes, "2001:db8::1", nil); err != nil {
-		t.Fatalf("an entry server address must be accepted: %v", err)
-	}
-	if err := h.validateUserListenIP(withNodes, "nat.example.com", nil); err == nil || !strings.Contains(err.Error(), "nat.example.com") {
-		t.Fatalf("an address no entry server has must be rejected: %v", err)
-	}
-	if err := h.validateUserListenIP(withNodes, "192.0.2.9", []forwardPortRecord{{InIP: "192.0.2.9"}}); err != nil {
-		t.Fatalf("the forward's current listen IP must stay accepted: %v", err)
 	}
 }

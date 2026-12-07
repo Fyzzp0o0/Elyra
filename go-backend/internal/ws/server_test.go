@@ -18,7 +18,7 @@ import (
 
 func TestServeHTTPRejectsDisabledAdminToken(t *testing.T) {
 	secret := "unit-test-secret"
-	token, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	token, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestServeHTTPRejectsDisabledAdminToken(t *testing.T) {
 
 func TestServeHTTPRejectsNonAdminToken(t *testing.T) {
 	secret := "unit-test-secret"
-	token, err := auth.GenerateToken(2, "normal_user", 1, secret)
+	token, err := auth.GenerateTokenAt(2, "normal_user", 1, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestServeHTTPRejectsNonAdminToken(t *testing.T) {
 
 func TestValidateAdminSessionRejectsAuthStateChanges(t *testing.T) {
 	secret := "unit-test-secret"
-	token, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	token, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}
@@ -96,7 +96,7 @@ func TestValidateAdminSessionRejectsAuthStateChanges(t *testing.T) {
 
 func TestValidateAdminSessionRejectsExpiredToken(t *testing.T) {
 	secret := "unit-test-secret"
-	token, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	token, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}
@@ -214,7 +214,7 @@ func TestTCPPingCommandCarriesQueueAndExecutionBudget(t *testing.T) {
 
 func TestRealtimeSessionGetsLatestNodeMetricOnConnect(t *testing.T) {
 	secret := "unit-test-secret"
-	token, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	token, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}

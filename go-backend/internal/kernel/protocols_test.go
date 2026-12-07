@@ -161,7 +161,7 @@ func TestShareNewProtocols(t *testing.T) {
 			for i, in := range kin {
 				keps[i] = Endpoint{Name: in.Protocol, Host: "127.0.0.1", Port: in.Port, Inbound: in, Direct: true}
 			}
-			r, err := Render(k, kin)
+			r, err := RenderWith(k, kin, RenderOptions{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -184,17 +184,17 @@ func TestChainToNewProtocols(t *testing.T) {
 	ins := newProtocolInbounds(t, TypeXray)
 	ep := func(in Inbound) Endpoint { return Endpoint{Host: "203.0.113.1", Port: in.Port, Inbound: in} }
 	for _, in := range []Inbound{ins[0], ins[1]} {
-		if err := CheckChain(TypeXray, ep(in)); err != nil {
+		if err := CheckChainWith(TypeXray, ep(in), RenderOptions{}); err != nil {
 			t.Fatalf("xray via %s: %v", in.Protocol, err)
 		}
-		if err := CheckChain(TypeSingbox, ep(in)); err != nil {
+		if err := CheckChainWith(TypeSingbox, ep(in), RenderOptions{}); err != nil {
 			t.Fatalf("sing-box via %s: %v", in.Protocol, err)
 		}
 	}
-	if err := CheckChain(TypeXray, ep(ins[2])); err == nil || !strings.Contains(err.Error(), "WireGuard") {
+	if err := CheckChainWith(TypeXray, ep(ins[2]), RenderOptions{}); err == nil || !strings.Contains(err.Error(), "WireGuard") {
 		t.Fatalf("wireguard is not an exit: %v", err)
 	}
-	if err := CheckChain(TypeSingbox, ep(ins[2])); err == nil {
+	if err := CheckChainWith(TypeSingbox, ep(ins[2]), RenderOptions{}); err == nil {
 		t.Fatal("wireguard is not an exit for sing-box either")
 	}
 	ob, err := xrayChainOutbound(ep(ins[3]), "via")
@@ -205,7 +205,7 @@ func TestChainToNewProtocols(t *testing.T) {
 	if !strings.HasPrefix(user["encryption"].(string), "mlkem768x25519plus.native.0rtt.") {
 		t.Fatalf("xray dials VLESS Encryption: %v", user)
 	}
-	if err := CheckChain(TypeSingbox, ep(ins[3])); err == nil {
+	if err := CheckChainWith(TypeSingbox, ep(ins[3]), RenderOptions{}); err == nil {
 		t.Fatal("sing-box cannot dial VLESS Encryption")
 	}
 }

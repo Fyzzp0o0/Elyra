@@ -207,12 +207,6 @@ func (s *nodeLatencyStore) get(nodeID int64) (reachProbe, bool) {
 	return p, ok
 }
 
-// replace stores fresh results; a full round also drops nodes it skipped
-// (offline, remote, or no reference points configured).
-func (s *nodeLatencyStore) replace(results map[int64]reachProbe, all bool) {
-	s.replaceRound(results, all, time.Now().UnixNano())
-}
-
 // replaceRound is replace for a round that started at started (unix ns):
 // results of a newer round that already finished are kept.
 func (s *nodeLatencyStore) replaceRound(results map[int64]reachProbe, all bool, started int64) {

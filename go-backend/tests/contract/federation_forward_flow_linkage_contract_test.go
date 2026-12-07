@@ -20,7 +20,7 @@ func TestFederationForwardCardFlowLinkageContract(t *testing.T) {
 	secret := "federation-forward-flow-contract-jwt"
 	router, r := setupContractRouter(t, secret)
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
@@ -190,7 +190,7 @@ func TestFederationForwardCardFlowLinkageContractSplitShareFlowAcrossMultipleFor
 	secret := "federation-forward-split-flow-contract-jwt"
 	router, r := setupContractRouter(t, secret)
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
@@ -390,7 +390,7 @@ func TestFederationForwardCardFlowLinkageContractResolvesShareByTunnelBindingWhe
 	secret := "federation-forward-binding-flow-contract-jwt"
 	router, r := setupContractRouter(t, secret)
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}

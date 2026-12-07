@@ -121,12 +121,6 @@ func (s *reachProbeStore) get(id int64) (reachProbe, bool) {
 	return p, ok
 }
 
-// replace stores fresh results and drops entries of inbounds that no longer
-// exist when the whole set was probed.
-func (s *reachProbeStore) replace(results map[int64]reachProbe, all bool) {
-	s.replaceRound(results, all, time.Now().UnixNano())
-}
-
 // replaceRound is replace for a round that started at started (unix ns):
 // results of a newer round that already finished are kept.
 func (s *reachProbeStore) replaceRound(results map[int64]reachProbe, all bool, started int64) {

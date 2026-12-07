@@ -158,9 +158,12 @@ func testSSSubscriptionPort(t *testing.T, method string) {
 		!strings.Contains(rendered, passwords[first.ID]) || !strings.Contains(rendered, passwords[second.ID]) {
 		t.Fatal("both independent credentials must be configured")
 	}
-	h.applyUserCounters(nodeID, "epoch", []agentUserCounter{
-		{ID: first.ID, Dir: "down", Bytes: 1001}, {ID: second.ID, Dir: "down", Bytes: 100},
-	}, now)
+	if err := h.repo.ApplySubscriptionCounterSamples(nodeID, "epoch", []repo.SubscriptionCounterSample{
+		{SubscriptionID: first.ID, Direction: "down", Bytes: 1001}, {SubscriptionID: second.ID, Direction: "down", Bytes: 100},
+	}, now); err != nil {
+		t.Fatal(err)
+	}
+	h.syncSubscriptions(time.UnixMilli(now))
 	for _, check := range []struct {
 		token string
 		info  string
@@ -320,9 +323,18 @@ func TestKernelPayloadCarriesActiveShareSubscriptions(t *testing.T) {
 	// Per-user counters: deltas within an epoch, the whole value after one.
 	s.TrafficLimit = 1000
 	_ = r.SaveSubscription(s)
-	h.applyUserCounters(nodeID, "e1", []agentUserCounter{{ID: s.ID, Dir: "up", Bytes: 100}, {ID: s.ID, Dir: "down", Bytes: 300}}, now)
-	h.applyUserCounters(nodeID, "e1", []agentUserCounter{{ID: s.ID, Dir: "up", Bytes: 150}, {ID: s.ID, Dir: "down", Bytes: 300}}, now)
-	h.applyUserCounters(nodeID, "e2", []agentUserCounter{{ID: s.ID, Dir: "down", Bytes: 50}}, now)
+	apply := func(epoch string, up, down int64) {
+		if err := h.repo.ApplySubscriptionCounterSamples(nodeID, epoch, []repo.SubscriptionCounterSample{
+			{SubscriptionID: s.ID, Direction: "up", Bytes: up},
+			{SubscriptionID: s.ID, Direction: "down", Bytes: down},
+		}, now); err != nil {
+			t.Fatal(err)
+		}
+		h.syncSubscriptions(time.UnixMilli(now))
+	}
+	apply("e1", 100, 300)
+	apply("e1", 150, 300)
+	apply("e2", 0, 50)
 	got, _ := r.GetSubscription(s.ID)
 	if got.UploadBytes != 150 || got.DownloadBytes != 350 || subOverQuota(got) {
 		t.Fatalf("traffic: up=%d down=%d", got.UploadBytes, got.DownloadBytes)
@@ -331,7 +343,7 @@ func TestKernelPayloadCarriesActiveShareSubscriptions(t *testing.T) {
 	stale := *s
 	stale.Name = "renamed"
 	_ = r.SaveSubscription(&stale)
-	h.applyUserCounters(nodeID, "e2", []agentUserCounter{{ID: s.ID, Dir: "down", Bytes: 600}}, now)
+	apply("e2", 0, 600)
 	got, _ = r.GetSubscription(s.ID)
 	if got.Name != "renamed" || subUsed(got) != 1050 || !subOverQuota(got) || subActive(got, time.Now()) {
 		t.Fatalf("over the limit must cut off: %+v", got)

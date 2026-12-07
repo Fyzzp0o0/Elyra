@@ -57,11 +57,6 @@ func (s *relayLatencyStore) get(relayID int64) (relayLatency, bool) {
 	return r, ok
 }
 
-// replace stores fresh results; a full round also drops deleted relays.
-func (s *relayLatencyStore) replace(results map[int64]relayLatency, all bool) {
-	s.replaceRound(results, all, time.Now().UnixNano())
-}
-
 // replaceRound is replace for a round that started at started (unix ns):
 // results of a newer round that already finished are kept.
 func (s *relayLatencyStore) replaceRound(results map[int64]relayLatency, all bool, started int64) {

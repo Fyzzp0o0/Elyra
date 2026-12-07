@@ -66,12 +66,6 @@ type RenderOptions struct {
 	TrackOnlineIPs bool
 }
 
-// Render produces the kernel configuration for the given enabled inbounds.
-// Inbounds must already be normalized.
-func Render(kernelType string, inbounds []Inbound) (Rendered, error) {
-	return RenderWith(kernelType, inbounds, RenderOptions{})
-}
-
 // RenderWith is Render with panel settings.
 func RenderWith(kernelType string, inbounds []Inbound, opts RenderOptions) (Rendered, error) {
 	sorted := make([]Inbound, 0, len(inbounds))

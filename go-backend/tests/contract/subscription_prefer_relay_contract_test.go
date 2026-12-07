@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"go-backend/internal/auth"
 )
@@ -12,7 +13,7 @@ import (
 func TestSubscriptionPreferRelayContract(t *testing.T) {
 	const secret = "prefer-relay-contract"
 	router, r := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	landing := seedKernelNode(t, r, "落地")
 	entry := seedKernelNode(t, r, "入口")
 	if err := r.DB().Exec(`UPDATE node SET server_ip = '198.51.100.7' WHERE id = ?`, entry).Error; err != nil {

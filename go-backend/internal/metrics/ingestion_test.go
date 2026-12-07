@@ -155,7 +155,7 @@ func TestGetLatestMetric(t *testing.T) {
 
 	svc.flushNodeMetrics()
 
-	latest, err := svc.GetLatestMetric(1)
+	latest, err := r.GetLatestNodeMetric(1)
 	if err != nil {
 		t.Fatalf("get latest: %v", err)
 	}
@@ -168,7 +168,7 @@ func TestGetLatestMetric(t *testing.T) {
 
 	_ = now
 
-	latestNone, err := svc.GetLatestMetric(999)
+	latestNone, err := r.GetLatestNodeMetric(999)
 	if err != nil {
 		t.Fatalf("get latest for non-existent: %v", err)
 	}
@@ -200,7 +200,7 @@ func TestGetMetricsWithTimeRange(t *testing.T) {
 
 	svc.flushNodeMetrics()
 
-	metrics, err := svc.GetMetrics(1, now-60000, now+1000)
+	metrics, err := r.GetNodeMetrics(1, now-60000, now+1000)
 	if err != nil {
 		t.Fatalf("get metrics: %v", err)
 	}
@@ -248,11 +248,8 @@ func TestPruneMetricsUsesConfiguredRetentionDays(t *testing.T) {
 
 	oldMetric := &model.NodeMetric{NodeID: 1, Timestamp: now - int64(3*24*time.Hour/time.Millisecond), CPUUsage: 10}
 	newMetric := &model.NodeMetric{NodeID: 1, Timestamp: now - int64(1*24*time.Hour/time.Millisecond), CPUUsage: 20}
-	if err := r.InsertNodeMetric(oldMetric); err != nil {
-		t.Fatalf("insert old metric: %v", err)
-	}
-	if err := r.InsertNodeMetric(newMetric); err != nil {
-		t.Fatalf("insert new metric: %v", err)
+	if err := r.InsertNodeMetricBatch([]*model.NodeMetric{oldMetric, newMetric}); err != nil {
+		t.Fatalf("insert metrics: %v", err)
 	}
 
 	svc := NewIngestionService(r)
@@ -340,7 +337,7 @@ func TestNodeTrafficFromCounters(t *testing.T) {
 	s.RecordNodeMetric(7, SystemInfo{BytesReceived: 1600, BytesTransmitted: 900})
 	s.RecordNodeMetric(7, SystemInfo{BytesReceived: 100, BytesTransmitted: 50})
 	s.flushNodeMetrics()
-	totals, err := r.NodeTrafficSince(0)
+	totals, err := r.NodeTrafficSinceForNodes(0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

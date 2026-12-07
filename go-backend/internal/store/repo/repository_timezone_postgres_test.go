@@ -25,7 +25,7 @@ func TestPostgresNodeTrafficFractionalMonthBoundary(t *testing.T) {
 		if err := r.AddNodeTraffic(rows); err != nil {
 			t.Fatal(err)
 		}
-		totals, err := r.NodeTrafficSince(start.UnixMilli())
+		totals, err := r.NodeTrafficSinceForNodes(start.UnixMilli(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -15,7 +15,7 @@ func TestDatabaseStorageSummarySQLiteIncludesSize(t *testing.T) {
 	}
 	defer r.Close()
 
-	if err := r.InsertNodeMetric(&model.NodeMetric{NodeID: 1, Timestamp: 123, CPUUsage: 1}); err != nil {
+	if err := r.InsertNodeMetricBatch([]*model.NodeMetric{{NodeID: 1, Timestamp: 123, CPUUsage: 1}}); err != nil {
 		t.Fatalf("insert metric: %v", err)
 	}
 

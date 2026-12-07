@@ -14,7 +14,7 @@ import (
 
 func TestJWTRejectsPasswordChangedToken(t *testing.T) {
 	secret := "unit-test-secret"
-	token, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	token, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}
@@ -41,7 +41,7 @@ func TestJWTRejectsPasswordChangedToken(t *testing.T) {
 
 func TestJWTAcceptsCurrentUserState(t *testing.T) {
 	secret := "unit-test-secret"
-	token, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	token, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestJWTAcceptsCurrentUserState(t *testing.T) {
 
 func TestJWTRejectsDisabledUserToken(t *testing.T) {
 	secret := "unit-test-secret"
-	token, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	token, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestJWTRejectsDisabledUserToken(t *testing.T) {
 
 func TestJWTRejectsPasswordChangedAtSameMillisecond(t *testing.T) {
 	secret := "unit-test-secret"
-	token, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	token, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestJWTRejectsPasswordChangedAtSameMillisecond(t *testing.T) {
 
 func TestJWTRejectsRoleMismatch(t *testing.T) {
 	secret := "unit-test-secret"
-	token, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	token, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}
@@ -141,7 +141,7 @@ func TestJWTRejectsRoleMismatch(t *testing.T) {
 
 func TestJWTRejectsMissingUserState(t *testing.T) {
 	secret := "unit-test-secret"
-	token, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	token, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}
@@ -164,7 +164,7 @@ func TestJWTRejectsMissingUserState(t *testing.T) {
 
 func TestJWTRejectsAuthStateLookupError(t *testing.T) {
 	secret := "unit-test-secret"
-	token, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	token, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}
@@ -199,7 +199,7 @@ func TestShouldSkipBypassesPublicConfigGet(t *testing.T) {
 
 func TestJWTExpiresAfterSevenDays(t *testing.T) {
 	secret := "unit-test-secret"
-	token, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	token, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}
@@ -250,7 +250,7 @@ func TestShouldSkipBypassesPublicStatus(t *testing.T) {
 
 func TestJWTNonAdminAllowlist(t *testing.T) {
 	secret := "unit-test-secret"
-	token, err := auth.GenerateToken(2, "alice", 1, secret)
+	token, err := auth.GenerateTokenAt(2, "alice", 1, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
 	}

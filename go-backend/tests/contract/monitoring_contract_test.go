@@ -18,7 +18,7 @@ func TestNodeMetricsEndpoints(t *testing.T) {
 	router, repo := setupContractRouter(t, secret)
 	seedContractUser(t, repo, 2, "normal_user", 1, 1)
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
@@ -43,10 +43,6 @@ func TestNodeMetricsEndpoints(t *testing.T) {
 			UDPConns:    50,
 			Uptime:      86400,
 		}
-		if err := repo.InsertNodeMetric(metric); err != nil {
-			t.Fatalf("insert node metric: %v", err)
-		}
-
 		metric2 := &model.NodeMetric{
 			NodeID:      1,
 			Timestamp:   now,
@@ -64,8 +60,8 @@ func TestNodeMetricsEndpoints(t *testing.T) {
 			UDPConns:    75,
 			Uptime:      172800,
 		}
-		if err := repo.InsertNodeMetric(metric2); err != nil {
-			t.Fatalf("insert node metric 2: %v", err)
+		if err := repo.InsertNodeMetricBatch([]*model.NodeMetric{metric, metric2}); err != nil {
+			t.Fatalf("insert node metrics: %v", err)
 		}
 
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/monitor/nodes/1/metrics", nil)
@@ -198,7 +194,7 @@ func TestTunnelMetricsEndpoints(t *testing.T) {
 	secret := "monitoring-jwt-secret"
 	router, repo := setupContractRouter(t, secret)
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
@@ -216,7 +212,7 @@ func TestTunnelMetricsEndpoints(t *testing.T) {
 			Errors:       0,
 			AvgLatencyMs: 15.5,
 		}
-		if err := repo.InsertTunnelMetric(metric); err != nil {
+		if err := repo.DB().Create(metric).Error; err != nil {
 			t.Fatalf("insert tunnel metric: %v", err)
 		}
 
@@ -230,7 +226,7 @@ func TestTunnelMetricsEndpoints(t *testing.T) {
 			Errors:       1,
 			AvgLatencyMs: 20.0,
 		}
-		if err := repo.InsertTunnelMetric(metric2); err != nil {
+		if err := repo.DB().Create(metric2).Error; err != nil {
 			t.Fatalf("insert tunnel metric 2: %v", err)
 		}
 
@@ -298,7 +294,7 @@ func TestServiceMonitorCRUD(t *testing.T) {
 	secret := "monitoring-jwt-secret"
 	router, repo := setupContractRouter(t, secret)
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
@@ -624,7 +620,7 @@ func TestServiceMonitorResults(t *testing.T) {
 	secret := "monitoring-jwt-secret"
 	router, repo := setupContractRouter(t, secret)
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
@@ -761,7 +757,7 @@ func TestServiceMonitorLatestResultsEndpoint(t *testing.T) {
 	secret := "monitoring-jwt-secret"
 	router, repo := setupContractRouter(t, secret)
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
@@ -874,7 +870,7 @@ func TestServiceMonitorLimitsEndpoint(t *testing.T) {
 	secret := "monitoring-jwt-secret"
 	router, _ := setupContractRouter(t, secret)
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
@@ -914,7 +910,7 @@ func TestMonitorNodeAndTunnelListEndpoints(t *testing.T) {
 	secret := "monitoring-jwt-secret"
 	router, repo := setupContractRouter(t, secret)
 
-	adminToken, err := auth.GenerateToken(1, "admin_user", 0, secret)
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	if err != nil {
 		t.Fatalf("generate admin token: %v", err)
 	}
@@ -1089,11 +1085,11 @@ func TestMetricBatchInsert(t *testing.T) {
 			})
 		}
 
-		if err := repo.InsertTunnelMetricBatch(metrics); err != nil {
+		if err := repo.UpsertTunnelMetricBuckets(metrics); err != nil {
 			t.Fatalf("batch insert: %v", err)
 		}
 
-		retrieved, err := repo.GetTunnelMetrics(1, 0, now+1000)
+		retrieved, err := repo.GetTunnelMetricsAggregated(1, now-60000, now+1000)
 		if err != nil {
 			t.Fatalf("get metrics: %v", err)
 		}
@@ -1121,10 +1117,6 @@ func TestMetricPruning(t *testing.T) {
 		TCPConns:  100,
 		UDPConns:  50,
 	}
-	if err := repo.InsertNodeMetric(oldMetric); err != nil {
-		t.Fatalf("insert old metric: %v", err)
-	}
-
 	newMetric := &model.NodeMetric{
 		NodeID:    1,
 		Timestamp: now,
@@ -1137,8 +1129,8 @@ func TestMetricPruning(t *testing.T) {
 		TCPConns:  120,
 		UDPConns:  60,
 	}
-	if err := repo.InsertNodeMetric(newMetric); err != nil {
-		t.Fatalf("insert new metric: %v", err)
+	if err := repo.InsertNodeMetricBatch([]*model.NodeMetric{oldMetric, newMetric}); err != nil {
+		t.Fatalf("insert metrics: %v", err)
 	}
 
 	cutoff := now - 7*24*60*60*1000

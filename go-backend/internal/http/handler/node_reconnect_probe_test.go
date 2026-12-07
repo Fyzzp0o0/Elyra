@@ -39,7 +39,7 @@ func TestReconnectProbeReplacesOfflineReferenceAndRelayWithoutTouchingOtherLines
 	other := mustCreateRelayNode(t, r, "other", "198.51.100.2")
 	id := mustCreateRelayLine(t, r, "affected", 1, "203.0.113.1:443", entry, nil, 0)
 	unrelated := mustCreateRelayLine(t, r, "unrelated", 1, "203.0.113.2:443", other, nil, 0)
-	h.nodeLatency.replace(map[int64]reachProbe{entry: {CheckedAt: 1, Points: []latencyPoint{{Name: "电信", Error: "节点离线"}}}}, false)
+	h.nodeLatency.replaceRound(map[int64]reachProbe{entry: {CheckedAt: 1, Points: []latencyPoint{{Name: "电信", Error: "节点离线"}}}}, false, time.Now().UnixNano())
 	if err := r.UpdateNodeStatus(entry, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestReconnectProbeReplacesOfflineReferenceAndRelayWithoutTouchingOtherLines
 	if err != nil || initial[id].OK {
 		t.Fatalf("expected offline line: %+v err=%v", initial[id], err)
 	}
-	h.relayLatency.replace(map[int64]relayLatency{unrelated: {reachProbe: reachProbe{CheckedAt: 123, OK: true}}}, false)
+	h.relayLatency.replaceRound(map[int64]relayLatency{unrelated: {reachProbe: reachProbe{CheckedAt: 123, OK: true}}}, false, time.Now().UnixNano())
 	if err := r.UpdateNodeStatus(entry, 1); err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestReconnectNodeWithoutRelayOnlyRefreshesItsOwnLatency(t *testing.T) {
 	id := mustCreateRelayNode(t, r, "no-relay", "198.51.100.1")
 	other := mustCreateRelayNode(t, r, "other", "198.51.100.2")
 	relay := mustCreateRelayLine(t, r, "unrelated", 1, "203.0.113.1:443", other, nil, 0)
-	h.reachProbes.replace(map[int64]reachProbe{999: {CheckedAt: 123}}, false)
+	h.reachProbes.replaceRound(map[int64]reachProbe{999: {CheckedAt: 123}}, false, time.Now().UnixNano())
 	calls := stubLatencyPing(t, func(node int64, host string) (map[string]interface{}, error) {
 		if node != id || host != "a.example.com" {
 			t.Errorf("unrelated measurement: node=%d host=%s", node, host)

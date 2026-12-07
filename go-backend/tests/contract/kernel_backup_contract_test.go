@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"go-backend/internal/auth"
 )
@@ -14,7 +15,7 @@ import (
 func TestInboundBackupRoundTripContract(t *testing.T) {
 	secret := "contract-jwt-secret"
 	router, r := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
+	admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 	landing := seedKernelNode(t, r, "landing")
 	relayNode := seedKernelNode(t, r, "relay")
 
