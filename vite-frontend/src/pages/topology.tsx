@@ -1,3 +1,5 @@
+import type { TunnelApiItem } from "@/api/types";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
@@ -22,6 +24,7 @@ import {
   getTopologyLinkHistory,
   getTopologyLinks,
   getTopologyOverview,
+  getTunnelList,
   saveTopologyLinks,
   type TopologyLink,
   type TopologyLinkHistoryItem,
@@ -29,6 +32,7 @@ import {
   type TopologyOverviewEdge,
   type TopologyOverviewNode,
 } from "@/api";
+import { TunnelCanvas } from "@/pages/tunnel/tunnel-canvas";
 import {
   layoutTopology,
   NODE_HEIGHT,
@@ -131,6 +135,10 @@ export default function TopologyPage({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [modal, setModal] = useState<LinkModalState | null>(null);
   const [detail, setDetail] = useState<LinkDetailState | null>(null);
+  const [tunnels, setTunnels] = useState<TunnelApiItem[]>([]);
+  const [editor, setEditor] = useState<{ tunnel: TunnelApiItem | null } | null>(
+    null,
+  );
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   const openDetail = useCallback(async (link: TopologyLink) => {
@@ -155,14 +163,16 @@ export default function TopologyPage({
     setLoading(true);
     setError("");
     try {
-      const [overview, linksRes] = await Promise.all([
+      const [overview, linksRes, tunnelsRes] = await Promise.all([
         getTopologyOverview(),
         getTopologyLinks(),
+        getTunnelList(),
       ]);
 
       setNodes(overview.data?.nodes ?? []);
       setEdges(overview.data?.edges ?? []);
       setLinks(linksRes.data ?? []);
+      setTunnels(tunnelsRes.data ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "加载拓扑失败");
     } finally {
@@ -264,6 +274,13 @@ export default function TopologyPage({
             </p>
           </div>
           <div className="flex items-center gap-3">
+            <Button
+              color="primary"
+              size="sm"
+              onPress={() => setEditor({ tunnel: null })}
+            >
+              新建隧道
+            </Button>
             <Switch isSelected={editMode} onValueChange={setEditMode}>
               拖拽编辑
             </Switch>
@@ -271,6 +288,26 @@ export default function TopologyPage({
               刷新
             </Button>
           </div>
+        </div>
+      )}
+      {embedded && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            color="primary"
+            size="sm"
+            onPress={() => setEditor({ tunnel: null })}
+          >
+            新建隧道
+          </Button>
+          <Switch isSelected={editMode} onValueChange={setEditMode}>
+            拖拽编辑
+          </Switch>
+          <Button size="sm" variant="bordered" onPress={() => void load()}>
+            刷新
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            拖拽编辑下点击某条隧道链可进画布修改
+          </span>
         </div>
       )}
 
@@ -316,7 +353,19 @@ export default function TopologyPage({
                 onPointerUp={onCanvasPointerUp}
               >
                 {layout.edges.map((e, i) => (
-                  <g key={`${e.source}-${e.target}-${e.tunnelId}-${i}`}>
+                  <g
+                    key={`${e.source}-${e.target}-${e.tunnelId}-${i}`}
+                    className={
+                      editMode && e.tunnelId > 0 ? "cursor-pointer" : undefined
+                    }
+                    onClick={() => {
+                      if (editMode && e.tunnelId > 0) {
+                        const t = tunnels.find((x) => x.id === e.tunnelId);
+
+                        if (t) setEditor({ tunnel: t });
+                      }
+                    }}
+                  >
                     <path
                       d={e.path}
                       fill="none"
@@ -529,6 +578,22 @@ export default function TopologyPage({
         }}
       />
       <LinkDetailModal detail={detail} onClose={() => setDetail(null)} />
+      <Modal
+        isOpen={editor !== null}
+        size="full"
+        onOpenChange={(open) => !open && setEditor(null)}
+      >
+        {editor && (
+          <TunnelCanvas
+            initial={editor.tunnel}
+            onCancel={() => setEditor(null)}
+            onSaved={() => {
+              setEditor(null);
+              void load();
+            }}
+          />
+        )}
+      </Modal>
     </div>
   );
 }
