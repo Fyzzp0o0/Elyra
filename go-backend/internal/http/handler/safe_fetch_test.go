@@ -28,6 +28,15 @@ func TestFetchBlockedIP(t *testing.T) {
 		{"169.254.169.254", true, true},
 		{"fe80::1", true, true},
 		{"0.0.0.0", true, true},
+		// IPv4-mapped IPv6 is judged by its embedded IPv4 part.
+		{"::ffff:10.1.2.3", true, false},
+		{"::ffff:8.8.8.8", false, false},
+		// IPv6 transition encodings that hide an inward IPv4 stay out even
+		// when local is allowed.
+		{"2002:0a00:0001::1", true, true},      // 6to4 of 10.0.0.1
+		{"2001:0000:0a00:0001::1", true, true}, // Teredo 前缀
+		{"64:ff9b::a00:1", true, true},         // NAT64 of 10.0.0.1
+		{"64:ff9b:1::a00:1", true, true},       // NAT64 v2
 	} {
 		err := fetchBlockedIP(net.ParseIP(c.ip), c.allowLocal)
 		if (err != nil) != c.blocked {

@@ -32,11 +32,17 @@ var errFetchLocal = errors.New("是内网地址，如需拉取，请在「设置
 type blockedFetch struct{ error }
 
 // fetchBlockedIP reports whether a download may not dial ip. Link-local
-// (cloud metadata), multicast and unspecified addresses are never fetched;
-// loopback and private ones only when allowLocal.
+// (cloud metadata), multicast, unspecified and the IPv6 transition encodings
+// (6to4 / Teredo / NAT64) are never fetched; loopback and private ones only
+// when allowLocal. IPv4-mapped IPv6 addresses are judged by their embedded
+// IPv4 part.
 func fetchBlockedIP(ip net.IP, allowLocal bool) error {
+	if v4 := ip.To4(); v4 != nil {
+		ip = v4
+	}
 	switch {
-	case ip.IsUnspecified(), ip.IsMulticast(), ip.IsLinkLocalUnicast(), ip.IsLinkLocalMulticast():
+	case ip.IsUnspecified(), ip.IsMulticast(), ip.IsLinkLocalUnicast(), ip.IsLinkLocalMulticast(),
+		sixToFour.Contains(ip), teredo.Contains(ip), nat64.Contains(ip), nat64v2.Contains(ip):
 		return blockedFetch{fmt.Errorf("%s 不能拉取", ip)}
 	case allowLocal:
 		return nil
@@ -46,7 +52,13 @@ func fetchBlockedIP(ip net.IP, allowLocal bool) error {
 	return nil
 }
 
-var cgnat = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
+var (
+	cgnat     = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
+	sixToFour = &net.IPNet{IP: net.ParseIP("2002::"), Mask: net.CIDRMask(16, 128)}
+	teredo    = &net.IPNet{IP: net.ParseIP("2001::"), Mask: net.CIDRMask(32, 128)}
+	nat64     = &net.IPNet{IP: net.ParseIP("64:ff9b::"), Mask: net.CIDRMask(96, 128)}
+	nat64v2   = &net.IPNet{IP: net.ParseIP("64:ff9b:1::"), Mask: net.CIDRMask(48, 128)}
+)
 
 // fetchClient checks every address it dials, after DNS and on each
 // redirect, so neither a hostname nor a redirect can point it inward.
