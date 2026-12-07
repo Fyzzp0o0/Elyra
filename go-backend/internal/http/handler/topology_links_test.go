@@ -74,3 +74,71 @@ func TestProbeLinkStorePersistAndLoad(t *testing.T) {
 		t.Fatalf("tasks = %+v", tasks)
 	}
 }
+
+func TestPercentile(t *testing.T) {
+	vals := []float64{10, 20, 30, 40, 50, 60, 70, 80, 90, 100}
+	if got := percentile(vals, 0.2); got != 28 {
+		t.Fatalf("p20 = %v, want 28", got)
+	}
+	if got := percentile(vals, 0.75); got != 77.5 {
+		t.Fatalf("p75 = %v, want 77.5", got)
+	}
+}
+
+func TestRecomputeLinkStatusAdaptiveBaseline(t *testing.T) {
+	now := int64(1_000_000_000)
+	mk := func(hist []probeSample, latest float64, warnMs, badMs int64) *topologyLink {
+		l := &topologyLink{ID: "x", FromNodeID: 1, WarnMs: warnMs, BadMs: badMs,
+			history: hist, Latest: &ws.ProbeReportItem{ID: "x", OK: true, LatencyMs: latest, At: now}}
+		return l
+	}
+
+	// 自学习:首个样本距今不足 5 分钟
+	l := mk([]probeSample{{OK: true, LatencyMs: 2000, At: now - 1000}}, 2000, 0, 0)
+	recomputeLinkStatus(l, now)
+	if l.Status != "learning" {
+		t.Fatalf("learning status = %s", l.Status)
+	}
+
+	// 稳态低延迟基线:均匀 10ms → baseline 10,latest=10 → ok
+	hist := []probeSample{}
+	for i := 0; i < 200; i++ {
+		hist = append(hist, probeSample{OK: true, LatencyMs: 10, At: now - int64((200-i))*10_000})
+	}
+	l = mk(hist, 10, 0, 0)
+	recomputeLinkStatus(l, now)
+	if l.Status != "ok" {
+		t.Fatalf("steady status = %s (baseline %v)", l.Status, l.BaselineMs)
+	}
+
+	// 高于基线 → warn;超过基线两倍 → bad
+	l = mk(hist, 15, 0, 0)
+	recomputeLinkStatus(l, now)
+	if l.Status != "warn" {
+		t.Fatalf("warm status = %s (baseline %v)", l.Status, l.BaselineMs)
+	}
+	l = mk(hist, 25, 0, 0)
+	recomputeLinkStatus(l, now)
+	if l.Status != "bad" {
+		t.Fatalf("spike status = %s (baseline %v)", l.Status, l.BaselineMs)
+	}
+
+	// 硬熔断 1000ms
+	l = mk(hist, 1001, 0, 0)
+	recomputeLinkStatus(l, now)
+	if l.Status != "bad" {
+		t.Fatalf("hard trip status = %s", l.Status)
+	}
+
+	// 手动阈值优先
+	l = mk(hist, 50, 40, 80)
+	recomputeLinkStatus(l, now)
+	if l.Status != "warn" {
+		t.Fatalf("manual warn status = %s", l.Status)
+	}
+	l = mk(hist, 90, 40, 80)
+	recomputeLinkStatus(l, now)
+	if l.Status != "bad" {
+		t.Fatalf("manual bad status = %s", l.Status)
+	}
+}

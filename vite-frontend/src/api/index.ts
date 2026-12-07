@@ -50,7 +50,6 @@ import axios from "axios";
 
 import Network from "./network";
 
-
 export type ReleaseChannel = "stable" | "dev";
 
 // 登陆相关接口
@@ -169,10 +168,10 @@ export interface TopologyOverviewEdge {
 }
 
 export const getTopologyOverview = () =>
-  Network.post<{ nodes: TopologyOverviewNode[]; edges: TopologyOverviewEdge[] }>(
-    "/topology/overview",
-    {},
-  );
+  Network.post<{
+    nodes: TopologyOverviewNode[];
+    edges: TopologyOverviewEdge[];
+  }>("/topology/overview", {});
 
 export interface TopologyLinkLatest {
   id: string;
@@ -190,6 +189,10 @@ export interface TopologyLink {
   host: string;
   port: number;
   interval?: number;
+  warnMs?: number;
+  badMs?: number;
+  status?: "ok" | "warn" | "bad" | "learning" | "waiting";
+  baselineMs?: number;
   latest?: TopologyLinkLatest | null;
 }
 
@@ -206,6 +209,26 @@ export const saveTopologyLinks = (
     interval?: number;
   }>,
 ) => Network.post<TopologyLink[]>("/topology/links/save", { links });
+
+export interface TopologyLinkHistoryItem {
+  ok: boolean;
+  latencyMs: number;
+  lossPct: number;
+  at: number;
+}
+
+export interface TopologyLinkStats {
+  avg60Ms: number;
+  failRate: number;
+  lossRate: number;
+}
+
+export const getTopologyLinkHistory = (id: string) =>
+  Network.post<{
+    link: TopologyLink;
+    history: TopologyLinkHistoryItem[];
+    stats: TopologyLinkStats;
+  }>("/topology/link-history", { id });
 /** Each node's traffic in its current period (from its reset day, panel time zone), corrected: id → [in, out]. */
 export const getNodeMonthTraffic = () =>
   Network.post<Record<string, [number, number]>>("/node/traffic/month", {
@@ -313,7 +336,10 @@ export const cancelNodeMigrate = (id: number) =>
 export interface NodeRedeployReport {
   nodeId: number;
   offline?: boolean;
-  tunnels: { ok: number; failed: Array<{ id: number; name: string; error: string }> };
+  tunnels: {
+    ok: number;
+    failed: Array<{ id: number; name: string; error: string }>;
+  };
   forwards: boolean;
   kernels: boolean;
 }

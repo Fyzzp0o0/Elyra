@@ -1,4 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 import { Alert } from "@/shadcn-bridge/heroui/alert";
 import { Button } from "@/shadcn-bridge/heroui/button";
@@ -9,10 +18,13 @@ import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
 import { Spinner } from "@/shadcn-bridge/heroui/spinner";
 import { Switch } from "@/shadcn-bridge/heroui/switch";
 import {
+  getTopologyLinkHistory,
   getTopologyLinks,
   getTopologyOverview,
   saveTopologyLinks,
   type TopologyLink,
+  type TopologyLinkHistoryItem,
+  type TopologyLinkStats,
   type TopologyOverviewEdge,
   type TopologyOverviewNode,
 } from "@/api";
@@ -46,6 +58,18 @@ const HEALTH_TEXT: Record<NodeHealth, string> = {
 };
 
 const LINK_COLOR = (link: TopologyLink): string => {
+  switch (link.status) {
+    case "ok":
+      return "#10b981";
+    case "warn":
+      return "#f59e0b";
+    case "bad":
+      return "#ef4444";
+    case "learning":
+      return "#3b82f6";
+    default:
+      break;
+  }
   if (!link.latest) return "#94a3b8";
   if (link.latest.ok)
     return link.latest.lossPct && link.latest.lossPct > 0
@@ -53,6 +77,22 @@ const LINK_COLOR = (link: TopologyLink): string => {
       : "#10b981";
 
   return "#ef4444";
+};
+
+const STATUS_TEXT: Record<string, string> = {
+  ok: "正常",
+  warn: "警告",
+  bad: "异常",
+  learning: "自学习中",
+  waiting: "等待结果",
+};
+
+const STATUS_CLASS: Record<string, string> = {
+  ok: "bg-emerald-500",
+  warn: "bg-amber-500",
+  bad: "bg-red-500",
+  learning: "bg-blue-500",
+  waiting: "bg-slate-400",
 };
 
 interface Draft {
@@ -68,6 +108,12 @@ interface LinkModalState {
   fromNodeId: number;
 }
 
+interface LinkDetailState {
+  link: TopologyLink;
+  history: TopologyLinkHistoryItem[];
+  stats: TopologyLinkStats;
+}
+
 const LINK_TARGET_OFFSET = 240;
 
 export default function TopologyPage() {
@@ -79,7 +125,26 @@ export default function TopologyPage() {
   const [editMode, setEditMode] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [modal, setModal] = useState<LinkModalState | null>(null);
+  const [detail, setDetail] = useState<LinkDetailState | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+
+  const openDetail = useCallback(async (link: TopologyLink) => {
+    try {
+      const res = await getTopologyLinkHistory(link.id);
+
+      setDetail({
+        link: res.data?.link ?? link,
+        history: res.data?.history ?? [],
+        stats: res.data?.stats ?? { avg60Ms: 0, failRate: 0, lossRate: 0 },
+      });
+    } catch {
+      setDetail({
+        link,
+        history: [],
+        stats: { avg60Ms: 0, failRate: 0, lossRate: 0 },
+      });
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -266,13 +331,15 @@ export default function TopologyPage() {
                   return (
                     <g
                       key={link.id}
-                      className={editMode ? "cursor-pointer" : undefined}
-                      onClick={
-                        editMode
-                          ? () =>
-                              setModal({ link, fromNodeId: link.fromNodeId })
-                          : undefined
-                      }
+                      className="cursor-pointer"
+                      onClick={() => {
+                        if (editMode) {
+                          setModal({ link, fromNodeId: link.fromNodeId });
+
+                          return;
+                        }
+                        void openDetail(link);
+                      }}
                     >
                       <path
                         d={path}
@@ -438,6 +505,7 @@ export default function TopologyPage() {
           void persistLinks([...rest, link]);
         }}
       />
+      <LinkDetailModal detail={detail} onClose={() => setDetail(null)} />
     </div>
   );
 }
@@ -551,5 +619,122 @@ function LinkModal({
         </div>
       </div>
     </Modal>
+  );
+}
+
+function LinkDetailModal({
+  detail,
+  onClose,
+}: {
+  detail: LinkDetailState | null;
+  onClose: () => void;
+}) {
+  const [windowMins, setWindowMins] = useState(60);
+
+  const status = detail?.link.status ?? "waiting";
+  const cutoff = Date.now() - windowMins * 60_000;
+  const data = (detail?.history ?? [])
+    .filter((s) => s.at >= cutoff)
+    .map((s) => ({
+      time: new Date(s.at).toLocaleTimeString("zh-CN", { hour12: false }),
+      ms: s.ok ? Math.round(s.latencyMs) : null,
+    }));
+
+  return (
+    <Modal
+      isOpen={detail !== null}
+      size="lg"
+      onOpenChange={(open) => !open && onClose()}
+    >
+      <div className="flex flex-col gap-4 p-2">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold">
+            {detail?.link.host}
+            {detail?.link.port ? `:${detail.link.port}` : ""} ·{" "}
+            {detail?.link.mode}
+          </h2>
+          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span
+              className={`inline-block size-2.5 rounded-full ${STATUS_CLASS[status] ?? "bg-slate-400"}`}
+            />
+            {STATUS_TEXT[status] ?? status}
+            {detail?.link.baselineMs
+              ? ` · 基线 ${Math.round(detail.link.baselineMs)} ms`
+              : ""}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3">
+          <StatCard
+            label="60 秒均值"
+            value={`${Math.round(detail?.stats.avg60Ms ?? 0)} ms`}
+          />
+          <StatCard
+            label="TCP 失败率"
+            value={`${((detail?.stats.failRate ?? 0) * 100).toFixed(1)}%`}
+          />
+          <StatCard
+            label="丢包率"
+            value={`${(detail?.stats.lossRate ?? 0).toFixed(1)}%`}
+          />
+        </div>
+
+        <div className="flex items-center justify-between">
+          <span className="text-xs text-muted-foreground">历史延迟曲线</span>
+          <div className="flex gap-2">
+            {[30, 60].map((m) => (
+              <Button
+                key={m}
+                size="sm"
+                variant={windowMins === m ? "solid" : "bordered"}
+                onPress={() => setWindowMins(m)}
+              >
+                {m}m
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        <div className="h-48">
+          {data.length === 0 ? (
+            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+              该窗口暂无探测数据
+            </div>
+          ) : (
+            <ResponsiveContainer height="100%" width="100%">
+              <LineChart
+                data={data}
+                margin={{ top: 4, right: 8, bottom: 0, left: -12 }}
+              >
+                <CartesianGrid
+                  className="stroke-border"
+                  strokeDasharray="3 3"
+                />
+                <XAxis dataKey="time" tick={{ fontSize: 10 }} />
+                <YAxis tick={{ fontSize: 10 }} unit="ms" />
+                <Tooltip />
+                <Line
+                  connectNulls
+                  dataKey="ms"
+                  dot={false}
+                  stroke={LINK_COLOR(detail?.link ?? ({} as TopologyLink))}
+                  strokeWidth={1.5}
+                  type="monotone"
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function StatCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border p-3">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="mt-1 text-lg font-semibold">{value}</div>
+    </div>
   );
 }

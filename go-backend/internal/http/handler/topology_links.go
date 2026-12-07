@@ -24,8 +24,36 @@ type topologyLink struct {
 	Port       int    `json:"port"`
 	Interval   int    `json:"interval,omitempty"`
 
+	// 手动告警阈值(毫秒);0 = 自适应基线
+	WarnMs int64 `json:"warnMs,omitempty"`
+	BadMs  int64 `json:"badMs,omitempty"`
+
 	Latest *ws.ProbeReportItem `json:"latest,omitempty"`
+
+	// 派生状态(非持久化):自适应基线告警输出
+	Status     string  `json:"status,omitempty"` // waiting | learning | ok | warn | bad
+	BaselineMs float64 `json:"baselineMs,omitempty"`
+
+	// 环形样本(非持久化,~6 小时 @10s)
+	history []probeSample
 }
+
+// probeSample is one completed probe round kept in the ring buffer.
+type probeSample struct {
+	OK        bool    `json:"ok"`
+	LatencyMs float64 `json:"latencyMs"`
+	LossPct   float64 `json:"lossPct"`
+	At        int64   `json:"at"`
+}
+
+const (
+	probeHistoryCap     = 2160 // ~6 小时 @10s
+	probeLearningWindow = 5 * 60 * 1000
+	probeBaselineWindow = 6 * 60 * 60 * 1000
+	probeHardFailMs     = 1000.0
+	probeStatsWindow    = 10 * 60 * 1000 // 失败率/丢包率统计窗口
+	probeAvgWindow      = 60 * 1000      // 60 秒均值窗口
+)
 
 // probeLinkStore owns the topology probe links and their latest results.
 type probeLinkStore struct {
@@ -149,8 +177,84 @@ func (s *probeLinkStore) applyResult(nodeID int64, results []ws.ProbeReportItem)
 		if l, ok := s.links[r.ID]; ok && l.FromNodeID == nodeID {
 			item := r
 			l.Latest = &item
+			l.history = append(l.history, probeSample{
+				OK: r.OK, LatencyMs: r.LatencyMs, LossPct: r.LossPct, At: r.At,
+			})
+			if len(l.history) > probeHistoryCap {
+				l.history = l.history[len(l.history)-probeHistoryCap:]
+			}
+			recomputeLinkStatus(l, time.Now().UnixMilli())
 		}
 	}
+}
+
+// recomputeLinkStatus derives ok/warn/bad from the link's history using the
+// adaptive baseline: the 6-hour P20 floor plus IQR jitter, with manual
+// warnMs/badMs overrides and a 1000ms hard trip. New links learn for 5
+// minutes before any alert (netdata-topo-ping 的自学习设计, MIT).
+func recomputeLinkStatus(l *topologyLink, now int64) {
+	if l.Latest == nil {
+		l.Status = "waiting"
+		return
+	}
+	if len(l.history) == 0 {
+		l.Status = "waiting"
+		return
+	}
+	if now-l.history[0].At < probeLearningWindow {
+		l.Status = "learning"
+		return
+	}
+
+	cutoff := now - probeBaselineWindow
+	var lat []float64
+	for _, s := range l.history {
+		if s.At >= cutoff && s.OK {
+			lat = append(lat, s.LatencyMs)
+		}
+	}
+	l.BaselineMs = 0
+	if len(lat) >= 3 {
+		p20 := percentile(lat, 0.2)
+		iqr := percentile(lat, 0.75) - percentile(lat, 0.25)
+		l.BaselineMs = p20 + iqr
+	}
+
+	latest := l.Latest.LatencyMs
+	// 硬熔断:任何最新样本超过 1000ms 直接 bad。
+	if latest >= probeHardFailMs {
+		l.Status = "bad"
+		return
+	}
+	switch {
+	case l.BadMs > 0 && latest >= float64(l.BadMs):
+		l.Status = "bad"
+	case l.WarnMs > 0 && latest >= float64(l.WarnMs):
+		l.Status = "warn"
+	case l.BaselineMs > 0 && latest > l.BaselineMs*2:
+		l.Status = "bad"
+	case l.BaselineMs > 0 && latest > l.BaselineMs:
+		l.Status = "warn"
+	default:
+		l.Status = "ok"
+	}
+}
+
+// percentile returns the p-th percentile (linear interpolation between the
+// closest ranks) of the sorted slice.
+func percentile(sorted []float64, p float64) float64 {
+	if len(sorted) == 0 {
+		return 0
+	}
+	sort.Float64s(sorted)
+	pos := p * float64(len(sorted)-1)
+	lo := int(pos)
+	hi := lo + 1
+	if hi >= len(sorted) {
+		return sorted[len(sorted)-1]
+	}
+	frac := pos - float64(lo)
+	return sorted[lo]*(1-frac) + sorted[hi]*frac
 }
 
 // tasksForNode builds the UpdateProbeTasks payload for one node.
@@ -235,4 +339,85 @@ func (h *Handler) topologyLinksSave(w http.ResponseWriter, r *http.Request) {
 		h.pushProbeTasksToNode(nodeID)
 	}
 	response.WriteJSON(w, response.OK(links))
+}
+
+// probeLinkStats aggregates a link's ring buffer for the detail drawer.
+type probeLinkStats struct {
+	Avg60Ms  float64 `json:"avg60Ms"`
+	FailRate float64 `json:"failRate"` // 最近 10 分钟失败占比 0-1
+	LossRate float64 `json:"lossRate"` // 最近 10 分钟平均丢包率 0-100
+}
+
+func computeProbeLinkStats(l *topologyLink, now int64) probeLinkStats {
+	var sum, count float64
+	var failed, total float64
+	var lossSum float64
+	for _, s := range l.history {
+		if s.At < now-probeAvgWindow {
+			continue
+		}
+		if s.OK {
+			sum += s.LatencyMs
+			count++
+		}
+	}
+	for _, s := range l.history {
+		if s.At < now-probeStatsWindow {
+			continue
+		}
+		total++
+		if !s.OK {
+			failed++
+		}
+		lossSum += s.LossPct
+	}
+	stats := probeLinkStats{LossRate: 0, FailRate: 0}
+	if count > 0 {
+		stats.Avg60Ms = sum / count
+	}
+	if total > 0 {
+		stats.FailRate = failed / total
+		stats.LossRate = lossSum / total
+	}
+	return stats
+}
+
+// topologyLinkHistory serves one link's ring-buffer samples plus short-window
+// stats for the canvas detail drawer.
+func (h *Handler) topologyLinkHistory(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		response.WriteJSON(w, response.ErrDefault("请求失败"))
+		return
+	}
+	if h == nil || h.repo == nil || h.probeLinks == nil {
+		response.WriteJSON(w, response.Err(-2, "database unavailable"))
+		return
+	}
+	var req struct {
+		ID string `json:"id"`
+	}
+	if err := decodeJSON(r.Body, &req); err != nil {
+		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
+		return
+	}
+	if !h.probeLinks.loaded {
+		h.probeLinks.load(h)
+	}
+	h.probeLinks.mu.Lock()
+	link, ok := h.probeLinks.links[req.ID]
+	var history []probeSample
+	if ok {
+		history = append([]probeSample(nil), link.history...)
+	}
+	h.probeLinks.mu.Unlock()
+	if !ok {
+		response.WriteJSON(w, response.ErrDefault("链路不存在"))
+		return
+	}
+	now := time.Now().UnixMilli()
+	response.WriteJSON(w, response.OK(map[string]interface{}{
+		"link":    link,
+		"history": history,
+		"stats":   computeProbeLinkStats(link, now),
+	}))
 }

@@ -363,6 +363,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/topology/overview", h.topologyOverview)
 	mux.HandleFunc("/api/v1/topology/links", h.topologyLinksList)
 	mux.HandleFunc("/api/v1/topology/links/save", h.topologyLinksSave)
+	mux.HandleFunc("/api/v1/topology/link-history", h.topologyLinkHistory)
 	mux.HandleFunc("/api/v1/tunnel/create", h.tunnelCreate)
 	mux.HandleFunc("/api/v1/tunnel/get", h.tunnelGet)
 	mux.HandleFunc("/api/v1/tunnel/update", h.tunnelUpdate)
