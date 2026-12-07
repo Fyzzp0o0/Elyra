@@ -6,8 +6,6 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
-
-	"go-backend/internal/store/model"
 )
 
 const (
@@ -197,13 +195,6 @@ func parseTunnelProbeTargetPortValue(raw interface{}) (int, error) {
 	default:
 		return 0, errors.New("测试目标端口必须是整数")
 	}
-}
-
-func effectiveTunnelProbeTarget(tunnel *model.Tunnel) tunnelProbeTarget {
-	if tunnel == nil {
-		return defaultTunnelProbeTarget()
-	}
-	return effectiveTunnelProbeTargetValues(tunnel.ProbeTargetHost, tunnel.ProbeTargetPort)
 }
 
 func effectiveTunnelProbeTargetValues(host string, port int) tunnelProbeTarget {

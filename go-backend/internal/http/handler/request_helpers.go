@@ -231,20 +231,6 @@ func randomToken(n int) string {
 	return hex.EncodeToString(buf)
 }
 
-func asInt64Slice(v interface{}) []int64 {
-	arr := asAnySlice(v)
-	if len(arr) == 0 {
-		return nil
-	}
-	ids := make([]int64, 0, len(arr))
-	for _, x := range arr {
-		if id := asInt64(x, 0); id > 0 {
-			ids = append(ids, id)
-		}
-	}
-	return ids
-}
-
 func parsePortRangeMinMax(input string) (int, int) {
 	input = strings.TrimSpace(input)
 	if input == "" {

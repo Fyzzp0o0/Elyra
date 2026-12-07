@@ -129,11 +129,6 @@ func newSystemUpgradeExecutor() *systemUpgradeExecutor {
 	return &systemUpgradeExecutor{deployDir: deployDir, serviceUnit: serviceUnit}
 }
 
-func pathExists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
-}
-
 func currentPanelVersion() string {
 	version := ""
 	for _, key := range []string{"ELYRA_VERSION"} {

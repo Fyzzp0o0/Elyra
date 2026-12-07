@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -1258,13 +1257,6 @@ func userRoleFromRequest(r *http.Request) (int64, int, error) {
 		return 0, 0, err
 	}
 	return userID, claims.RoleID, nil
-}
-
-func nullableNullInt64(v sql.NullInt64) interface{} {
-	if v.Valid {
-		return v.Int64
-	}
-	return nil
 }
 
 // flowCryptoCache caches AES crypto instances by secret to avoid per-request SHA256+GCM init.

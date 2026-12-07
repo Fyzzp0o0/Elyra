@@ -2,14 +2,9 @@ package repo
 
 import (
 	"errors"
-	"strconv"
-	"strings"
 	"time"
 
 	"go-backend/internal/store/model"
-
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 const userQuotaBytesPerGB int64 = 1024 * 1024 * 1024
@@ -54,103 +49,6 @@ func normalizeUserQuotaView(view *model.UserQuotaView, now time.Time) *model.Use
 		out.MonthlyUsedBytes = 0
 	}
 	return &out
-}
-
-func userQuotaExceeded(view *model.UserQuotaView) bool {
-	if view == nil {
-		return false
-	}
-	if view.DailyLimitGB > 0 && view.DailyUsedBytes >= view.DailyLimitGB*userQuotaBytesPerGB {
-		return true
-	}
-	if view.MonthlyLimitGB > 0 && view.MonthlyUsedBytes >= view.MonthlyLimitGB*userQuotaBytesPerGB {
-		return true
-	}
-	return false
-}
-
-func parsePausedForwardIDs(raw string) []int64 {
-	parts := strings.Split(strings.TrimSpace(raw), ",")
-	out := make([]int64, 0, len(parts))
-	seen := make(map[int64]struct{}, len(parts))
-	for _, part := range parts {
-		id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64)
-		if err != nil || id <= 0 {
-			continue
-		}
-		if _, ok := seen[id]; ok {
-			continue
-		}
-		seen[id] = struct{}{}
-		out = append(out, id)
-	}
-	return out
-}
-
-func joinPausedForwardIDs(ids []int64) string {
-	if len(ids) == 0 {
-		return ""
-	}
-	parts := make([]string, 0, len(ids))
-	seen := make(map[int64]struct{}, len(ids))
-	for _, id := range ids {
-		if id <= 0 {
-			continue
-		}
-		if _, ok := seen[id]; ok {
-			continue
-		}
-		seen[id] = struct{}{}
-		parts = append(parts, strconv.FormatInt(id, 10))
-	}
-	return strings.Join(parts, ",")
-}
-
-func (r *Repository) loadOrCreateUserQuotaTx(tx *gorm.DB, userID int64, now time.Time) (*model.UserQuota, error) {
-	if tx == nil {
-		return nil, errors.New("database unavailable")
-	}
-	dayKey, monthKey := userQuotaWindowKeys(now)
-	q := &model.UserQuota{}
-	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("user_id = ?", userID).First(q).Error
-	if err == nil {
-		return q, nil
-	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, err
-	}
-	nowMs := now.UnixMilli()
-	q = &model.UserQuota{
-		UserID:           userID,
-		DayKey:           dayKey,
-		MonthKey:         monthKey,
-		CreatedTime:      nowMs,
-		UpdatedTime:      nowMs,
-		PausedForwardIDs: "",
-	}
-	if err := tx.Create(q).Error; err != nil {
-		return nil, err
-	}
-	return q, nil
-}
-
-func applyUserQuotaWindowRoll(q *model.UserQuota, now time.Time) bool {
-	if q == nil {
-		return false
-	}
-	changed := false
-	dayKey, monthKey := userQuotaWindowKeys(now)
-	if q.DayKey != dayKey {
-		q.DayKey = dayKey
-		q.DailyUsedBytes = 0
-		changed = true
-	}
-	if q.MonthKey != monthKey {
-		q.MonthKey = monthKey
-		q.MonthlyUsedBytes = 0
-		changed = true
-	}
-	return changed
 }
 
 func (r *Repository) ListUserQuotaViewsByUserIDs(userIDs []int64, now time.Time) (map[int64]*model.UserQuotaView, error) {

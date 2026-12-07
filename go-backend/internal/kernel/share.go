@@ -380,14 +380,6 @@ func ClashProxy(e Endpoint) (yamlNode, bool) {
 	return p, true
 }
 
-// SingboxOutbounds renders the sing-box client outbounds (1.11+ schema) for
-// an endpoint. The first one carries the endpoint's tag; ShadowTLS adds a
-// second outbound the first detours through. Snell is left out: only
-// sing-box 1.14+ has it (see singboxOutbounds).
-func SingboxOutbounds(e Endpoint) ([]map[string]interface{}, bool) {
-	return singboxOutbounds(e, false)
-}
-
 // singboxOutbounds is SingboxOutbounds; snell includes built Snell inbounds
 // for sing-box 1.14+.
 func singboxOutbounds(e Endpoint, snell bool) ([]map[string]interface{}, bool) {

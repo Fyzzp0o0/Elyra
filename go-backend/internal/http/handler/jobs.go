@@ -152,14 +152,6 @@ func (h *Handler) runDailyMaintenanceLoop(ctx context.Context) {
 	}
 }
 
-func durationUntilNextDailyMaintenance(now time.Time) time.Duration {
-	next := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 5, 0, now.Location())
-	if !next.After(now) {
-		next = next.Add(24 * time.Hour)
-	}
-	return next.Sub(now)
-}
-
 func (h *Handler) runResetAndExpiryJob(now time.Time) {
 	if h == nil || h.repo == nil {
 		return

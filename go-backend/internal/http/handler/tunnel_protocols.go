@@ -57,11 +57,6 @@ func validateTunnelProtocol(protocol string) error {
 	return nil
 }
 
-// isElyraXTunnelProtocol reports whether the protocol is ElyraX.
-func isElyraXTunnelProtocol(protocol string) bool {
-	return strings.ToLower(strings.TrimSpace(protocol)) == TunnelProtocolElyraX
-}
-
 // tunnelCodecMetadata returns the metadata keys for a tunnel protocol.
 // ElyraX → elyrax.secret/elyrax.route;legacy → secure.secret/secure.ruleId.
 func tunnelCodecMetadata(protocol string) (secretKey, routeKey string, ok bool) {

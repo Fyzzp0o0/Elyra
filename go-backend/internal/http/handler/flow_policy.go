@@ -110,51 +110,6 @@ func parsePeerShareIDFromFederationTunnelName(tunnelName string) (int64, bool) {
 	return shareID, true
 }
 
-func (h *Handler) processPeerShareFlow(nodeID, runtimeID int64, item flowItem) {
-	if h == nil || h.repo == nil || nodeID <= 0 || runtimeID <= 0 {
-		return
-	}
-	runtime, err := h.repo.GetPeerShareRuntimeByID(runtimeID)
-	if err != nil || runtime == nil || runtime.NodeID != nodeID || runtime.Status != 1 {
-		return
-	}
-	h.addPeerShareFlow(nodeID, runtime.ShareID, item.D+item.U)
-}
-
-func (h *Handler) processPeerShareFlowFromForward(forwardID int64, nodeID int64, serviceName string, item flowItem) {
-	if h == nil || h.repo == nil || forwardID <= 0 || nodeID <= 0 {
-		return
-	}
-	// Prefer the reporting node's explicit shared ownership over a coincidentally
-	// equal local forward ID. Never fall back to a service on another node.
-	runtimes, err := h.repo.ListActiveForwardPeerShareRuntimesByNode(nodeID)
-	if err != nil {
-		return
-	}
-	for _, runtime := range runtimes {
-		if normalizeForwardRuntimeServiceName(runtime.ServiceName) == normalizeForwardRuntimeServiceName(serviceName) {
-			h.processPeerShareFlowByServiceName(nodeID, serviceName, item)
-			return
-		}
-	}
-	forward, err := h.getForwardRecord(forwardID)
-	if err != nil || forward == nil {
-		return
-	}
-	_, userID, _, ok := parseFlowServiceIDs(serviceName)
-	if !ok || userID != forward.UserID {
-		return
-	}
-	tunnelName, err := h.repo.GetTunnelName(forward.TunnelID)
-	if err != nil {
-		return
-	}
-	shareID, ok := parsePeerShareIDFromFederationTunnelName(tunnelName)
-	if ok {
-		h.addPeerShareFlow(nodeID, shareID, item.D+item.U)
-	}
-}
-
 func normalizeForwardRuntimeServiceName(serviceName string) string {
 	name := strings.TrimSpace(serviceName)
 	if strings.HasSuffix(name, "_tcp") {
@@ -164,30 +119,6 @@ func normalizeForwardRuntimeServiceName(serviceName string) string {
 		return strings.TrimSuffix(name, "_udp")
 	}
 	return name
-}
-
-func (h *Handler) processPeerShareFlowByServiceName(nodeID int64, serviceName string, item flowItem) {
-	if h == nil || h.repo == nil || nodeID <= 0 || strings.TrimSpace(serviceName) == "" {
-		return
-	}
-	runtimes, err := h.repo.ListActiveForwardPeerShareRuntimesByNode(nodeID)
-	if err != nil {
-		return
-	}
-	var shareID int64
-	for _, runtime := range runtimes {
-		if normalizeForwardRuntimeServiceName(runtime.ServiceName) != normalizeForwardRuntimeServiceName(serviceName) {
-			continue
-		}
-		if shareID != 0 {
-			log.Printf("ambiguous peer share runtime service=%s node_id=%d", serviceName, nodeID)
-			return
-		}
-		shareID = runtime.ShareID
-	}
-	if shareID > 0 {
-		h.addPeerShareFlow(nodeID, shareID, item.D+item.U)
-	}
 }
 
 func (h *Handler) enforcePeerShareFlowLimit(shareID int64) {
@@ -389,15 +320,6 @@ func (h *Handler) cleanOrphanedLimiters(nodeID int64, limiters []namedConfigItem
 func (h *Handler) tunnelExists(tunnelID int64) bool {
 	ok, _ := h.repo.TunnelExists(tunnelID)
 	return ok
-}
-
-func (h *Handler) forwardExists(forwardID int64) bool {
-	ok, _ := h.repo.ForwardExists(forwardID)
-	return ok
-}
-
-func (h *Handler) sendDeleteOrphanedForwardService(nodeID int64, serviceName string) {
-	h.sendDeleteOrphanedForwardServices(nodeID, []string{serviceName})
 }
 
 func (h *Handler) sendDeleteOrphanedForwardServices(nodeID int64, serviceNames []string) {

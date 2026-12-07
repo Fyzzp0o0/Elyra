@@ -16,14 +16,6 @@ import (
 // nftables 转发模式已剥离:以下接口保留空实现,调用方不再走该路径。
 // (原先的校验/计划/SSH/定时采集/规则绑定已随端口转发类型一起移除。)
 
-func isNftablesForwardMode(mode string) bool { return false }
-
-func (h *Handler) nodeUsesNftables(nodeID int64) (bool, error) { return false, nil }
-
-func (h *Handler) nodeUsesNftablesTx(tx *gorm.DB, nodeID int64) (bool, error) {
-	return false, nil
-}
-
 func (h *Handler) tunnelUsesNftables(tunnelID int64) (bool, []int64, error) {
 	return false, nil, nil
 }
@@ -32,15 +24,11 @@ func (h *Handler) validateNftablesForwardRequest(tunnel *tunnelRecord, remoteAdd
 	return nil
 }
 
-func (h *Handler) validateNftablesTunnelState(entryNodeIDs []int64) error { return nil }
-
 func (h *Handler) validateNftablesTunnelStateTx(tx *gorm.DB, entryNodeIDs []int64) error {
 	return nil
 }
 
 func (h *Handler) syncNftablesNode(nodeID int64) error { return nil }
-
-func (h *Handler) syncNftablesNodeLocked(nodeID int64) error { return nil }
 
 func (h *Handler) clearNftablesNode(nodeID int64) error { return nil }
 

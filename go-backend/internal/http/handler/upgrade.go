@@ -115,10 +115,6 @@ func (h *Handler) getGithubProxyConfig() (enabled bool, proxyURL string) {
 	return
 }
 
-func (h *Handler) buildGithubDownloadURL(version, filename string) string {
-	return h.buildDownloadURLFor(githubRepo, version, filename)
-}
-
 // buildAgentDownloadURL points at the agent-line repository's releases.
 func (h *Handler) buildAgentDownloadURL(version, filename string) string {
 	return h.buildDownloadURLFor(githubAgentRepo, version, filename)
@@ -376,14 +372,6 @@ func (h *Handler) nodeUpgrade(w http.ResponseWriter, r *http.Request) {
 		"version": version,
 		"message": result.Message,
 	}))
-}
-
-func resolveLatestRelease() (string, error) {
-	return resolveLatestReleaseByChannel(releaseChannelStable)
-}
-
-func resolveLatestReleaseAPI() (string, error) {
-	return resolveLatestReleaseByChannel(releaseChannelStable)
 }
 
 func (h *Handler) nodeBatchUpgrade(w http.ResponseWriter, r *http.Request) {

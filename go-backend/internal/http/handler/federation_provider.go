@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -551,96 +550,9 @@ func extractFederationServiceEntries(data interface{}) []map[string]interface{} 
 	return nil
 }
 
-func parseFederationForwardServiceBindings(data interface{}) []federationForwardServiceBinding {
-	serviceList := extractFederationServiceEntries(data)
-	bindings := make([]federationForwardServiceBinding, 0, len(serviceList))
-	for _, svcMap := range serviceList {
-		name := normalizeForwardRuntimeServiceName(asString(svcMap["name"]))
-		originalName := name
-		if shareID, original, ok := parsePeerShareServiceName(asString(svcMap["name"])); ok {
-			originalName = normalizeForwardRuntimeServiceName(original)
-			name = peerShareResourceName(shareID, "service", originalName)
-		}
-		if name == "" {
-			continue
-		}
-		if _, _, _, ok := parseFlowServiceIDs(originalName); !ok {
-			continue
-		}
-		addr := strings.TrimSpace(asString(svcMap["addr"]))
-		if addr == "" {
-			continue
-		}
-		_, portStr, err := net.SplitHostPort(addr)
-		if err != nil {
-			continue
-		}
-		port, err := strconv.Atoi(portStr)
-		if err != nil || port <= 0 {
-			continue
-		}
-		bindings = append(bindings, federationForwardServiceBinding{Name: name, Port: port})
-	}
-	return bindings
-}
-
-func parseFederationForwardServiceNamesForRelease(data interface{}) []string {
-	names := make(map[string]struct{})
-	appendName := func(raw string) {
-		name := normalizeForwardRuntimeServiceName(raw)
-		if name == "" {
-			return
-		}
-		if _, _, _, ok := parseFlowServiceIDs(name); !ok {
-			return
-		}
-		names[name] = struct{}{}
-	}
-
-	for _, svcMap := range extractFederationServiceEntries(data) {
-		appendName(asString(svcMap["name"]))
-	}
-
-	if dataMap, ok := data.(map[string]interface{}); ok {
-		for _, item := range asAnySlice(dataMap["services"]) {
-			appendName(asString(item))
-		}
-	}
-
-	for _, item := range asAnySlice(data) {
-		appendName(asString(item))
-	}
-
-	if len(names) == 0 {
-		return nil
-	}
-
-	out := make([]string, 0, len(names))
-	for name := range names {
-		out = append(out, name)
-	}
-	sort.Strings(out)
-	return out
-}
-
 func (h *Handler) bindPeerShareForwardRuntimeServices(share *repo.PeerShare, data interface{}) error {
 	// 分享端口(Role=forward 运行时)已剥离;资源仍照常保存。
 	return nil
-}
-
-func (h *Handler) releasePeerShareForwardRuntimeServices(share *repo.PeerShare, data interface{}) {
-	if h == nil || h.repo == nil || share == nil {
-		return
-	}
-	names := parseFederationForwardServiceNamesForRelease(data)
-	if len(names) == 0 {
-		return
-	}
-
-	now := time.Now().UnixMilli()
-	for _, name := range names {
-		_ = h.repo.MarkForwardPeerShareRuntimeReleasedByServiceName(share.ID, name, now)
-	}
 }
 
 func isFederationRuntimeCommandAllowed(commandType string) bool {

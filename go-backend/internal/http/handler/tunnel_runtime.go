@@ -274,10 +274,6 @@ func retryTunnelServiceAddWithCleanup(add func() error, cleanup func() error, wa
 	return add()
 }
 
-func (h *Handler) addTunnelServiceOnNode(nodeID, tunnelID int64, serviceData []map[string]interface{}) error {
-	return h.addTunnelServiceOnNodeWithMode(nodeID, tunnelID, serviceData, false)
-}
-
 func (h *Handler) addTunnelServiceOnNodeWithMode(nodeID, tunnelID int64, serviceData []map[string]interface{}, upsert bool) error {
 	if h == nil {
 		return errors.New("invalid tunnel service context")

@@ -126,10 +126,6 @@ func (h *Handler) diagnoseNftablesForwardRuntime(forward *forwardRecord) (map[st
 	return nil, false, nil
 }
 
-func (h *Handler) buildNftablesForwardDiagnosisResults(forward *forwardRecord, nodeID int64, targets []diagnosisTarget) ([]map[string]interface{}, error) {
-	return nil, nil
-}
-
 func (h *Handler) prepareForwardDiagnosis(forward *forwardRecord) (string, []diagnosisWorkItem, error) {
 	if forward == nil {
 		return "", nil, errForwardNotFound

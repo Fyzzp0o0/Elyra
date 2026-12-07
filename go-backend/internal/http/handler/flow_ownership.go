@@ -99,20 +99,3 @@ func (h *Handler) buildNodeFlowUploadBatch(nodeID int64, items []flowItem, metas
 	batch.peerShareUsage = sharedUsage
 	return batch
 }
-
-func (h *Handler) addPeerShareFlow(nodeID, shareID, delta int64) {
-	if nodeID <= 0 || shareID <= 0 || delta <= 0 {
-		return
-	}
-	share, err := h.repo.GetPeerShare(shareID)
-	if err != nil || share == nil || share.NodeID != nodeID {
-		return
-	}
-	if err := h.repo.AddPeerShareCurrentFlow(shareID, delta); err != nil {
-		return
-	}
-	share, err = h.repo.GetPeerShare(shareID)
-	if err == nil && isPeerShareFlowExceeded(share) {
-		h.enforcePeerShareFlowLimit(shareID)
-	}
-}
