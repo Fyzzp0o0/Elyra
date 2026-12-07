@@ -42,17 +42,18 @@ const (
 // releases (agent, install.sh), the kernels, and the data files they read.
 func ghMirrorRepos() map[string]bool {
 	repos := map[string]bool{
-		strings.ToLower(githubRepo):    true,
-		"xtls/xray-core":               true,
-		"sagernet/sing-box":            true,
-		"ihciah/shadow-tls":            true,
-		"zhboner/realm":                true,
-		"v2fly/geoip":                  true,
-		"v2fly/domain-list-community":  true,
-		"sagernet/sing-geosite":        true,
-		"sagernet/sing-geoip":          true,
-		"metacubex/meta-rules-dat":     true,
-		"blackmatrix7/ios_rule_script": true,
+		strings.ToLower(githubRepo):      true,
+		strings.ToLower(githubAgentRepo): true,
+		"xtls/xray-core":                 true,
+		"sagernet/sing-box":              true,
+		"ihciah/shadow-tls":              true,
+		"zhboner/realm":                  true,
+		"v2fly/geoip":                    true,
+		"v2fly/domain-list-community":    true,
+		"sagernet/sing-geosite":          true,
+		"sagernet/sing-geoip":            true,
+		"metacubex/meta-rules-dat":       true,
+		"blackmatrix7/ios_rule_script":   true,
 	}
 	// Scripts installed before the repository moved still ask for its old
 	// name; GitHub redirects those URLs to the new one.

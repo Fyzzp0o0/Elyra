@@ -19,6 +19,7 @@ func fakeGitHubMirrorUpstream(t *testing.T, down *atomic.Bool) map[string]*atomi
 	hits := map[string]*atomic.Int32{}
 	for _, p := range []string{
 		"/Fyzzp0o0/RePanel/releases/download/3.3.6/gost-amd64",
+		"/Fyzzp0o0/Elyra-agent/releases/download/agent-v5.8.0/gost-amd64",
 		"/blob/gost-amd64",
 		"/v2fly/geoip/releases/latest",
 		"/v2fly/geoip/releases/download/202610/geoip.dat",
@@ -36,7 +37,7 @@ func fakeGitHubMirrorUpstream(t *testing.T, down *atomic.Bool) map[string]*atomi
 			return
 		}
 		switch r.URL.Path {
-		case "/Fyzzp0o0/RePanel/releases/download/3.3.6/gost-amd64":
+		case "/Fyzzp0o0/RePanel/releases/download/3.3.6/gost-amd64", "/Fyzzp0o0/Elyra-agent/releases/download/agent-v5.8.0/gost-amd64":
 			// GitHub sends release files on to its asset host.
 			http.Redirect(w, r, "/blob/gost-amd64", http.StatusFound)
 		case "/blob/gost-amd64":
@@ -113,6 +114,25 @@ func TestGithubMirrorLatest(t *testing.T) {
 	rec = mirrorGet(t, "https://github.com/v2fly/domain-list-community/releases/latest/download/dlc.dat")
 	if rec.Code != http.StatusOK || rec.Body.String() != "dlc" {
 		t.Fatalf("latest via file redirect: %d %q", rec.Code, rec.Body.String())
+	}
+}
+
+// TestGithubMirrorServesAgentRepo guards the panel-relay path for node
+// installs and upgrades: with 加速地址 = 面板中转, the agent repository's
+// install.sh / gost-{ARCH} / checksum / signature all pass through the
+// mirror, so the agent repo must be whitelisted.
+func TestGithubMirrorServesAgentRepo(t *testing.T) {
+	var down atomic.Bool
+	fakeGitHubMirrorUpstream(t, &down)
+
+	rec := mirrorGet(t, "https://github.com/Fyzzp0o0/Elyra-agent/releases/download/agent-v5.8.0/gost-amd64")
+	if rec.Code != http.StatusOK || rec.Body.String() != "agent-binary" {
+		t.Fatalf("agent release download: %d %q", rec.Code, rec.Body.String())
+	}
+	// Same repo via the API (release list) is allowed too.
+	rec = mirrorGet(t, "https://api.github.com/repos/Fyzzp0o0/Elyra-agent/releases")
+	if rec.Code == http.StatusNotFound {
+		t.Fatalf("agent release api: %d", rec.Code)
 	}
 }
 
