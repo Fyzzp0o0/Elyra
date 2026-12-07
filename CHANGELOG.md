@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.9.0(2026-12-07)
+- 生产部署前系统性代码清理(双仓):
+  - 面板:删除后端 78 个死函数(含仅测试引用函数)与前端死文件/死 API/无用依赖;
+    nftables 写入路径收尾(历史值自动归一化为 agent);
+    发布脚本与工作流修复(Release Notes 正确摘取 CHANGELOG,guardd 校验签名补传);
+    订阅流量数据接入自动保留策略(保留 400 天,每日自动清理历史聚合)
+  - Agent(配套 agent-v5.8.0):Secure/SecureX 协议完整剥离;GOST 上游协议面裁剪,
+    仅保留面板实际下发子集;安装名统一为 Elyra-Agent(修复「删除服务器」时节点自卸载被拒)
+- 升级:建议节点 Agent 升级至 agent-v5.8.0;面板与既有 agent-v5.7.0 节点兼容,
+  但安装名修复与协议裁剪仅在新版 Agent 生效
+
 ## 5.8.0(2026-12-07)
 - Secure/SecureX 遗留完整剥离(见 archive/docs/secure-removal-plan.md):
   - 面板:协议常量/secure 元数据键/isSecureTunnelProtocol/
