@@ -2,6 +2,8 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
+	"log"
 	"net/http"
 	"sort"
 	"strings"
@@ -146,13 +148,16 @@ func (s *probeLinkStore) replace(h *Handler, incoming []*topologyLink) ([]*topol
 	s.links = normalized
 	s.loaded = true
 	s.mu.Unlock()
-	s.persist(h)
+	if err := s.persist(h); err != nil {
+		log.Printf("topology links persist failed: %v", err)
+		return nil, "保存探测链路失败,请查看面板日志"
+	}
 	return s.snapshot(), ""
 }
 
-func (s *probeLinkStore) persist(h *Handler) {
+func (s *probeLinkStore) persist(h *Handler) error {
 	if h == nil || h.repo == nil {
-		return
+		return errors.New("repository not initialized")
 	}
 	list := make([]*topologyLink, 0, len(s.links))
 	for _, l := range s.links {
@@ -161,9 +166,9 @@ func (s *probeLinkStore) persist(h *Handler) {
 	sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
 	b, err := json.Marshal(list)
 	if err != nil {
-		return
+		return err
 	}
-	_ = h.repo.UpsertConfig(probeLinksConfigKey, string(b), time.Now().UnixMilli())
+	return h.repo.UpsertConfig(probeLinksConfigKey, string(b), time.Now().UnixMilli())
 }
 
 // applyResult stores the latest result for a link owned by nodeID.

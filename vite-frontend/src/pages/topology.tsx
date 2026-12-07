@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+
+import toast from "react-hot-toast";
+
 import {
   CartesianGrid,
   Line,
@@ -228,7 +231,13 @@ export default function TopologyPage() {
       })),
     );
 
-    setLinks(res.data ?? next);
+    // 信封非 0 即失败:不得用乐观列表覆盖,否则 10 秒后轮询会用
+    // 服务端真实列表把它抹掉,表现为「保存了却消失」。
+    if (res.code !== 0 || !res.data) {
+      throw new Error(res.msg || "保存探测链路失败");
+    }
+
+    setLinks(res.data);
     setModal(null);
   };
 
@@ -497,12 +506,16 @@ export default function TopologyPage() {
         modal={modal}
         onClose={() => setModal(null)}
         onDelete={(id) => {
-          void persistLinks(links.filter((l) => l.id !== id));
+          void persistLinks(links.filter((l) => l.id !== id)).catch((e) =>
+            toast.error(e instanceof Error ? e.message : "删除失败"),
+          );
         }}
         onSave={(link) => {
           const rest = links.filter((l) => l.id !== link.id);
 
-          void persistLinks([...rest, link]);
+          void persistLinks([...rest, link]).catch((e) =>
+            toast.error(e instanceof Error ? e.message : "保存失败"),
+          );
         }}
       />
       <LinkDetailModal detail={detail} onClose={() => setDetail(null)} />
