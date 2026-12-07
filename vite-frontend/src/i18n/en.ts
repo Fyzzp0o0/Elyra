@@ -117,6 +117,7 @@ export const EN_DICT: Record<string, string> = {
   服务管理: "Servers",
   节点管理: "Nodes",
   隧道管理: "Tunnels",
+  链路拓扑: "Topology",
   线路: "Network",
   服务器: "Servers",
   节点: "Nodes",

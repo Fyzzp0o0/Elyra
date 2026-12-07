@@ -145,6 +145,34 @@ export const unbindGithub = (password: string) =>
 export const createNode = (data: NodeMutationPayload) =>
   Network.post("/node/create", data);
 export const getNodeList = () => Network.post<NodeApiItem[]>("/node/list");
+
+// ---------------------------------------------------------------- topology
+
+export interface TopologyOverviewNode {
+  id: number;
+  name: string;
+  status: number;
+  region?: string;
+  serverIp?: string;
+  latencyMs?: number;
+  latencyOk: boolean;
+  lossPct?: number;
+}
+
+export interface TopologyOverviewEdge {
+  source: number;
+  target: number;
+  tunnelId: number;
+  tunnelName: string;
+  protocol?: string;
+  chainType?: number;
+}
+
+export const getTopologyOverview = () =>
+  Network.post<{ nodes: TopologyOverviewNode[]; edges: TopologyOverviewEdge[] }>(
+    "/topology/overview",
+    {},
+  );
 /** Each node's traffic in its current period (from its reset day, panel time zone), corrected: id → [in, out]. */
 export const getNodeMonthTraffic = () =>
   Network.post<Record<string, [number, number]>>("/node/traffic/month", {

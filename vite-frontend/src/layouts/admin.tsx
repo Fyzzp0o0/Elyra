@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Network,
   Rss,
   Server,
   Settings,
@@ -77,6 +78,11 @@ export default function AdminLayout({
           path: "/relay",
           label: t("隧道管理"),
           icon: <Link2 className="h-4 w-4" strokeWidth={1.75} />,
+        },
+        {
+          path: "/topology",
+          label: t("链路拓扑"),
+          icon: <Network className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           path: "/subscription",
