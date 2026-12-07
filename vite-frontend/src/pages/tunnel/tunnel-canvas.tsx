@@ -750,8 +750,9 @@ export function CanvasView() {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-default-50/60 p-2">
-        <div className="flex gap-1 rounded-md border border-border bg-background p-0.5">
+      {/* 第一行:视图/隧道选择与操作 */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex gap-1 rounded-md border border-border p-0.5">
           {(
             [
               ["canvas", "画布"],
@@ -774,11 +775,10 @@ export function CanvasView() {
         </div>
         {viewMode === "canvas" && (
           <>
-            <span className="mx-1 h-6 w-px bg-border" />
             <div className="w-52">
               <Select
-                label="编辑隧道"
-                placeholder="新建隧道…"
+                aria-label="编辑隧道"
+                placeholder="＋ 新建隧道"
                 selectedKeys={selectedId ? [String(selectedId)] : ["__new__"]}
                 size="sm"
                 onSelectionChange={(keys) => {
@@ -801,48 +801,6 @@ export function CanvasView() {
             >
               质量
             </Button>
-            <span className="mx-1 h-6 w-px bg-border" />
-            <Input
-              className="w-48"
-              label="隧道名称"
-              placeholder="请输入隧道名称"
-              size="sm"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <div className="w-40">
-              <Select
-                label="传输"
-                selectedKeys={[transport]}
-                size="sm"
-                onSelectionChange={(keys) =>
-                  setTransport(
-                    String(Array.from(keys)[0] ?? "adaptive") as
-                      | "tcp"
-                      | "kcp"
-                      | "adaptive",
-                  )
-                }
-              >
-                <SelectItem key="adaptive">自适应(推荐)</SelectItem>
-                <SelectItem key="tcp">仅 TCP</SelectItem>
-                <SelectItem key="kcp">仅 KCP</SelectItem>
-              </Select>
-            </div>
-            <div className="w-40">
-              <Select
-                description="包长填充+恒速整形,隐藏流量特征(轻微带宽开销)"
-                label="流量整形"
-                selectedKeys={[shape ? "on" : "off"]}
-                size="sm"
-                onSelectionChange={(keys) =>
-                  setShape(String(Array.from(keys)[0] ?? "off") === "on")
-                }
-              >
-                <SelectItem key="on">开启</SelectItem>
-                <SelectItem key="off">关闭</SelectItem>
-              </Select>
-            </div>
             <Button
               size="sm"
               variant="bordered"
@@ -852,10 +810,9 @@ export function CanvasView() {
             </Button>
             <div className="flex-1" />
             <Button
-              className="px-5 font-semibold"
               color="primary"
               isDisabled={saving}
-              size="md"
+              size="sm"
               onPress={async () => {
                 setSaving(true);
                 try {
@@ -865,11 +822,58 @@ export function CanvasView() {
                 }
               }}
             >
-              {selectedId ? "保存修改" : "创建隧道"}
+              {selectedId ? "保存修改" : "新建隧道"}
             </Button>
           </>
         )}
       </div>
+
+      {/* 第二行:隧道表单(仅画布视图) */}
+      {viewMode === "canvas" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            className="w-48"
+            label="隧道名称"
+            placeholder="请输入隧道名称"
+            size="sm"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <div className="w-40">
+            <Select
+              label="传输"
+              selectedKeys={[transport]}
+              size="sm"
+              onSelectionChange={(keys) =>
+                setTransport(
+                  String(Array.from(keys)[0] ?? "adaptive") as
+                    | "tcp"
+                    | "kcp"
+                    | "adaptive",
+                )
+              }
+            >
+              <SelectItem key="adaptive">自适应(推荐)</SelectItem>
+              <SelectItem key="tcp">仅 TCP</SelectItem>
+              <SelectItem key="kcp">仅 KCP</SelectItem>
+            </Select>
+          </div>
+          <div className="w-40">
+            <Select
+              description="包长填充+恒速整形,隐藏流量特征(轻微带宽开销)"
+              label="流量整形"
+              selectedKeys={[shape ? "on" : "off"]}
+              size="sm"
+              onSelectionChange={(keys) =>
+                setShape(String(Array.from(keys)[0] ?? "off") === "on")
+              }
+            >
+              <SelectItem key="on">开启</SelectItem>
+              <SelectItem key="off">关闭</SelectItem>
+            </Select>
+          </div>
+        </div>
+      )}
 
       {viewMode === "lines" ? (
         <LinesView />
