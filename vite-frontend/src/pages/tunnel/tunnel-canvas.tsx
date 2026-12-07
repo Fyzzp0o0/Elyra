@@ -12,7 +12,6 @@ import { Button } from "@/shadcn-bridge/heroui/button";
 import { Input } from "@/shadcn-bridge/heroui/input";
 import { Modal } from "@/shadcn-bridge/heroui/modal";
 import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
-import { Switch } from "@/shadcn-bridge/heroui/switch";
 import { createTunnel, getNodeList, getTunnelList, updateTunnel } from "@/api";
 import { TunnelMonitorView } from "@/components/lazy-charts";
 import { LinesView } from "@/pages/relay-lines";
@@ -59,7 +58,7 @@ export function TunnelCanvas({
   const [edges, setEdges] = useState<CanvasEdge[]>([]);
   const [name, setName] = useState(initial?.name ?? "");
   const [transport, setTransport] = useState<"adaptive" | "tcp" | "kcp">(
-    initial?.transport ?? "tcp",
+    initial?.transport ?? "adaptive",
   );
   const [shape, setShape] = useState(initial?.shape ?? false);
   const [saving, setSaving] = useState(false);
@@ -69,6 +68,7 @@ export function TunnelCanvas({
     x: number;
     y: number;
   } | null>(null);
+  const [draggingOver, setDraggingOver] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   useEffect(() => {
@@ -79,7 +79,7 @@ export function TunnelCanvas({
   useEffect(() => {
     if (!initial) {
       setName("");
-      setTransport("tcp");
+      setTransport("adaptive");
       setShape(false);
       setNodes([]);
       setEdges([]);
@@ -109,7 +109,7 @@ export function TunnelCanvas({
       for (const hop of initial.inNodeId ?? []) addNode(hop.nodeId, 0);
       for (const hop of initial.outNodeId ?? []) addNode(hop.nodeId, 1);
       setName(initial.name ?? "");
-      setTransport(initial.transport ?? "tcp");
+      setTransport(initial.transport ?? "adaptive");
       setShape(initial.shape ?? false);
       setNodes([...placed.values()]);
       const newEdges: CanvasEdge[] = [];
@@ -369,6 +369,7 @@ export function TunnelCanvas({
       <g
         key={n.id}
         className="cursor-grab"
+        style={{ animation: "fadePop 0.3s ease-out" }}
         transform={`translate(${n.x}, ${n.y})`}
         onPointerDown={(e) => {
           const start = svgPoint(e);
@@ -468,27 +469,39 @@ export function TunnelCanvas({
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
-        <Select
-          className="w-36"
-          label="传输"
-          selectedKeys={[transport]}
-          size="sm"
-          onSelectionChange={(keys) =>
-            setTransport(
-              String(Array.from(keys)[0] ?? "tcp") as
-                | "tcp"
-                | "kcp"
-                | "adaptive",
-            )
-          }
-        >
-          <SelectItem key="tcp">tcp</SelectItem>
-          <SelectItem key="kcp">kcp</SelectItem>
-          <SelectItem key="adaptive">adaptive</SelectItem>
-        </Select>
-        <Switch isSelected={shape} size="sm" onValueChange={setShape}>
-          流量整形
-        </Switch>
+        <div className="w-40">
+          <Select
+            label="传输"
+            selectedKeys={[transport]}
+            size="sm"
+            onSelectionChange={(keys) =>
+              setTransport(
+                String(Array.from(keys)[0] ?? "adaptive") as
+                  | "tcp"
+                  | "kcp"
+                  | "adaptive",
+              )
+            }
+          >
+            <SelectItem key="adaptive">自适应(推荐)</SelectItem>
+            <SelectItem key="tcp">仅 TCP</SelectItem>
+            <SelectItem key="kcp">仅 KCP</SelectItem>
+          </Select>
+        </div>
+        <div className="w-40">
+          <Select
+            description="包长填充+恒速整形,隐藏流量特征(轻微带宽开销)"
+            label="流量整形"
+            selectedKeys={[shape ? "on" : "off"]}
+            size="sm"
+            onSelectionChange={(keys) =>
+              setShape(String(Array.from(keys)[0] ?? "off") === "on")
+            }
+          >
+            <SelectItem key="on">开启</SelectItem>
+            <SelectItem key="off">关闭</SelectItem>
+          </Select>
+        </div>
         <Button size="sm" variant="bordered" onPress={autoLayout}>
           自动排版
         </Button>
@@ -524,7 +537,7 @@ export function TunnelCanvas({
               <button
                 key={s.id}
                 draggable
-                className="mb-1 block w-full cursor-grab rounded-md border border-border px-2 py-1.5 text-left text-sm hover:bg-default-100"
+                className="mb-1.5 block w-full cursor-grab rounded-lg border border-border bg-default-50 px-2.5 py-2 text-left shadow-xs transition-all hover:-translate-y-px hover:border-primary/40 hover:shadow-md active:cursor-grabbing"
                 type="button"
                 onClick={() => addServerToCanvas(s)}
                 onDragStart={(e) => {
@@ -532,11 +545,18 @@ export function TunnelCanvas({
                   e.dataTransfer.effectAllowed = "copy";
                 }}
               >
-                <span className="flex items-center gap-1.5">
+                <span className="flex items-center gap-2">
                   <span
-                    className={`inline-block size-2 rounded-full ${s.status === 1 ? "bg-emerald-500" : "bg-red-500"}`}
+                    className={`inline-block size-2.5 shrink-0 rounded-full ${s.status === 1 ? "bg-emerald-500" : "bg-red-500"}`}
                   />
-                  <span className="truncate">{s.name}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">
+                      {s.name}
+                    </span>
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      {s.region || "未标注地区"}
+                    </span>
+                  </span>
                 </span>
               </button>
             ))}
@@ -550,7 +570,31 @@ export function TunnelCanvas({
         </div>
 
         {/* 画布 */}
-        <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-border">
+        <div
+          className="relative min-h-0 flex-1 overflow-auto rounded-lg border border-border"
+          onDragLeave={() => setDraggingOver(false)}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDraggingOver(true);
+          }}
+          onDrop={(e) => {
+            setDraggingOver(false);
+            onDrop(e);
+          }}
+        >
+          <style>{`
+            @keyframes fadePop {
+              from { opacity: 0; }
+              to { opacity: 1; }
+            }
+          `}</style>
+          {draggingOver && (
+            <div className="pointer-events-none absolute inset-3 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-primary/60 bg-primary/5">
+              <span className="text-sm font-medium text-primary">
+                释放到画布,加入链路
+              </span>
+            </div>
+          )}
           <svg
             ref={svgRef}
             className="block h-full w-full"
@@ -687,28 +731,29 @@ export function CanvasView() {
         </div>
         {viewMode === "canvas" && (
           <>
-            <Select
-              className="w-56"
-              label="编辑隧道"
-              placeholder="新建隧道…"
-              selectedKeys={selectedId ? [String(selectedId)] : ["__new__"]}
-              size="sm"
-              onSelectionChange={(keys) => {
-                const key = String(Array.from(keys)[0] ?? "__new__");
+            <div className="w-56">
+              <Select
+                label="编辑隧道"
+                placeholder="新建隧道…"
+                selectedKeys={selectedId ? [String(selectedId)] : ["__new__"]}
+                size="sm"
+                onSelectionChange={(keys) => {
+                  const key = String(Array.from(keys)[0] ?? "__new__");
 
-                if (key === "__new__") {
-                  setSelectedId(null);
-                } else {
-                  setSelectedId(Number(key));
-                }
-                setEditorKey((k) => k + 1);
-              }}
-            >
-              <SelectItem key="__new__">＋ 新建隧道</SelectItem>
-              {tunnels.map((t) => (
-                <SelectItem key={String(t.id)}>{t.name}</SelectItem>
-              ))}
-            </Select>
+                  if (key === "__new__") {
+                    setSelectedId(null);
+                  } else {
+                    setSelectedId(Number(key));
+                  }
+                  setEditorKey((k) => k + 1);
+                }}
+              >
+                <SelectItem key="__new__">＋ 新建隧道</SelectItem>
+                {tunnels.map((t) => (
+                  <SelectItem key={String(t.id)}>{t.name}</SelectItem>
+                ))}
+              </Select>
+            </div>
             <Button
               isDisabled={!selectedId}
               size="sm"

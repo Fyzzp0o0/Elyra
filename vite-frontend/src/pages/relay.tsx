@@ -31,8 +31,8 @@ function readTab(): RelayTab {
 }
 
 const TABS: Array<{ key: RelayTab; label: string }> = [
-  { key: "canvas", label: "画布" },
   { key: "tunnels", label: "列表" },
+  { key: "canvas", label: "画布" },
 ];
 
 /** 中转: relay lines per landing, plus the tunnel and rule pages. */
