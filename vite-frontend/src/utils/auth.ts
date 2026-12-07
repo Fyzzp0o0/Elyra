@@ -1,7 +1,15 @@
-import { getRoleIdFromToken, isTokenValid } from "./jwt";
+import {
+  getAdminFlag,
+  getRoleId,
+  getToken as getSessionToken,
+} from "./session";
+import { isTokenValid } from "./jwt";
 
 /**
  * 权限工具类
+ *
+ * 会话唯一来源是 utils/session(localStorage 会话 + sessionUpdated 事件)。
+ * 本文件只保留基于会话的便捷判断;JWT 仅用于 isLoggedIn 的有效期校验。
  */
 
 /**
@@ -9,7 +17,7 @@ import { getRoleIdFromToken, isTokenValid } from "./jwt";
  * @returns token
  */
 export function getToken(): string | null {
-  return localStorage.getItem("token");
+  return getSessionToken();
 }
 
 /**
@@ -17,13 +25,7 @@ export function getToken(): string | null {
  * @returns 角色ID
  */
 export function getCurrentUserRoleId(): number | null {
-  const token = getToken();
-
-  if (!token || !isTokenValid(token)) {
-    return null;
-  }
-
-  return getRoleIdFromToken(token);
+  return getRoleId();
 }
 
 /**
@@ -31,9 +33,7 @@ export function getCurrentUserRoleId(): number | null {
  * @returns 是否是管理员
  */
 export function isAdmin(): boolean {
-  const roleId = getCurrentUserRoleId();
-
-  return roleId === 0;
+  return getAdminFlag();
 }
 
 /**
@@ -42,9 +42,7 @@ export function isAdmin(): boolean {
  * @returns 是否有指定角色
  */
 export function hasRole(targetRoleId: number): boolean {
-  const roleId = getCurrentUserRoleId();
-
-  return roleId === targetRoleId;
+  return getRoleId() === targetRoleId;
 }
 
 /**
@@ -52,7 +50,7 @@ export function hasRole(targetRoleId: number): boolean {
  * @returns 是否已登录
  */
 export function isLoggedIn(): boolean {
-  const token = getToken();
+  const token = getSessionToken();
 
   return token ? isTokenValid(token) : false;
 }
