@@ -103,28 +103,32 @@ export function TunnelCanvas({
         });
       };
 
-      for (const chain of initial.chainNodes ?? []) {
-        chain.forEach((hop, i) => addNode(hop.nodeId, i + 1));
-      }
+      const chainGroups = initial.chainNodes ?? [];
+
+      chainGroups.forEach((group, i) =>
+        group.forEach((hop) => addNode(hop.nodeId, i + 1)),
+      );
       for (const hop of initial.inNodeId ?? []) addNode(hop.nodeId, 0);
-      for (const hop of initial.outNodeId ?? []) addNode(hop.nodeId, 1);
+      for (const hop of initial.outNodeId ?? [])
+        addNode(hop.nodeId, chainGroups.length + 1);
       setName(initial.name ?? "");
       setTransport(initial.transport ?? "adaptive");
       setShape(initial.shape ?? false);
       setNodes([...placed.values()]);
+      // 层级全互联:入口 → 每级 → 落地,同级之间互不相连
       const newEdges: CanvasEdge[] = [];
-      const addEdge = (from: number, to: number) => {
-        if (from > 0 && to > 0 && from !== to) newEdges.push({ from, to });
-      };
+      const levelsOf: number[][] = [
+        (initial.inNodeId ?? []).map((h) => h.nodeId),
+        ...chainGroups.map((g) => g.map((h) => h.nodeId)),
+        (initial.outNodeId ?? []).map((h) => h.nodeId),
+      ];
 
-      for (const chain of initial.chainNodes ?? []) {
-        const entry = initial.inNodeId?.[0]?.nodeId ?? 0;
-        const exit = initial.outNodeId?.[0]?.nodeId ?? 0;
-        const path = [entry, ...chain.map((h) => h.nodeId), exit].filter(
-          (v) => v > 0,
-        );
-
-        for (let i = 0; i + 1 < path.length; i++) addEdge(path[i], path[i + 1]);
+      for (let i = 0; i + 1 < levelsOf.length; i++) {
+        for (const from of levelsOf[i]) {
+          for (const to of levelsOf[i + 1]) {
+            if (from > 0 && to > 0 && from !== to) newEdges.push({ from, to });
+          }
+        }
       }
       setEdges(newEdges);
     });
@@ -188,8 +192,9 @@ export function TunnelCanvas({
     return { entries, exits, problems };
   }, [nodes, edges]);
 
-  // 全部路径(入口→任意落地),用于展开多条并行链(支持多出口)
-  const allPaths = useMemo((): number[][] => {
+  // 层级模型(与后端一致):chainNodes 每组 = 同一级的一组并行机器,
+  // 级间全互联;入口/落地单独。levels[d] = 该深度的机器(不含入口/落地)。
+  const levels = useMemo((): number[][] => {
     if (structure.entries.length !== 1 || structure.exits.length === 0)
       return [];
     const entry = structure.entries[0].id;
@@ -202,26 +207,71 @@ export function TunnelCanvas({
       l.push(e.to);
       adj.set(e.from, l);
     }
-    const paths: number[][] = [];
-    const walk = (cur: number, trail: number[]) => {
-      const next = [...trail, cur];
+    // 最长路径深度(BFS)
+    const depth = new Map<number, number>();
+    const queue = [entry];
 
-      if (exitSet.has(cur)) {
-        paths.push(next);
-        if (paths.length >= 16) return;
+    depth.set(entry, 0);
+    while (queue.length) {
+      const cur = queue.shift()!;
 
-        return;
-      }
       for (const t of adj.get(cur) ?? []) {
-        if (trail.includes(t)) continue;
-        walk(t, next);
-        if (paths.length >= 16) return;
+        const nd = (depth.get(cur) ?? 0) + 1;
+
+        if ((depth.get(t) ?? -1) < nd) {
+          depth.set(t, nd);
+          queue.push(t);
+        }
       }
-    };
+    }
+    const maxDepth = Math.max(...[...depth.values()], 0);
+    const out: number[][] = [];
 
-    walk(entry, []);
+    for (let d = 1; d <= maxDepth; d++) {
+      const lvl = nodes
+        .filter((n) => (depth.get(n.id) ?? 0) === d && !exitSet.has(n.id))
+        .map((n) => n.id)
+        .sort((a, b) => a - b);
 
-    return paths;
+      if (lvl.length > 0) out.push(lvl);
+    }
+
+    return out;
+  }, [nodes, edges, structure]);
+
+  // 落地深度一致性:所有落地必须与最后一级同深(否则无法映射到层级模型)
+  const exitDepthOK = useMemo(() => {
+    if (structure.entries.length !== 1 || structure.exits.length === 0)
+      return true;
+    const entry = structure.entries[0].id;
+    const adj = new Map<number, number[]>();
+
+    for (const e of edges) {
+      const l = adj.get(e.from) ?? [];
+
+      l.push(e.to);
+      adj.set(e.from, l);
+    }
+    const depth = new Map<number, number>();
+    const queue = [entry];
+
+    depth.set(entry, 0);
+    while (queue.length) {
+      const cur = queue.shift()!;
+
+      for (const t of adj.get(cur) ?? []) {
+        const nd = (depth.get(cur) ?? 0) + 1;
+
+        if ((depth.get(t) ?? -1) < nd) {
+          depth.set(t, nd);
+          queue.push(t);
+        }
+      }
+    }
+    const exitDepths = structure.exits.map((n) => depth.get(n.id) ?? 0);
+    const maxDepth = Math.max(...[...depth.values()], 0);
+
+    return exitDepths.every((d) => d === maxDepth);
   }, [edges, structure]);
 
   const addServerToCanvas = (srv: NodeApiItem, x?: number, y?: number) => {
@@ -244,7 +294,11 @@ export function TunnelCanvas({
 
   // 自动排版:入口在最左,按深度分列,同级纵向排开
   const autoLayout = useCallback(() => {
-    if (structure.entries.length !== 1) return;
+    if (structure.entries.length !== 1) {
+      toast.error("先连好链路(有且只有一个入口),再点自动排版");
+
+      return;
+    }
     const adj = new Map<number, number[]>();
 
     for (const e of edges) {
@@ -311,17 +365,21 @@ export function TunnelCanvas({
 
       return;
     }
+    if (!exitDepthOK) {
+      setError("所有落地必须连在最后一级(层级模型无法表达不同深度的落地)");
+
+      return;
+    }
     if (!name.trim()) {
       setError("请先填写隧道名称");
 
       return;
     }
     const entry = structure.entries[0];
-    let chainNodes: TunnelChainNodePayload[][] = allPaths.map((path) =>
-      path.slice(1, -1).map((id) => payloadNode(id)),
+    // 层级分组:chainNodes 每组 = 一级并行机器(与后端隧道模型一致)
+    const chainNodes: TunnelChainNodePayload[][] = levels.map((lvl) =>
+      lvl.map((id) => payloadNode(id)),
     );
-
-    if (chainNodes.length === 0) chainNodes.push([]);
     const payload = {
       id: initial?.id,
       name: name.trim(),
