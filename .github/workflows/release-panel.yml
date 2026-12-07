@@ -1,7 +1,6 @@
 name: Build Panel Release
 
 env:
-  VERSION: "2.0.7-beta"  # 分支推送时使用的默认版本
   # 面板与 Agent 分属两个仓库:构建时注入双指针。
   PANEL_REPO: ${{ github.repository }}
   AGENT_REPO: "Fyzzp0o0/Elyra-agent"
@@ -34,33 +33,16 @@ jobs:
       - name: Determine version and build strategy
         id: version
         run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" || "${{ github.ref_type }}" == "tag" ]]; then
-            # Tag 或手动触发：使用 tag 名 / 填写的版本号，全量构建并发版
-            VERSION="${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}"
-            if [[ ! "$VERSION" =~ ^[0-9][0-9A-Za-z.-]*$ ]]; then
-              echo "::error::版本号必须以数字开头，例如 3.12.0"
-              exit 1
-            fi
-            echo "🏷️ Release version: $VERSION"
-            echo "version=$VERSION" >> $GITHUB_OUTPUT
-            echo "is_tag=true" >> $GITHUB_OUTPUT
-            echo "should_build=true" >> $GITHUB_OUTPUT
-          else
-            # 分支触发：使用 env.VERSION，检查是否需要构建
-            VERSION="${{ env.VERSION }}"
-            echo "🌿 Branch trigger detected, using version: $VERSION"
-            echo "version=$VERSION" >> $GITHUB_OUTPUT
-            echo "is_tag=false" >> $GITHUB_OUTPUT
-
-            # 检查 tag 是否已存在
-            if git rev-parse "$VERSION" >/dev/null 2>&1; then
-              echo "Tag $VERSION already exists"
-              echo "should_build=false" >> $GITHUB_OUTPUT
-            else
-              echo "Tag $VERSION does not exist, will build all components"
-              echo "should_build=true" >> $GITHUB_OUTPUT
-            fi
+          # 仅 tag 或手动触发：使用 tag 名 / 填写的版本号，全量构建并发版
+          VERSION="${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}"
+          if [[ ! "$VERSION" =~ ^[0-9][0-9A-Za-z.-]*$ ]]; then
+            echo "::error::版本号必须以数字开头，例如 3.12.0"
+            exit 1
           fi
+          echo "🏷️ Release version: $VERSION"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "is_tag=true" >> $GITHUB_OUTPUT
+          echo "should_build=true" >> $GITHUB_OUTPUT
 
   verify-backend:
     name: Verify Backend (vet + full tests)
@@ -90,7 +72,7 @@ jobs:
         run: go test -count=1 ./...
 
   build-panel-binaries:
-    name: Build Panel Backend Binaries (with status theme)
+    name: Build Panel Backend Binaries
     needs: [check-version, verify-backend]
     if: needs.check-version.outputs.should_build == 'true'
     runs-on: ubuntu-latest
@@ -244,7 +226,6 @@ jobs:
           # upstream name the checked-in scripts carry.
           sed -i -E "s|^REPO=\"[^\"]*\"|REPO=\"${REPO}\"|" ./artifacts/panel_install.sh
           grep -q "^REPO=\"${REPO}\"" ./artifacts/panel_install.sh
-          sed -i "s|2.0.7-beta|${VERSION}|g" ./artifacts/panel_install.sh
 
           # 注入固定版本号，使从 Release 页下载的脚本只安装该版本
           sed -i "s|^PINNED_VERSION=\"\"|PINNED_VERSION=\"${VERSION}\"|" ./artifacts/panel_install.sh
@@ -266,7 +247,7 @@ jobs:
         run: |
           VERSION="${{ needs.check-version.outputs.version }}"
 
-          # 更新内容取自 doc/changelog.md 里这个版本的一节，没有时列出上个版本以来的提交
+          # 更新内容取自 CHANGELOG.md 里这个版本的一节，没有时列出上个版本以来的提交
           .github/scripts/release-notes.sh "${VERSION}" "${{ github.repository }}" \
             "https://github.com/${{ github.repository }}" "${{ github.sha }}" > release-notes.md
           cat release-notes.md
@@ -290,6 +271,8 @@ jobs:
           gh release upload "${VERSION}" ./artifacts/Elyra-Guardd-linux-arm64 --clobber
           gh release upload "${VERSION}" ./artifacts/Elyra-Guardd-linux-amd64.sha256 --clobber
           gh release upload "${VERSION}" ./artifacts/Elyra-Guardd-linux-arm64.sha256 --clobber
+          gh release upload "${VERSION}" ./artifacts/Elyra-Guardd-linux-amd64.sha256.sig --clobber
+          gh release upload "${VERSION}" ./artifacts/Elyra-Guardd-linux-arm64.sha256.sig --clobber
 
           echo "📤 上传前端静态包..."
           gh release upload "${VERSION}" ./artifacts/Elyra-Panel-frontend.tar.gz --clobber
@@ -297,5 +280,4 @@ jobs:
           gh release upload "${VERSION}" ./artifacts/Elyra-Panel-frontend.tar.gz.sha256.sig --clobber
 
           echo "📤 上传安装脚本..."
-          gh release upload "${VERSION}" ./artifacts/panel_install.sh --clobber
           gh release upload "${VERSION}" ./artifacts/panel_install.sh --clobber
