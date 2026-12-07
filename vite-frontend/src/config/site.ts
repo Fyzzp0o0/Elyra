@@ -17,6 +17,11 @@ const PUBLIC_BRAND_CONFIG_KEYS = [
   "app_bg_image_light",
   "app_bg_image_dark",
   "hide_footer_brand",
+  // 池塘(水庭)公开键:未登录访客的首页(含移动端)据此决定显示
+  // 池塘还是状态页,并应用密度/饵料色。
+  "pond_zen_mode",
+  "pond_fish_density",
+  "pond_pellet_color",
 ] as const;
 const SENSITIVE_CONFIG_KEYS = new Set([
   "jwt_secret",

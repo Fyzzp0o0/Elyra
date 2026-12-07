@@ -153,7 +153,19 @@ const ZenHome = ({ onLogin }: { onLogin: () => void }) => {
 /** 首页:公开探针页(水庭模式时仅池塘)+ 右上角登录小窗。 */
 const HomePage = () => {
   const [loginOpen, setLoginOpen] = useState(false);
-  const zen = !isLoggedIn() && localStorage.getItem("vite_config_pond_zen_mode") === "true";
+  const [zen, setZen] = useState(
+    () => !isLoggedIn() && localStorage.getItem("vite_config_pond_zen_mode") === "true",
+  );
+
+  useEffect(() => {
+    // 访客浏览器(含移动端)在公开配置拉取完成后才拿到水庭开关,
+    // 这里订阅更新,拉取落地后自动切换为纯池塘首页。
+    const update = () =>
+      setZen(!isLoggedIn() && localStorage.getItem("vite_config_pond_zen_mode") === "true");
+
+    window.addEventListener("site-config-updated", update);
+    return () => window.removeEventListener("site-config-updated", update);
+  }, []);
 
   return (
     <>

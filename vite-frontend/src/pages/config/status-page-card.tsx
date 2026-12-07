@@ -104,6 +104,11 @@ export function StatusPageSettings({
           ，登录页也会出现入口。
         </p>
       )}
+      {enabled && configs.pond_zen_mode === "true" && (
+        <p className="text-xs text-warning-600">
+          水庭模式已开启：访客首页只显示池塘与登录按钮，状态内容被隐藏（两者可同时开启，水庭模式优先）。
+        </p>
+      )}
 
       <Field help="留空使用应用名称" label="标题">
         <Input

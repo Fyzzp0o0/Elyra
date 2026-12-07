@@ -182,7 +182,7 @@ const CONFIG_ITEMS: ConfigItem[] = [
   {
     key: "pond_zen_mode",
     label: "水庭模式",
-    description: "开启后未登录访客看到的首页只有池塘与登录按钮,不显示服务器状态",
+    description: "开启后未登录访客看到的首页只有池塘与登录按钮,不显示服务器状态;即使「开启状态页」已开启,水庭模式也优先",
     type: "switch",
   },
   {

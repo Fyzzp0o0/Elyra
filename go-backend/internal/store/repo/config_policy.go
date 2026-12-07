@@ -20,6 +20,11 @@ var publicConfigKeys = map[string]struct{}{
 	"is_commercial":       {},
 	"hide_footer_brand":   {},
 	"status_page_enabled": {},
+	// 池塘(水庭)外观与隐私开关:未登录访客的首页需要它们决定
+	// 显示池塘还是状态页,故列入公开键。
+	"pond_zen_mode":     {},
+	"pond_fish_density": {},
+	"pond_pellet_color": {},
 }
 
 var sensitiveConfigKeys = map[string]struct{}{
