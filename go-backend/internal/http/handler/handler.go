@@ -67,6 +67,7 @@ type Handler struct {
 	nodeLatency   *nodeLatencyStore
 	nodeRoutes    *nodeRouteStore
 	relayLatency  *relayLatencyStore
+	probeLinks    *probeLinkStore
 	latencyAlerts *latencyAlertTracker
 	notifier      *notifier
 	bestExit      *bestExitManager
@@ -141,6 +142,7 @@ func New(repo *repo.Repository, jwtSecret string) *Handler {
 		nodeLatency:              newNodeLatencyStore(),
 		nodeRoutes:               newNodeRouteStore(),
 		relayLatency:             newRelayLatencyStore(),
+		probeLinks:               newProbeLinkStore(),
 		latencyAlerts:            newLatencyAlertTracker(),
 		notifier:                 newNotifier(),
 		pingSlots:                newNodePingSlots(),
@@ -152,8 +154,16 @@ func New(repo *repo.Repository, jwtSecret string) *Handler {
 	}
 	h.healthCheck = health.NewChecker(repo, h.wsServer)
 	h.qualityProber = newTunnelQualityProber(h)
-	h.wsServer.SetNodeOnlineHook(h.onNodeOnline)
+	h.wsServer.SetNodeOnlineHook(func(nodeID int64) {
+		h.onNodeOnline(nodeID)
+		h.pushProbeTasksToNode(nodeID)
+	})
 	h.wsServer.SetNodeOfflineHook(h.notifyNodeOffline)
+	h.wsServer.SetProbeReportHook(func(nodeID int64, results []ws.ProbeReportItem) {
+		if h.probeLinks != nil {
+			h.probeLinks.applyResult(nodeID, results)
+		}
+	})
 	h.wsServer.SetNodeMetricHook(func(nodeID int64, info ws.SystemInfo) {
 		metricInfo := metrics.SystemInfo{
 			Uptime:           info.Uptime,
@@ -351,6 +361,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc(ghMirrorPath, h.githubMirror)
 	mux.HandleFunc("/api/v1/tunnel/list", h.tunnelList)
 	mux.HandleFunc("/api/v1/topology/overview", h.topologyOverview)
+	mux.HandleFunc("/api/v1/topology/links", h.topologyLinksList)
+	mux.HandleFunc("/api/v1/topology/links/save", h.topologyLinksSave)
 	mux.HandleFunc("/api/v1/tunnel/create", h.tunnelCreate)
 	mux.HandleFunc("/api/v1/tunnel/get", h.tunnelGet)
 	mux.HandleFunc("/api/v1/tunnel/update", h.tunnelUpdate)
