@@ -48,20 +48,22 @@ function payloadNode(nodeId: number): TunnelChainNodePayload {
 export function TunnelCanvas({
   initial,
   onSaved,
+  name,
+  transport,
+  shape,
+  onReady,
 }: {
   initial?: TunnelApiItem | null;
   onSaved: () => void;
+  name: string;
+  transport: "adaptive" | "tcp" | "kcp";
+  shape: boolean;
+  onReady: (save: () => Promise<boolean>, autoLayout: () => void) => void;
 }) {
   const [servers, setServers] = useState<NodeApiItem[]>([]);
   const [serverQuery, setServerQuery] = useState("");
   const [nodes, setNodes] = useState<CanvasNode[]>([]);
   const [edges, setEdges] = useState<CanvasEdge[]>([]);
-  const [name, setName] = useState(initial?.name ?? "");
-  const [transport, setTransport] = useState<"adaptive" | "tcp" | "kcp">(
-    initial?.transport ?? "adaptive",
-  );
-  const [shape, setShape] = useState(initial?.shape ?? false);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [drawing, setDrawing] = useState<{
     from: number;
@@ -78,9 +80,6 @@ export function TunnelCanvas({
   // 编辑既有隧道:回填机器与连线
   useEffect(() => {
     if (!initial) {
-      setName("");
-      setTransport("adaptive");
-      setShape(false);
       setNodes([]);
       setEdges([]);
 
@@ -111,9 +110,6 @@ export function TunnelCanvas({
       for (const hop of initial.inNodeId ?? []) addNode(hop.nodeId, 0);
       for (const hop of initial.outNodeId ?? [])
         addNode(hop.nodeId, chainGroups.length + 1);
-      setName(initial.name ?? "");
-      setTransport(initial.transport ?? "adaptive");
-      setShape(initial.shape ?? false);
       setNodes([...placed.values()]);
       // 层级全互联:入口 → 每级 → 落地,同级之间互不相连
       const newEdges: CanvasEdge[] = [];
@@ -359,21 +355,21 @@ export function TunnelCanvas({
     setDrawing({ from: fromID, x: n.x + NODE_W / 2, y: n.y });
   };
 
-  const handleSave = async () => {
+  const save = useCallback(async (): Promise<boolean> => {
     if (structure.problems.length > 0) {
       setError(structure.problems.join(";"));
 
-      return;
+      return false;
     }
     if (!exitDepthOK) {
       setError("所有落地必须连在最后一级(层级模型无法表达不同深度的落地)");
 
-      return;
+      return false;
     }
     if (!name.trim()) {
       setError("请先填写隧道名称");
 
-      return;
+      return false;
     }
     const entry = structure.entries[0];
     // 层级分组:chainNodes 每组 = 一级并行机器(与后端隧道模型一致)
@@ -391,7 +387,6 @@ export function TunnelCanvas({
       chainNodes,
     };
 
-    setSaving(true);
     setError("");
     try {
       const res = initial?.id
@@ -401,12 +396,28 @@ export function TunnelCanvas({
       if (res.code !== 0) throw new Error(res.msg || "保存失败");
       toast.success(initial?.id ? "已更新隧道" : "隧道已创建并下发");
       onSaved();
+
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "保存失败");
-    } finally {
-      setSaving(false);
+
+      return false;
     }
-  };
+  }, [
+    structure,
+    exitDepthOK,
+    levels,
+    name,
+    transport,
+    shape,
+    initial,
+    onSaved,
+  ]);
+
+  // 暴露保存与自动排版给外层统一工具栏
+  useEffect(() => {
+    onReady(save, autoLayout);
+  }, [onReady, save, autoLayout]);
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -517,58 +528,6 @@ export function TunnelCanvas({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {/* 工具栏 */}
-      <div className="flex flex-wrap items-center gap-3">
-        <Input
-          className="w-56"
-          label="隧道名称"
-          placeholder="请输入隧道名称"
-          size="sm"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <div className="w-40">
-          <Select
-            label="传输"
-            selectedKeys={[transport]}
-            size="sm"
-            onSelectionChange={(keys) =>
-              setTransport(
-                String(Array.from(keys)[0] ?? "adaptive") as
-                  | "tcp"
-                  | "kcp"
-                  | "adaptive",
-              )
-            }
-          >
-            <SelectItem key="adaptive">自适应(推荐)</SelectItem>
-            <SelectItem key="tcp">仅 TCP</SelectItem>
-            <SelectItem key="kcp">仅 KCP</SelectItem>
-          </Select>
-        </div>
-        <div className="w-40">
-          <Select
-            description="包长填充+恒速整形,隐藏流量特征(轻微带宽开销)"
-            label="流量整形"
-            selectedKeys={[shape ? "on" : "off"]}
-            size="sm"
-            onSelectionChange={(keys) =>
-              setShape(String(Array.from(keys)[0] ?? "off") === "on")
-            }
-          >
-            <SelectItem key="on">开启</SelectItem>
-            <SelectItem key="off">关闭</SelectItem>
-          </Select>
-        </div>
-        <Button size="sm" variant="bordered" onPress={autoLayout}>
-          自动排版
-        </Button>
-        <div className="flex-1" />
-        <Button isDisabled={saving} size="sm" onPress={() => void handleSave()}>
-          {initial?.id ? "保存修改" : "创建隧道"}
-        </Button>
-      </div>
-
       {error && (
         <Alert className="py-2" color="danger">
           {error}
@@ -746,6 +705,14 @@ export function CanvasView() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [qualityId, setQualityId] = useState<number | null>(null);
   const [editorKey, setEditorKey] = useState(0);
+  const [name, setName] = useState("");
+  const [transport, setTransport] = useState<"adaptive" | "tcp" | "kcp">(
+    "adaptive",
+  );
+  const [shape, setShape] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const saveRef = useRef<() => Promise<boolean>>(async () => false);
+  const autoLayoutRef = useRef<() => void>(() => {});
 
   const reloadTunnels = useCallback(async () => {
     try {
@@ -763,10 +730,28 @@ export function CanvasView() {
 
   const selected = tunnels.find((t) => t.id === selectedId) ?? null;
 
+  const pickTunnel = (id: number | null) => {
+    setSelectedId(id);
+    if (id === null) {
+      setName("");
+      setTransport("adaptive");
+      setShape(false);
+    } else {
+      const t = tunnels.find((x) => x.id === id);
+
+      if (t) {
+        setName(t.name ?? "");
+        setTransport(t.transport ?? "adaptive");
+        setShape(t.shape ?? false);
+      }
+    }
+    setEditorKey((k) => k + 1);
+  };
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex gap-1 rounded-md border border-border p-0.5">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-default-50/60 p-2">
+        <div className="flex gap-1 rounded-md border border-border bg-background p-0.5">
           {(
             [
               ["canvas", "画布"],
@@ -789,7 +774,8 @@ export function CanvasView() {
         </div>
         {viewMode === "canvas" && (
           <>
-            <div className="w-56">
+            <span className="mx-1 h-6 w-px bg-border" />
+            <div className="w-52">
               <Select
                 label="编辑隧道"
                 placeholder="新建隧道…"
@@ -798,12 +784,7 @@ export function CanvasView() {
                 onSelectionChange={(keys) => {
                   const key = String(Array.from(keys)[0] ?? "__new__");
 
-                  if (key === "__new__") {
-                    setSelectedId(null);
-                  } else {
-                    setSelectedId(Number(key));
-                  }
-                  setEditorKey((k) => k + 1);
+                  pickTunnel(key === "__new__" ? null : Number(key));
                 }}
               >
                 <SelectItem key="__new__">＋ 新建隧道</SelectItem>
@@ -820,6 +801,72 @@ export function CanvasView() {
             >
               质量
             </Button>
+            <span className="mx-1 h-6 w-px bg-border" />
+            <Input
+              className="w-48"
+              label="隧道名称"
+              placeholder="请输入隧道名称"
+              size="sm"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <div className="w-40">
+              <Select
+                label="传输"
+                selectedKeys={[transport]}
+                size="sm"
+                onSelectionChange={(keys) =>
+                  setTransport(
+                    String(Array.from(keys)[0] ?? "adaptive") as
+                      | "tcp"
+                      | "kcp"
+                      | "adaptive",
+                  )
+                }
+              >
+                <SelectItem key="adaptive">自适应(推荐)</SelectItem>
+                <SelectItem key="tcp">仅 TCP</SelectItem>
+                <SelectItem key="kcp">仅 KCP</SelectItem>
+              </Select>
+            </div>
+            <div className="w-40">
+              <Select
+                description="包长填充+恒速整形,隐藏流量特征(轻微带宽开销)"
+                label="流量整形"
+                selectedKeys={[shape ? "on" : "off"]}
+                size="sm"
+                onSelectionChange={(keys) =>
+                  setShape(String(Array.from(keys)[0] ?? "off") === "on")
+                }
+              >
+                <SelectItem key="on">开启</SelectItem>
+                <SelectItem key="off">关闭</SelectItem>
+              </Select>
+            </div>
+            <Button
+              size="sm"
+              variant="bordered"
+              onPress={() => autoLayoutRef.current()}
+            >
+              自动排版
+            </Button>
+            <div className="flex-1" />
+            <Button
+              className="px-5 font-semibold"
+              color="primary"
+              isDisabled={saving}
+              size="md"
+              onPress={async () => {
+                setSaving(true);
+                try {
+                  await saveRef.current();
+                } finally {
+                  setSaving(false);
+                }
+              }}
+            >
+              {selectedId ? "保存修改" : "创建隧道"}
+            </Button>
           </>
         )}
       </div>
@@ -831,6 +878,13 @@ export function CanvasView() {
           <TunnelCanvas
             key={`${editorKey}-${selectedId ?? "new"}`}
             initial={selected}
+            name={name}
+            shape={shape}
+            transport={transport}
+            onReady={(save, autoLayout) => {
+              saveRef.current = save;
+              autoLayoutRef.current = autoLayout;
+            }}
             onSaved={() => {
               void reloadTunnels();
             }}
