@@ -803,7 +803,7 @@ const ForwardingChainTopology = React.memo(function ForwardingChainTopology({
   );
 });
 
-export function TunnelMonitorView() {
+export function TunnelMonitorView({ tunnelId }: { tunnelId?: number }) {
   const loadTunnelsPending = useRef(0);
   const loadQualityPending = useRef(0);
   const loadQualityHistoryPending = useRef(0);
@@ -1469,73 +1469,75 @@ export function TunnelMonitorView() {
         !tunnelsError && <EmptyHint text="暂无隧道" />
       ) : (
         <ListGroup>
-          {tunnels.map((tunnel) => {
-            const quality = qualityMap[tunnel.id];
-            const isEnabled = tunnel.status === 1;
-            const targetLabel = probeTargetLabel(quality);
-            const status: RowStatus = !isEnabled
-              ? "off"
-              : !quality
+          {tunnels
+            .filter((tunnel) => !tunnelId || tunnel.id === tunnelId)
+            .map((tunnel) => {
+              const quality = qualityMap[tunnel.id];
+              const isEnabled = tunnel.status === 1;
+              const targetLabel = probeTargetLabel(quality);
+              const status: RowStatus = !isEnabled
                 ? "off"
-                : quality.errorMessage ||
-                    quality.entryToExitLatency < 0 ||
-                    quality.exitToBingLatency < 0
-                  ? "bad"
-                  : quality.entryToExitLoss > 0 ||
-                      quality.exitToBingLoss > 0 ||
-                      quality.entryToExitLatency > 200 ||
-                      quality.exitToBingLatency > 200
-                    ? "warn"
-                    : "ok";
-            const meta = !quality
-              ? monitorTunnelQualityEnabled
-                ? "等待探测"
-                : "实时检测已关闭"
-              : quality.errorMessage
-                ? quality.errorMessage
-                : [
-                    `入口→出口 ${latencyText(quality.entryToExitLatency)}`,
-                    `出口→目标 ${latencyText(quality.exitToBingLatency)}`,
-                    quality.timestamp
-                      ? `更新 ${new Date(quality.timestamp).toLocaleTimeString("zh-CN")}`
-                      : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ");
+                : !quality
+                  ? "off"
+                  : quality.errorMessage ||
+                      quality.entryToExitLatency < 0 ||
+                      quality.exitToBingLatency < 0
+                    ? "bad"
+                    : quality.entryToExitLoss > 0 ||
+                        quality.exitToBingLoss > 0 ||
+                        quality.entryToExitLatency > 200 ||
+                        quality.exitToBingLatency > 200
+                      ? "warn"
+                      : "ok";
+              const meta = !quality
+                ? monitorTunnelQualityEnabled
+                  ? "等待探测"
+                  : "实时检测已关闭"
+                : quality.errorMessage
+                  ? quality.errorMessage
+                  : [
+                      `入口→出口 ${latencyText(quality.entryToExitLatency)}`,
+                      `出口→目标 ${latencyText(quality.exitToBingLatency)}`,
+                      quality.timestamp
+                        ? `更新 ${new Date(quality.timestamp).toLocaleTimeString("zh-CN")}`
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
 
-            return (
-              <ListRow
-                key={tunnel.id}
-                badges={
-                  !isEnabled && (
-                    <Chip className="shrink-0" size="sm" variant="flat">
-                      禁用
-                    </Chip>
-                  )
-                }
-                meta={meta}
-                right={
-                  <div
-                    aria-label={`出口到测试目标 ${targetLabel}`}
-                    className="hidden gap-4 lg:flex"
-                  >
-                    <UptimeHistoryBar
-                      history={qualityHistoryMap[tunnel.id]}
-                      type="entryToExit"
-                    />
-                    <UptimeHistoryBar
-                      history={qualityHistoryMap[tunnel.id]}
-                      type="exitToBing"
-                    />
-                  </div>
-                }
-                status={status}
-                statusTitle={isEnabled ? "启用" : "禁用"}
-                title={tunnel.name}
-                onPress={() => setDetailTunnelId(tunnel.id)}
-              />
-            );
-          })}
+              return (
+                <ListRow
+                  key={tunnel.id}
+                  badges={
+                    !isEnabled && (
+                      <Chip className="shrink-0" size="sm" variant="flat">
+                        禁用
+                      </Chip>
+                    )
+                  }
+                  meta={meta}
+                  right={
+                    <div
+                      aria-label={`出口到测试目标 ${targetLabel}`}
+                      className="hidden gap-4 lg:flex"
+                    >
+                      <UptimeHistoryBar
+                        history={qualityHistoryMap[tunnel.id]}
+                        type="entryToExit"
+                      />
+                      <UptimeHistoryBar
+                        history={qualityHistoryMap[tunnel.id]}
+                        type="exitToBing"
+                      />
+                    </div>
+                  }
+                  status={status}
+                  statusTitle={isEnabled ? "启用" : "禁用"}
+                  title={tunnel.name}
+                  onPress={() => setDetailTunnelId(tunnel.id)}
+                />
+              );
+            })}
         </ListGroup>
       )}
     </div>

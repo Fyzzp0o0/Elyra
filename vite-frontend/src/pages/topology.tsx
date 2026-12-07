@@ -34,6 +34,7 @@ import {
 } from "@/api";
 import { TunnelCanvas } from "@/pages/tunnel/tunnel-canvas";
 import { LinesView } from "@/pages/relay-lines";
+import { TunnelMonitorView } from "@/components/lazy-charts";
 import {
   layoutTopology,
   NODE_HEIGHT,
@@ -122,11 +123,7 @@ interface LinkDetailState {
 
 const LINK_TARGET_OFFSET = 240;
 
-export default function TopologyPage({
-  embedded = false,
-}: {
-  embedded?: boolean;
-}) {
+export default function TopologyPage() {
   const [nodes, setNodes] = useState<TopologyOverviewNode[]>([]);
   const [edges, setEdges] = useState<TopologyOverviewEdge[]>([]);
   const [links, setLinks] = useState<TopologyLink[]>([]);
@@ -141,6 +138,7 @@ export default function TopologyPage({
     null,
   );
   const [viewMode, setViewMode] = useState<"topo" | "lines">("topo");
+  const [qualityTunnelId, setQualityTunnelId] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   const openDetail = useCallback(async (link: TopologyLink) => {
@@ -259,84 +257,50 @@ export default function TopologyPage({
   const userNodeY = layout.height / 2;
 
   return (
-    <div
-      className={
-        embedded
-          ? "flex flex-col gap-4"
-          : "mx-auto flex max-w-[1400px] flex-col gap-4 p-4 md:p-6"
-      }
-    >
-      {!embedded && (
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">链路拓扑</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              用户 → 入口 → 中转 → 落地
-              的链路全景;开启「拖拽编辑」后从节点右缘拉线即可新增探测
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <Button
-              color="primary"
-              size="sm"
-              onPress={() => setEditor({ tunnel: null })}
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          color="primary"
+          size="sm"
+          onPress={() => setEditor({ tunnel: null })}
+        >
+          新建隧道
+        </Button>
+        <div className="flex gap-1 rounded-md border border-border p-0.5">
+          {(
+            [
+              ["topo", "拓扑"],
+              ["lines", "线路"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              className={`rounded px-2.5 py-1 text-xs ${
+                viewMode === key
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-default-100"
+              }`}
+              type="button"
+              onClick={() => setViewMode(key)}
             >
-              新建隧道
-            </Button>
-            <Switch isSelected={editMode} onValueChange={setEditMode}>
-              拖拽编辑
-            </Switch>
-            <Button size="sm" variant="bordered" onPress={() => void load()}>
-              刷新
-            </Button>
-          </div>
+              {label}
+            </button>
+          ))}
         </div>
-      )}
-      {embedded && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            color="primary"
-            size="sm"
-            onPress={() => setEditor({ tunnel: null })}
-          >
-            新建隧道
-          </Button>
-          <div className="flex gap-1 rounded-md border border-border p-0.5">
-            {(
-              [
-                ["topo", "拓扑"],
-                ["lines", "线路"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                className={`rounded px-2.5 py-1 text-xs ${
-                  viewMode === key
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-default-100"
-                }`}
-                type="button"
-                onClick={() => setViewMode(key)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {viewMode === "topo" && (
-            <Switch isSelected={editMode} onValueChange={setEditMode}>
-              拖拽编辑
-            </Switch>
-          )}
-          <Button size="sm" variant="bordered" onPress={() => void load()}>
-            刷新
-          </Button>
-          {viewMode === "topo" && (
-            <span className="text-xs text-muted-foreground">
-              拖拽编辑下点击某条隧道链可进画布修改
-            </span>
-          )}
-        </div>
-      )}
+        {viewMode === "topo" && (
+          <Switch isSelected={editMode} onValueChange={setEditMode}>
+            拖拽编辑
+          </Switch>
+        )}
+        <Button size="sm" variant="bordered" onPress={() => void load()}>
+          刷新
+        </Button>
+        {viewMode === "topo" && (
+          <span className="text-xs text-muted-foreground">
+            拖拽编辑下点链改配置;平时点链看质量
+          </span>
+        )}
+      </div>
 
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
         {(["ok", "loss", "offline", "unknown"] as NodeHealth[]).map((h) => (
@@ -416,10 +380,13 @@ export default function TopologyPage({
                           : undefined
                       }
                       onClick={() => {
-                        if (editMode && e.tunnelId > 0) {
+                        if (!e.tunnelId) return;
+                        if (editMode) {
                           const t = tunnels.find((x) => x.id === e.tunnelId);
 
                           if (t) setEditor({ tunnel: t });
+                        } else {
+                          setQualityTunnelId(e.tunnelId);
                         }
                       }}
                     >
@@ -655,6 +622,17 @@ export default function TopologyPage({
               void load();
             }}
           />
+        )}
+      </Modal>
+      <Modal
+        isOpen={qualityTunnelId !== null}
+        size="4xl"
+        onOpenChange={(open) => !open && setQualityTunnelId(null)}
+      >
+        {qualityTunnelId !== null && (
+          <div className="max-h-[80vh] overflow-auto p-4">
+            <TunnelMonitorView tunnelId={qualityTunnelId} />
+          </div>
         )}
       </Modal>
     </div>
