@@ -173,6 +173,39 @@ export const getTopologyOverview = () =>
     "/topology/overview",
     {},
   );
+
+export interface TopologyLinkLatest {
+  id: string;
+  ok: boolean;
+  latencyMs?: number;
+  lossPct?: number;
+  error?: string;
+  at: number;
+}
+
+export interface TopologyLink {
+  id: string;
+  fromNodeId: number;
+  mode: "tcp" | "icmp" | "both";
+  host: string;
+  port: number;
+  interval?: number;
+  latest?: TopologyLinkLatest | null;
+}
+
+export const getTopologyLinks = () =>
+  Network.post<TopologyLink[]>("/topology/links", {});
+
+export const saveTopologyLinks = (
+  links: Array<{
+    id: string;
+    fromNodeId: number;
+    mode: string;
+    host: string;
+    port: number;
+    interval?: number;
+  }>,
+) => Network.post<TopologyLink[]>("/topology/links/save", { links });
 /** Each node's traffic in its current period (from its reset day, panel time zone), corrected: id → [in, out]. */
 export const getNodeMonthTraffic = () =>
   Network.post<Record<string, [number, number]>>("/node/traffic/month", {
