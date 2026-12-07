@@ -23,7 +23,7 @@ func (h *Handler) StartBackgroundJobs() {
 	h.jobsCancel = cancel
 	h.jobsCtx = ctx
 	h.jobsStarted = true
-	h.jobsWG.Add(15)
+	h.jobsWG.Add(16)
 	h.jobsMu.Unlock()
 
 	go h.runDailyMaintenanceLoop(ctx)
@@ -36,6 +36,7 @@ func (h *Handler) StartBackgroundJobs() {
 	go h.runReachProbeLoop(ctx)
 	go h.runNotifyLoop(ctx)
 	go h.runSubscriptionLoop(ctx)
+	go h.runSubscriptionTrafficRetentionLoop(ctx)
 	go h.runRemoteSourceLoop(ctx)
 	go h.runGistBackupLoop(ctx)
 	go h.runNodeUptimeLoop(ctx)
@@ -159,6 +160,53 @@ func (h *Handler) runResetAndExpiryJob(now time.Time) {
 
 	h.resetMonthlyFlow(now)
 	h.pauseExpiredUsersForwards(now.UnixMilli())
+}
+
+// subscriptionTrafficRetentionDays keeps a little over a year, for the
+// monthly view (matches the original subTrafficRetention policy).
+const subscriptionTrafficRetentionDays = 400
+
+func (h *Handler) runSubscriptionTrafficRetentionLoop(ctx context.Context) {
+	defer h.jobsWG.Done()
+
+	for {
+		wait := durationUntilNextSubscriptionTrafficRetention(time.Now())
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			if !timer.Stop() {
+				<-timer.C
+			}
+			return
+		case <-timer.C:
+			h.runSubscriptionTrafficRetentionJob(time.Now())
+		}
+	}
+}
+
+// durationUntilNextSubscriptionTrafficRetention returns the time until the
+// next daily 00:05 local retention run.
+func durationUntilNextSubscriptionTrafficRetention(now time.Time) time.Duration {
+	next := time.Date(now.Year(), now.Month(), now.Day(), 0, 5, 0, 0, now.Location())
+	if !next.After(now) {
+		next = next.Add(24 * time.Hour)
+	}
+	return next.Sub(now)
+}
+
+func (h *Handler) runSubscriptionTrafficRetentionJob(now time.Time) {
+	if h == nil || h.repo == nil {
+		return
+	}
+	cutoff := now.AddDate(0, 0, -subscriptionTrafficRetentionDays).UnixMilli()
+	deleted, err := h.repo.PurgeSubscriptionTrafficBefore(cutoff)
+	if err != nil {
+		log.Printf("subscription traffic retention failed: %v", err)
+		return
+	}
+	if deleted > 0 {
+		log.Printf("subscription traffic retention: purged %d rows older than %d days", deleted, subscriptionTrafficRetentionDays)
+	}
 }
 
 func (h *Handler) resetMonthlyFlow(now time.Time) {

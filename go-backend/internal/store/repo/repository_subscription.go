@@ -439,6 +439,17 @@ func (r *Repository) ListSubscriptionTraffic(id, fromMs int64) ([]model.Subscrip
 	return out, err
 }
 
+// PurgeSubscriptionTrafficBefore deletes 15-minute traffic aggregates older
+// than cutoffMs (unix ms), keeping the history bounded. It returns the number
+// of rows deleted.
+func (r *Repository) PurgeSubscriptionTrafficBefore(cutoffMs int64) (int64, error) {
+	if r == nil || r.db == nil {
+		return 0, errors.New("repository not initialized")
+	}
+	res := r.db.Where("hour < ?", cutoffMs).Delete(&model.SubscriptionTraffic{})
+	return res.RowsAffected, res.Error
+}
+
 // ResetSubscriptionTraffic zeroes a subscription's traffic.
 func (r *Repository) ResetSubscriptionTraffic(id int64, now int64) error {
 	if r == nil || r.db == nil {
