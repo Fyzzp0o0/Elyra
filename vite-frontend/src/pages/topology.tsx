@@ -1,6 +1,6 @@
 import type { TunnelApiItem } from "@/api/types";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
   CartesianGrid,
@@ -33,6 +33,7 @@ import {
   type TopologyOverviewNode,
 } from "@/api";
 import { TunnelCanvas } from "@/pages/tunnel/tunnel-canvas";
+import { LinesView } from "@/pages/relay-lines";
 import {
   layoutTopology,
   NODE_HEIGHT,
@@ -139,6 +140,7 @@ export default function TopologyPage({
   const [editor, setEditor] = useState<{ tunnel: TunnelApiItem | null } | null>(
     null,
   );
+  const [viewMode, setViewMode] = useState<"topo" | "lines">("topo");
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   const openDetail = useCallback(async (link: TopologyLink) => {
@@ -299,15 +301,40 @@ export default function TopologyPage({
           >
             新建隧道
           </Button>
-          <Switch isSelected={editMode} onValueChange={setEditMode}>
-            拖拽编辑
-          </Switch>
+          <div className="flex gap-1 rounded-md border border-border p-0.5">
+            {(
+              [
+                ["topo", "拓扑"],
+                ["lines", "线路"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                className={`rounded px-2.5 py-1 text-xs ${
+                  viewMode === key
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-default-100"
+                }`}
+                type="button"
+                onClick={() => setViewMode(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {viewMode === "topo" && (
+            <Switch isSelected={editMode} onValueChange={setEditMode}>
+              拖拽编辑
+            </Switch>
+          )}
           <Button size="sm" variant="bordered" onPress={() => void load()}>
             刷新
           </Button>
-          <span className="text-xs text-muted-foreground">
-            拖拽编辑下点击某条隧道链可进画布修改
-          </span>
+          {viewMode === "topo" && (
+            <span className="text-xs text-muted-foreground">
+              拖拽编辑下点击某条隧道链可进画布修改
+            </span>
+          )}
         </div>
       )}
 
@@ -326,7 +353,9 @@ export default function TopologyPage({
         </span>
       </div>
 
-      {error ? (
+      {viewMode === "lines" ? (
+        <LinesView />
+      ) : error ? (
         <Alert color="danger">{error}</Alert>
       ) : (
         <Card className="overflow-hidden">
@@ -352,102 +381,136 @@ export default function TopologyPage({
                 onPointerMove={onCanvasPointerMove}
                 onPointerUp={onCanvasPointerUp}
               >
-                {layout.edges.map((e, i) => (
-                  <g
-                    key={`${e.source}-${e.target}-${e.tunnelId}-${i}`}
-                    className={
-                      editMode && e.tunnelId > 0 ? "cursor-pointer" : undefined
-                    }
-                    onClick={() => {
-                      if (editMode && e.tunnelId > 0) {
-                        const t = tunnels.find((x) => x.id === e.tunnelId);
+                {layout.edges.map((e, i) => {
+                  const hopLinks = links.filter(
+                    (l) => l.id.startsWith(`hop-${e.tunnelId}-`) && l.latest,
+                  );
+                  const hopColor = (() => {
+                    if (hopLinks.length === 0) return null;
+                    const statuses = hopLinks.map(
+                      (h) => h.status ?? (h.latest?.ok ? "ok" : "bad"),
+                    );
 
-                        if (t) setEditor({ tunnel: t });
-                      }
-                    }}
-                  >
-                    <path
-                      d={e.path}
-                      fill="none"
-                      opacity={0.7}
-                      stroke={e.source === 0 ? "#f472b6" : "#94a3b8"}
-                      strokeDasharray={e.source === 0 ? "6 4" : undefined}
-                      strokeWidth={1.5}
-                    />
-                    <text
-                      className="fill-slate-400 text-[10px]"
-                      textAnchor="middle"
-                      x={(e.x1 + e.x2) / 2}
-                      y={(e.y1 + e.y2) / 2 - 4}
-                    >
-                      {e.tunnelName}
-                    </text>
-                  </g>
-                ))}
+                    if (statuses.includes("bad")) return "#ef4444";
+                    if (statuses.includes("warn")) return "#f59e0b";
+                    if (statuses.includes("learning")) return "#3b82f6";
 
-                {/* 探测链路 */}
-                {links.map((link, i) => {
-                  const from = nodeByID.get(link.fromNodeId);
+                    return "#10b981";
+                  })();
+                  const hopAvg = (() => {
+                    const lats = hopLinks
+                      .map((h) => h.latest?.latencyMs)
+                      .filter((v): v is number => typeof v === "number");
 
-                  if (!from) return null;
-                  const tx = from.x + NODE_WIDTH / 2 + LINK_TARGET_OFFSET;
-                  const ty = from.y - 30 + (i % 3) * 26;
-                  const x1 = from.x + NODE_WIDTH / 2;
-                  const bend = Math.max(48, (tx - x1) / 2);
-                  const path = `M ${x1} ${from.y} C ${x1 + bend} ${from.y}, ${tx - bend} ${ty}, ${tx} ${ty}`;
+                    if (lats.length === 0) return null;
+
+                    return lats.reduce((a, b) => a + b, 0) / lats.length;
+                  })();
 
                   return (
                     <g
-                      key={link.id}
-                      className="cursor-pointer"
+                      key={`${e.source}-${e.target}-${e.tunnelId}-${i}`}
+                      className={
+                        editMode && e.tunnelId > 0
+                          ? "cursor-pointer"
+                          : undefined
+                      }
                       onClick={() => {
-                        if (editMode) {
-                          setModal({ link, fromNodeId: link.fromNodeId });
+                        if (editMode && e.tunnelId > 0) {
+                          const t = tunnels.find((x) => x.id === e.tunnelId);
 
-                          return;
+                          if (t) setEditor({ tunnel: t });
                         }
-                        void openDetail(link);
                       }}
                     >
                       <path
-                        d={path}
+                        d={e.path}
                         fill="none"
-                        stroke={LINK_COLOR(link)}
-                        strokeDasharray="4 3"
-                        strokeWidth={2}
-                      />
-                      <rect
-                        className="fill-card stroke-border"
-                        height={28}
-                        rx={8}
-                        width={104}
-                        x={tx - 52}
-                        y={ty - 14}
+                        opacity={0.7}
+                        stroke={
+                          e.source === 0 ? "#f472b6" : (hopColor ?? "#94a3b8")
+                        }
+                        strokeDasharray={e.source === 0 ? "6 4" : undefined}
+                        strokeWidth={hopColor ? 2 : 1.5}
                       />
                       <text
-                        className="fill-foreground text-[10px]"
+                        className="fill-slate-400 text-[10px]"
                         textAnchor="middle"
-                        x={tx}
-                        y={ty - 2}
+                        x={(e.x1 + e.x2) / 2}
+                        y={(e.y1 + e.y2) / 2 - 4}
                       >
-                        {link.host}
-                        {link.port > 0 ? `:${link.port}` : ""}
-                      </text>
-                      <text
-                        className="fill-muted-foreground text-[9px]"
-                        textAnchor="middle"
-                        x={tx}
-                        y={ty + 10}
-                      >
-                        {link.latest
-                          ? link.latest.ok
-                            ? `${Math.round(link.latest.latencyMs ?? 0)} ms`
-                            : "失败"
-                          : "等待结果"}
+                        {e.tunnelName}
+                        {hopAvg !== null ? ` · ${Math.round(hopAvg)}ms` : ""}
                       </text>
                     </g>
                   );
                 })}
+
+                {/* 探测链路(逐跳 hop-* 已画在隧道链边上,不再单独成药丸) */}
+                {links
+                  .filter((l) => !l.id.startsWith("hop-"))
+                  .map((link, i) => {
+                    const from = nodeByID.get(link.fromNodeId);
+
+                    if (!from) return null;
+                    const tx = from.x + NODE_WIDTH / 2 + LINK_TARGET_OFFSET;
+                    const ty = from.y - 30 + (i % 3) * 26;
+                    const x1 = from.x + NODE_WIDTH / 2;
+                    const bend = Math.max(48, (tx - x1) / 2);
+                    const path = `M ${x1} ${from.y} C ${x1 + bend} ${from.y}, ${tx - bend} ${ty}, ${tx} ${ty}`;
+
+                    return (
+                      <g
+                        key={link.id}
+                        className="cursor-pointer"
+                        onClick={() => {
+                          if (editMode) {
+                            setModal({ link, fromNodeId: link.fromNodeId });
+
+                            return;
+                          }
+                          void openDetail(link);
+                        }}
+                      >
+                        <path
+                          d={path}
+                          fill="none"
+                          stroke={LINK_COLOR(link)}
+                          strokeDasharray="4 3"
+                          strokeWidth={2}
+                        />
+                        <rect
+                          className="fill-card stroke-border"
+                          height={28}
+                          rx={8}
+                          width={104}
+                          x={tx - 52}
+                          y={ty - 14}
+                        />
+                        <text
+                          className="fill-foreground text-[10px]"
+                          textAnchor="middle"
+                          x={tx}
+                          y={ty - 2}
+                        >
+                          {link.host}
+                          {link.port > 0 ? `:${link.port}` : ""}
+                        </text>
+                        <text
+                          className="fill-muted-foreground text-[9px]"
+                          textAnchor="middle"
+                          x={tx}
+                          y={ty + 10}
+                        >
+                          {link.latest
+                            ? link.latest.ok
+                              ? `${Math.round(link.latest.latencyMs ?? 0)} ms`
+                              : "失败"
+                            : "等待结果"}
+                        </text>
+                      </g>
+                    );
+                  })}
 
                 {/* 拖拽临时线 */}
                 {draft && (
@@ -728,6 +791,21 @@ function LinkDetailModal({
       ms: s.ok ? Math.round(s.latencyMs) : null,
     }));
 
+  // 抖动 = 近 60 秒成功样本延迟的标准差(客户端计算,无需后端)
+  const jitterMs = useMemo(() => {
+    const since = Date.now() - 60_000;
+    const lats = (detail?.history ?? [])
+      .filter((s) => s.ok && s.at >= since)
+      .map((s) => s.latencyMs);
+
+    if (lats.length < 2) return 0;
+    const mean = lats.reduce((a, b) => a + b, 0) / lats.length;
+    const variance =
+      lats.reduce((a, b) => a + (b - mean) ** 2, 0) / lats.length;
+
+    return Math.sqrt(variance);
+  }, [detail]);
+
   return (
     <Modal
       isOpen={detail !== null}
@@ -752,11 +830,12 @@ function LinkDetailModal({
           </span>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-4 gap-3">
           <StatCard
             label="60 秒均值"
             value={`${Math.round(detail?.stats.avg60Ms ?? 0)} ms`}
           />
+          <StatCard label="抖动" value={`${Math.round(jitterMs)} ms`} />
           <StatCard
             label="TCP 失败率"
             value={`${((detail?.stats.failRate ?? 0) * 100).toFixed(1)}%`}
