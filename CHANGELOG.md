@@ -7,7 +7,8 @@
     全部移除;密钥校验泛化(所有隧道必须有 Secret)
   - 「Secure 接入」(secure_access)功能整体剥离:前后端字段/
     UI/校验/下发分支删除,迁移 v12 删除 forward.secure_access 列
-  - Agent:删除 dialer/listener/internal 下三个空 secure 目录
+  - Agent 侧 dialer/listener/internal 三个 secure 包的剥离在本版未随发
+    (在后续 agent 版本完成,并同步删除 secureclient 二进制与 e2e)
 
 ## 5.7.5(2026-12-07)
 - 修复既有隧道更新报「不支持的隧道协议: secure」:写路径先把

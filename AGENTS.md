@@ -1,42 +1,42 @@
 # AGENTS
 
-Elyra — traffic forwarding panel: Go admin API + Vite/React UI + Go agent.
+Elyra — traffic forwarding panel: Go admin API + Vite/React UI. The node agent is its own repo: https://github.com/Fyzzp0o0/Elyra-agent.
 
 ## Structure
 
 | Dir | Role | Entry |
 |-----|------|-------|
-| `go-backend/` | Admin API (GORM + SQLite/PG, net/http) | `cmd/paneld/main.go` |
-| `go-gost/` | Forwarding agent (forked GOST) | `main.go` |
-| `go-gost/x/` | Protocol handlers/dialers/listeners (own module) | — |
-| `vite-frontend/` | React dashboard (shadcn bridge + Tailwind v4) | `src/App.tsx` |
-| `vite-frontend/src/status-theme/` | Built-in status page theme (separate Vite build, served by the backend at `/status/`) | `main.tsx` |
-| `go-backend/internal/statustheme/` | Status page theme host: embedded default theme, install/serve `theme.tar.gz` | `theme.go` |
-| `doc/` | User docs (VitePress, deployed to GitHub Pages) | `.vitepress/config.mts` |
+| `go-backend/` | Admin API (GORM + SQLite/PG, pure `net/http` + `mux.HandleFunc`) | `cmd/Elyra-Panel/main.go` |
+| `go-backend/cmd/Elyra-Guardd/` | Upgrade guardian daemon (unix socket `/run/Elyra-Guard/guard.sock`) | `main.go` |
+| `go-backend/internal/http/handler/` | All API handlers; routes registered in `handler.go` `Register` (215 path patterns) | — |
+| `go-backend/internal/store/` | GORM models (`model/`) + repositories, migrations (`repo/`) | — |
+| `go-backend/internal/ws/` | Node WebSocket server (long connections, AES-encrypted) | — |
+| `go-backend/internal/kernel/` | Kernel capability table & downloads (xray/sing-box/snell/mieru) | — |
+| `vite-frontend/` | React dashboard (shadcn bridge + Tailwind v4, rolldown-vite) | `src/App.tsx` |
+| `vite-frontend/src/status-theme/` | Built-in public status page, served by the backend at `/status/` → `/` | imported from `src/App.tsx` |
+| `tests/e2e/` | Python/Playwright e2e suite (not wired into CI; archived) | — |
+| `.github/workflows/` | CI (`ci-build.yml`), panel release (`release-panel.yml`), skill publish (`publish-skill.yml`) | — |
+| `.github/scripts/release-notes.sh` | Release notes generator (reads root `CHANGELOG.md`) | — |
 
-`go-gost/go.mod` uses `replace github.com/go-gost/x => ./x`.
+There is **no `go:embed`** anywhere in this repo and no status-theme build step: `/status/` is served by the frontend bundle itself.
 
 ## Commands
 
 ```bash
 # Backend
-(cd go-backend && go run ./cmd/paneld)        # SERVER_ADDR defaults to :6365
-(cd go-backend && make build)
-(cd go-backend && go test ./...)
+(cd go-backend && go test ./...)          # includes contract tests in tests/contract
+(cd go-backend && go build ./...)         # binaries: cmd/Elyra-Panel, cmd/Elyra-Guardd
+# HTTPS-only server: SERVER_ADDR defaults to :443; cert auto-discovery at
+# $PANEL_DEPLOY_DIR/tls/{cert.pem,private.key}; without certs startup fails.
 
 # Frontend
 (cd vite-frontend && pnpm install)
 (cd vite-frontend && pnpm run dev)             # host 0.0.0.0:3000
 (cd vite-frontend && pnpm run build)           # tsc && vite build
 (cd vite-frontend && pnpm run lint)            # eslint --fix (no typecheck command)
-(cd vite-frontend && pnpm run dev:status-theme) # status theme at :3001/status/, /api -> :6365
-(cd go-backend && make status-theme)            # build the default theme into the embed dir
 
-# Agent
-(cd go-gost && go run .)
-
-# Docs
-(cd doc && npm ci && npm run dev)            # npm run build -> doc/.vitepress/dist
+# Install-script regression
+bash test-project-identity.sh
 ```
 
 ## Conventions
@@ -48,35 +48,29 @@ Elyra — traffic forwarding panel: Go admin API + Vite/React UI + Go agent.
 - **Backend DB**: handlers use Repository methods, never `repo.DB()` directly.
 - **GORM models**: always define `TableName()` (GORM pluralizes by default).
 - **GORM tags**: no `type:jsonb` or `type:serial` (SQLite incompatible).
-- **Commits**: commit under the git identity of the person you are working for — whoever makes the change is the author. Never set `user.name` / `user.email` to someone else (e.g. the repo owner) and never impersonate another contributor. Don't add AI `Co-Authored-By` trailers (e.g. `Co-Authored-By: Claude …`), and don't use an AI tool's identity as the commit author.
-- **Go versions**: `go.mod` says 1.25.0 for all three modules; CI and the release builds use Go 1.25.
+- **Commits**: commit under the git identity of the person you are working for — whoever makes the change is the author. Never set `user.name` / `user.email` to someone else (e.g. the repo owner) and never impersonate another contributor. Don't add AI `Co-Authored-By` trailers, and don't use an AI tool's identity as the commit author.
+- **Go versions**: `go.mod` says 1.25.0; CI and the release builds use Go 1.25.
 
 ## Releases
 
-- Before triggering a release (`release-build.yml`, input `version`), add a `## <version>` section to `doc/changelog.md` (Chinese, user-facing, date line under the heading, a **升级** line when node agents must be upgraded) and merge it: the release notes take that section, falling back to the commit list since the previous tag (`.github/scripts/release-notes.sh`).
-- **Sync docs, README, and online demo on every release**:
-  - **Docs (`doc/`)**: update `doc/changelog.md`, `doc/index.md`, and any affected guide pages in `doc/guide/` so user documentation reflects new or changed features; verify with `(cd doc && npm run build)`.
-  - **README (`README.md` & `README_EN.md`)**: keep both Chinese and English READMEs aligned with current features, screenshots (`doc/public/screenshots/` when major UI changes), and version notes.
-  - **Online Demo (`vite-frontend/src/demo/` & `vite-frontend/scripts/demo/check.mjs`)**: update demo version strings and mock fixtures (`fixtures.json`, `index.ts`) for any new endpoints or UI fields, verify with `VITE_DEMO=true VITE_BASE=/Elyra/demo/ VITE_APP_VERSION=<version> pnpm exec vite build --outDir dist-demo --emptyOutDir && node scripts/demo/check.mjs dist-demo`, and make sure `deploy-docs.yml` publishes the updated docs and demo site to GitHub Pages.
+- Before triggering a release (`release-panel.yml`, input `version`), add a `## <version>` section to the root `CHANGELOG.md` (Chinese, user-facing, date in the heading, e.g. `## 5.9.0(2026-12-20)`, an **升级** line when node agents must be upgraded) and merge it: the release notes take that section, falling back to the commit list since the previous tag (`.github/scripts/release-notes.sh`).
+- Panel release assets: `Elyra-Panel-linux-{amd64,arm64}`, `Elyra-Guardd-linux-{amd64,arm64}`, `Elyra-Panel-frontend.tar.gz` — each with `.sha256` (panel binaries and frontend also `.sha256.sig`), plus `panel_install.sh`.
+- Agent releases live in `Fyzzp0o0/Elyra-agent` (tag `agent-v*`): `gost-{amd64,arm64}` + `.sha256` + `.sha256.sig` + `install.sh`. Node agents are installed/upgraded from the panel (节点管理 → 安装/升级).
 
 ## Anti-patterns
 
-- `install.sh` / `panel_install.sh`: `REPO` is `Fyzzp0o0/Elyra` — this fork is its own bare-metal product line and no longer follows upstream's Docker releases. The release job rewrites `REPO`, the version and `PINNED_VERSION` in the release copies, so don't hand-edit those for a release.
-- Don't edit `go-gost/x/internal/util/grpc/proto/*.pb.go` (generated).
+- `panel_install.sh`: `REPO` is `Fyzzp0o0/Elyra` — this fork is its own bare-metal product line and no longer follows upstream's Docker releases. The release job rewrites `REPO` and `PINNED_VERSION` in the release copies, so don't hand-edit those for a release.
 - Don't add frontend tests (no Vitest/Jest configured).
 - Don't reintroduce `@heroui/*` or `@nextui-org/*` packages.
 
 ## Testing
 
-- Backend: `(cd go-backend && go test ./...)` — includes contract tests in `tests/contract/`.
-- Frontend: no test infrastructure.
-- CI runs `gofmt -l`, `go vet` and `go test ./...` on `go-backend`, `eslint .` on the frontend, builds the backend image (amd64, not pushed) and checks `/status/` serves the built-in theme, plus one PostgreSQL contract test (env var `Elyra_POSTGRES_TEST_DSN`, legacy `FLVX_POSTGRES_TEST_DSN` accepted).
+- Backend: `(cd go-backend && go test ./...)` — includes contract tests in `tests/contract/` and Go e2e in `tests/e2e/`.
+- Frontend: no test infrastructure; `npm run lint` carries `--fix` (avoid for read-only checks).
+- CI runs `gofmt -l`, `go vet` and `go test ./...` on `go-backend`, `eslint .` + build on the frontend, `test-project-identity.sh`, a backend systemd smoke test (asserts `/status/` redirects to `/`, runs the Go e2e), and one PostgreSQL contract test (env `Elyra_POSTGRES_TEST_DSN`, legacy `FLVX_POSTGRES_TEST_DSN` accepted).
 
 ## Build quirks
 
-- `vite-frontend` uses `rolldown-vite` (Rust bundler), not standard Vite.
-- `vite.config.ts`: PWA via `vite-plugin-pwa`; build uses default minify and treeshake, no sourcemaps.
-- The release backend binary is built from `go-backend` after `make status-theme` (a Node stage builds the theme, which `go:embed` picks up from `internal/statustheme/builtin/dist`; git-ignored, a plain `go build` serves a "not built" notice at `/status/`). The systemd deployment runs the binary at `/opt/elyra-panel/bin/paneld` with `.env` as `EnvironmentFile`.
+- `vite-frontend` uses `rolldown-vite` (Rust bundler), not standard Vite. `vite.config.ts` uses only the React plugin (no PWA).
+- The panel serves **HTTPS only** and serves the frontend SPA itself (no nginx/Caddy). Deployment: `/opt/Elyra-Panel`, services `Elyra-Panel` / `Elyra-Guardd`, cert auto-discovery at `$PANEL_DEPLOY_DIR/tls/cert.pem + private.key`.
 - SQLite: existing `node` / `tunnel` / `forward` tables are not AutoMigrated; `prepareSQLiteLegacyColumns` adds any model field missing from them.
-- CI builds `go-gost` with `CGO_ENABLED=0` then compresses with UPX `--best --lzma`.
-- The release also ships the agent binaries `gost-amd64` / `gost-arm64` (UPX-compressed) installed by `install.sh` as a systemd (or OpenRC) service. Upgrade/rollback swap the running agent binary (`/etc/elyra-agent/elyra-agent` for new installs, legacy path retained for upgrades) and restart the service.

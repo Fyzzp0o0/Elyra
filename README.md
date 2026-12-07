@@ -13,9 +13,7 @@
 [![Telegram 频道](https://img.shields.io/badge/Telegram-更新频道-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/elyra_notify)
 [![Telegram 交流群](https://img.shields.io/badge/Telegram-交流群-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/elyra_chat)
 
-**简体中文** · [English](README_EN.md)
-
-[🚀 在线演示（支持管理员/用户双视角）](https://Fyzzp0o0.github.io/Elyra/demo/) · [📖 使用文档](https://Fyzzp0o0.github.io/Elyra/) · [⚡ 快速上手](https://Fyzzp0o0.github.io/Elyra/guide/getting-started) · [📦 下载发布](https://github.com/Fyzzp0o0/Elyra/releases)
+[📦 下载发布](https://github.com/Fyzzp0o0/Elyra/releases)
 
 <br />
 
@@ -43,7 +41,7 @@
 - **Sub-Store 风格订阅与防分享控制**：通过「节点组」统一挑选、过滤、去重、改名、脚本加工，支持**独立勾选落地直连与中转线路**；订阅支持**独立订阅分组、自定义标签、置顶、多维筛选排序、到期分级预警、拖拽排序、一键克隆与批量启停 / 续期 / 设分组 / 重置流量 / 标签管理**；支持分享订阅独立凭据、流量限额与到期断开（Xray Shadowsocks / SS2022 支持按订阅独立密码与计量），以及**跨节点同时在线 IP 限制（告警 / 临时暂停自动恢复 / 自动停用）与 24 小时拉取记录审计及拉取 IP 上限**
 - **轻量多用户管理**：管理员可创建普通用户并分别分配中转隧道额度（流量上限、每月重置日、规则数上限、到期日）与关联订阅（中转与订阅额度分开计算）；普通用户登录后仅见精简门户（转发与我的订阅），超额/到期自动暂停、重置后自动恢复
 - **延迟监控与三网回程**：定时检测服务器至电信 / 联通 / 移动节点延迟与丢包，自动识别 CN2 GIA / 9929 / CMIN2 等回程路由，提供趋势图与 Telegram / Webhook 异常告警
-- **公开状态页**：内置免登录状态页（支持自定义主题，不暴露 IP 与协议细节）
+- **公开状态页**：内置免登录状态页（不暴露 IP 与协议细节）
 - **现代交互与中英双语**：高密度电脑端布局与移动端 H5 自适应设计，柔化护眼深浅色主题与 **简体中文 / English 实时切换**；支持 Passkey 通行证密钥与 GitHub OAuth 登录、JSON / GitHub Gist 加密备份以及面板内一键检查更新与自升级
 
 ---
@@ -74,7 +72,7 @@ curl -L https://github.com/Fyzzp0o0/Elyra/releases/latest/download/panel_install
   面板进程直接监听 443 并内置伺服前端静态资源(SPA + 缓存策略)
 - 自动完成数据库建库、`JWT_SECRET` 生成与健康检查
 
-安装完成后访问 `http://<服务器IP>:6365`(配置 HTTPS 后为 `https://<域名>`):
+安装完成后，把证书放到 `/opt/Elyra-Panel/tls/cert.pem` 与 `tls/private.key`（或运行维护菜单「配置 HTTPS」写入证书路径），再 `systemctl enable --now Elyra-Panel` 启动。**面板仅 HTTPS**，默认监听 `https://<域名>`（端口 443）：
 - 默认账号:`admin_user` / `admin_user`(首次登录会引导修改用户名与密码)
 - 后续可在面板 **设置 → 系统与升级** 中检查更新并一键升级(下载新二进制与前端包,校验 SHA256,失败自动回滚)
 
@@ -84,17 +82,15 @@ curl -L https://github.com/Fyzzp0o0/Elyra/releases/latest/download/panel_install
 
 ### 3. 在线体验
 
-无需安装，直接打开 **[Elyra 在线演示](https://Fyzzp0o0.github.io/Elyra/demo/)** —— 演示站支持右下角一键切换 **管理员 / 普通用户** 视角与 **中英文界面**（数据为浏览器端示例，刷新即还原）。
+在线演示站点已随文档站下线，可下载 Release 自行部署体验。
 
 ---
 
 ## 📚 文档导航
 
-完整文档见 **[使用文档](https://Fyzzp0o0.github.io/Elyra/)**：
-
-- 入门：[基本概念](https://Fyzzp0o0.github.io/Elyra/guide/concepts) · [快速上手](https://Fyzzp0o0.github.io/Elyra/guide/getting-started) · [安装面板](https://Fyzzp0o0.github.io/Elyra/guide/install) · [安装 Agent](https://Fyzzp0o0.github.io/Elyra/guide/agent) · [服务器设置](https://Fyzzp0o0.github.io/Elyra/guide/servers) · [升级指南](https://Fyzzp0o0.github.io/Elyra/guide/upgrade)
-- 节点与中转：[内核与协议](https://Fyzzp0o0.github.io/Elyra/guide/kernels) · [新建入站](https://Fyzzp0o0.github.io/Elyra/guide/nodes) · [导入节点](https://Fyzzp0o0.github.io/Elyra/guide/import) · [对接中转](https://Fyzzp0o0.github.io/Elyra/guide/relay) · [延迟与回程](https://Fyzzp0o0.github.io/Elyra/guide/latency)
-- 订阅与运维：[订阅与节点组](https://Fyzzp0o0.github.io/Elyra/guide/subscription) · [凭据与流量限额](https://Fyzzp0o0.github.io/Elyra/guide/subscription-users) · [公开状态页](https://Fyzzp0o0.github.io/Elyra/guide/status-page) · [通知与备份](https://Fyzzp0o0.github.io/Elyra/guide/backup) · [常见问题](https://Fyzzp0o0.github.io/Elyra/guide/faq)
+- 版本历史与更新内容：[CHANGELOG.md](CHANGELOG.md)
+- 节点 Agent 安装/升级：在面板「服务器管理」页生成安装命令（Agent 仓库：[Fyzzp0o0/Elyra-agent](https://github.com/Fyzzp0o0/Elyra-agent)）
+- 历史设计文档：`docs/`(计划文档,归档)
 
 ---
 

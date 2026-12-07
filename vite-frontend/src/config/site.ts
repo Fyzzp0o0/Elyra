@@ -6,7 +6,7 @@ export type SiteConfig = typeof siteConfig;
 // 缓存相关常量
 const CACHE_PREFIX = "vite_config_";
 const VERSION = import.meta.env.VITE_APP_VERSION || "dev";
-const APP_VERSION = "1.0.3";
+const APP_VERSION = import.meta.env.VITE_APP_VERSION || "dev";
 const DEFAULT_FAVICON = `${import.meta.env.BASE_URL}favicon.ico`;
 const FAVICON_LINK_ID = "app-favicon";
 const PUBLIC_BRAND_CONFIG_KEYS = [
@@ -26,7 +26,7 @@ const SENSITIVE_CONFIG_KEYS = new Set([
   "cloudflare_secret_key",
 ]);
 const GITHUB_REPO =
-  import.meta.env.VITE_GITHUB_REPO || "https://github.com/Fyzzp0o0/RePanel";
+  import.meta.env.VITE_GITHUB_REPO || "https://github.com/Fyzzp0o0/Elyra";
 
 const shouldPersistConfigKey = (key: string) => {
   return !SENSITIVE_CONFIG_KEYS.has(key.trim().toLowerCase());

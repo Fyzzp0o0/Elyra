@@ -14,7 +14,8 @@ React dashboard for Elyra. rolldown-vite + TypeScript + Tailwind v4 + shadcn/rad
 | `src/components/ui/` | shadcn/radix primitives |
 | `src/styles/globals.css` | Base styles — **must import `tailwind-theme.pcss`** |
 | `src/styles/tailwind-theme.pcss` | Tailwind v4 `@theme inline` semantic tokens |
-| `vite.config.ts` | host `0.0.0.0:3000`, PWA plugin, `@` alias to `src/` |
+| `src/status-theme/` | Built-in public status page (bundled into the main build, no separate build chain) |
+| `vite.config.ts` | host `0.0.0.0:3000`, React plugin only (no PWA), `@` alias to `src/` |
 
 ## Conventions
 

@@ -3,7 +3,7 @@ name: elyra-api
 description: Operate Elyra traffic forwarding management system via REST API. Supports user/node/tunnel/forward management, federation clustering, and traffic monitoring. Use when user wants to manage Elyra panel programmatically or via natural language.
 metadata:
   author: Elyra Team
-  version: "2.1.5"
+  version: "2.1.9-rc4"
   requires_env:
     - ELYRA_BASE_URL
     - ELYRA_USERNAME
