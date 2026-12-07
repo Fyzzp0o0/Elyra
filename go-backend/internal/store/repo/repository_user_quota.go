@@ -7,14 +7,6 @@ import (
 	"go-backend/internal/store/model"
 )
 
-const userQuotaBytesPerGB int64 = 1024 * 1024 * 1024
-
-type UserQuotaRelease struct {
-	UserID      int64
-	ForwardIDs  []int64
-	UnblockUser bool
-}
-
 func userQuotaWindowKeys(now time.Time) (int64, int64) {
 	return int64(now.Year()*10000 + int(now.Month())*100 + now.Day()), int64(now.Year()*100 + int(now.Month()))
 }

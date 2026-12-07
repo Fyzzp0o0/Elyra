@@ -439,14 +439,6 @@ func (r *Repository) ListSubscriptionTraffic(id, fromMs int64) ([]model.Subscrip
 	return out, err
 }
 
-// PurgeSubscriptionTraffic drops the hours before beforeMs.
-func (r *Repository) PurgeSubscriptionTraffic(beforeMs int64) error {
-	if r == nil || r.db == nil {
-		return errors.New("repository not initialized")
-	}
-	return r.db.Where("hour < ?", beforeMs).Delete(&model.SubscriptionTraffic{}).Error
-}
-
 // ResetSubscriptionTraffic zeroes a subscription's traffic.
 func (r *Repository) ResetSubscriptionTraffic(id int64, now int64) error {
 	if r == nil || r.db == nil {

@@ -145,15 +145,6 @@ func (r *Repository) UpdatePeerShareRuntime(item *model.PeerShareRuntime) error 
 	}).Error
 }
 
-func (r *Repository) MarkPeerShareRuntimeReleased(id int64, updatedTime int64) error {
-	if r == nil || r.db == nil {
-		return errors.New("repository not initialized")
-	}
-	return r.db.Model(&model.PeerShareRuntime{}).Where("id = ?", id).Updates(map[string]interface{}{
-		"status": 0, "updated_time": updatedTime,
-	}).Error
-}
-
 func (r *Repository) GetPeerShareRuntimeByResourceKey(shareID int64, resourceKey string) (*model.PeerShareRuntime, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")
@@ -246,23 +237,6 @@ func (r *Repository) ListActivePeerShareRuntimePorts(shareID int64, nodeID int64
 	return ports, nil
 }
 
-func (r *Repository) ListActiveForwardPeerShareRuntimesByServiceName(serviceName string) ([]model.PeerShareRuntime, error) {
-	if r == nil || r.db == nil {
-		return nil, errors.New("repository not initialized")
-	}
-	var items []model.PeerShareRuntime
-	err := r.db.Where("service_name = ? AND status = 1 AND role = ?", serviceName, "forward").
-		Order("id ASC").
-		Find(&items).Error
-	if err != nil {
-		return nil, err
-	}
-	if items == nil {
-		items = make([]model.PeerShareRuntime, 0)
-	}
-	return items, nil
-}
-
 func (r *Repository) ListActiveForwardPeerShareRuntimesByNodeAndServiceName(nodeID int64, serviceName string) ([]model.PeerShareRuntime, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")
@@ -299,42 +273,6 @@ func (r *Repository) ListActiveForwardPeerShareRuntimesByNode(nodeID int64) ([]m
 	return items, nil
 }
 
-func (r *Repository) GetActiveForwardPeerShareRuntimeByPort(shareID int64, port int) (*model.PeerShareRuntime, error) {
-	if r == nil || r.db == nil {
-		return nil, errors.New("repository not initialized")
-	}
-	var item model.PeerShareRuntime
-	err := r.db.Where("share_id = ? AND port = ? AND status = 1 AND role = ?", shareID, port, "forward").First(&item).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &item, nil
-}
-
-func (r *Repository) GetActiveForwardPeerShareRuntimeByServiceName(shareID int64, serviceName string) (*model.PeerShareRuntime, error) {
-	if r == nil || r.db == nil {
-		return nil, errors.New("repository not initialized")
-	}
-	serviceName = strings.TrimSpace(serviceName)
-	if shareID <= 0 || serviceName == "" {
-		return nil, nil
-	}
-	var item model.PeerShareRuntime
-	err := r.db.Where("share_id = ? AND service_name = ? AND status = 1 AND role = ?", shareID, serviceName, "forward").
-		Order("id ASC").
-		First(&item).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &item, nil
-}
-
 func (r *Repository) ExistsActivePeerShareRuntimeOnNodePort(nodeID int64, port int) (bool, error) {
 	if r == nil || r.db == nil {
 		return false, errors.New("repository not initialized")
@@ -347,17 +285,6 @@ func (r *Repository) ExistsActivePeerShareRuntimeOnNodePort(nodeID int64, port i
 		return false, err
 	}
 	return count > 0, nil
-}
-
-func (r *Repository) UpdatePeerShareRuntimeServiceName(id int64, serviceName string, updatedTime int64) error {
-	if r == nil || r.db == nil {
-		return errors.New("repository not initialized")
-	}
-	return r.db.Model(&model.PeerShareRuntime{}).Where("id = ?", id).Updates(map[string]interface{}{
-		"service_name": serviceName,
-		"applied":      1,
-		"updated_time": updatedTime,
-	}).Error
 }
 
 func (r *Repository) MarkPeerShareRuntimeReleasedByPort(shareID int64, port int, updatedTime int64) error {
@@ -376,27 +303,6 @@ func (r *Repository) MarkPeerShareRuntimeReleasedByPort(shareID int64, port int,
 		"service_name": "",
 		"updated_time": updatedTime,
 	}).Error
-}
-
-func (r *Repository) MarkForwardPeerShareRuntimeReleasedByServiceName(shareID int64, serviceName string, updatedTime int64) error {
-	if r == nil || r.db == nil {
-		return errors.New("repository not initialized")
-	}
-	serviceName = strings.TrimSpace(serviceName)
-	if shareID <= 0 || serviceName == "" {
-		return nil
-	}
-	if updatedTime <= 0 {
-		updatedTime = unixMilliNow()
-	}
-	return r.db.Model(&model.PeerShareRuntime{}).
-		Where("share_id = ? AND status = 1 AND role = ? AND service_name = ?", shareID, "forward", serviceName).
-		Updates(map[string]interface{}{
-			"status":       0,
-			"applied":      0,
-			"service_name": "",
-			"updated_time": updatedTime,
-		}).Error
 }
 
 // ─── FederationTunnelBinding ─────────────────────────────────────────
@@ -433,11 +339,4 @@ func (r *Repository) ListActiveFederationTunnelBindingsByTunnel(tunnelID int64) 
 		out = make([]model.FederationTunnelBinding, 0)
 	}
 	return out, nil
-}
-
-func (r *Repository) DeleteFederationTunnelBindingsByTunnel(tunnelID int64) error {
-	if r == nil || r.db == nil {
-		return errors.New("repository not initialized")
-	}
-	return r.db.Where("tunnel_id = ?", tunnelID).Delete(&model.FederationTunnelBinding{}).Error
 }

@@ -12,9 +12,6 @@ import (
 // summed into the last 24 hours, 30 days or 12 months, in the viewer's
 // time zone.
 
-// subTrafficRetention keeps a little over a year, for the monthly view.
-const subTrafficRetention = 400 * 24 * time.Hour
-
 type subTrafficRequest struct {
 	ID    int64  `json:"id"`
 	Range string `json:"range"`

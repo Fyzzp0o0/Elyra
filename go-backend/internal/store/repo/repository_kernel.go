@@ -333,11 +333,6 @@ func listNodeInboundPortsTx(tx *gorm.DB, nodeID int64, excludeInboundID int64) (
 	return ports, nil
 }
 
-// NodePortOccupant names what already uses port on a node, or "" when free.
-func (r *Repository) NodePortOccupant(nodeID int64, port int, excludeInboundID int64) (string, error) {
-	return r.NodePortRangeOccupant(nodeID, port, port, excludeInboundID)
-}
-
 // ListNodeInboundsByNode returns every inbound on a node (all kernels).
 func (r *Repository) ListNodeInboundsByNode(nodeID int64) ([]model.NodeInbound, error) {
 	if r == nil || r.db == nil {
@@ -684,13 +679,6 @@ func (r *Repository) SetNodeInboundTags(ids []int64, tags string, now int64) (in
 	res := r.db.Model(&model.NodeInbound{}).Where("id IN ?", ids).
 		Updates(map[string]interface{}{"tags": tags, "updated_time": now})
 	return res.RowsAffected, res.Error
-}
-
-func (r *Repository) SetNodeInboundRelayOnly(id int64, relayOnly int) error {
-	if r == nil || r.db == nil {
-		return errors.New("repository not initialized")
-	}
-	return r.db.Model(&model.NodeInbound{}).Where("id = ?", id).Update("relay_only", relayOnly).Error
 }
 
 // SetNodeNftError records why a node's agent cannot use nftables ("" when it

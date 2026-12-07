@@ -148,16 +148,6 @@ func (r *Repository) UpdateUser(id int64, username, pwdHash string, expTime, flo
 	return r.db.Model(&model.User{}).Where("id = ?", id).Updates(updates).Error
 }
 
-func (r *Repository) UpdateUserStatus(id int64, status int, now int64) error {
-	if r == nil || r.db == nil {
-		return errors.New("repository not initialized")
-	}
-	return r.db.Model(&model.User{}).Where("id = ?", id).Updates(map[string]interface{}{
-		"status":       status,
-		"updated_time": now,
-	}).Error
-}
-
 func (r *Repository) ResetUserFlow(id int64, now int64) error {
 	if r == nil || r.db == nil {
 		return errors.New("repository not initialized")

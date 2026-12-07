@@ -70,14 +70,6 @@ func (r *Repository) ListRemoteNodes() ([]RemoteNodeRow, error) {
 	return result, nil
 }
 
-// UpdateNodeRemoteConfig sets the remote_config JSON for a given node.
-func (r *Repository) UpdateNodeRemoteConfig(nodeID int64, configJSON string) error {
-	if r == nil || r.db == nil {
-		return errors.New("repository not initialized")
-	}
-	return r.db.Model(&model.Node{}).Where("id = ?", nodeID).Update("remote_config", configJSON).Error
-}
-
 // UpdateNodeRemoteSync refreshes remote_config, status, and non-empty peer IP metadata.
 func (r *Repository) UpdateNodeRemoteSync(nodeID int64, configJSON, serverIP, serverIPV4, serverIPV6, extraIPs string, status int) error {
 	if r == nil || r.db == nil {
@@ -162,46 +154,6 @@ func (r *Repository) GetNodeBasicInfo(nodeID int64) (*NodeBasicInfo, error) {
 		ExtraIPs:   strings.TrimSpace(n.ExtraIPs.String),
 		Status:     n.Status,
 	}, nil
-}
-
-// CreateFederationTunnel creates a tunnel and chain_tunnel entry in a transaction,
-// returning the new tunnel ID.
-func (r *Repository) CreateFederationTunnel(name string, tunnelType int, protocol string, now int64, nodeID int64, remotePort int) (int64, error) {
-	if r == nil || r.db == nil {
-		return 0, errors.New("repository not initialized")
-	}
-	tunnel := model.Tunnel{
-		Name:        name,
-		Type:        tunnelType,
-		Protocol:    protocol,
-		Flow:        0,
-		CreatedTime: now,
-		UpdatedTime: now,
-		Status:      1,
-		InIP:        sql.NullString{String: "", Valid: false},
-	}
-	err := r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(&tunnel).Error; err != nil {
-			return err
-		}
-		ct := model.ChainTunnel{
-			TunnelID:  tunnel.ID,
-			ChainType: "1",
-			NodeID:    nodeID,
-			Port:      sql.NullInt64{Int64: int64(remotePort), Valid: true},
-			Strategy:  sql.NullString{String: "fifo", Valid: true},
-			Inx:       sql.NullInt64{Int64: 0, Valid: true},
-			Protocol:  sql.NullString{String: protocol, Valid: true},
-		}
-		if err := tx.Create(&ct).Error; err != nil {
-			return err
-		}
-		return nil
-	})
-	if err != nil {
-		return 0, err
-	}
-	return tunnel.ID, nil
 }
 
 // ListUsedPortsOnNode returns all ports in use on a given node from chain_tunnel and forward_port tables.

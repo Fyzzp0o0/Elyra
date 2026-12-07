@@ -1059,13 +1059,6 @@ type UserFlowSnapshot struct {
 	OutFlow int64
 }
 
-// ExpiredUserTunnel holds minimal info for an expired user_tunnel row.
-type ExpiredUserTunnel struct {
-	ID       int64
-	UserID   int64
-	TunnelID int64
-}
-
 // UserTunnelDetail is a joined view of user_tunnel + tunnel + speed_limit.
 type UserTunnelDetail struct {
 	ID            int64

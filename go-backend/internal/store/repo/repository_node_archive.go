@@ -192,17 +192,6 @@ func (r *Repository) RestoreInboundArchive(id int64) (int64, error) {
 	return restoredID, err
 }
 
-// DeleteNodeCascadeKeepTraffic deletes a node and its references but keeps
-// node_traffic, used by the archive path.
-func (r *Repository) DeleteNodeCascadeKeepTraffic(nodeID int64) error {
-	if r == nil || r.db == nil {
-		return errors.New("repository not initialized")
-	}
-	return r.db.Transaction(func(tx *gorm.DB) error {
-		return deleteNodeReferencesTx(tx, nodeID, false)
-	})
-}
-
 // ListNodeArchives returns archives newest first.
 func (r *Repository) ListNodeArchives() ([]model.NodeArchive, error) {
 	if r == nil || r.db == nil {

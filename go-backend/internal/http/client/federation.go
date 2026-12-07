@@ -30,10 +30,6 @@ type RemoteNodeInfo struct {
 	PortRangeEnd   int    `json:"portRangeEnd"`
 }
 
-type RemoteTunnelResponse struct {
-	TunnelID int64 `json:"tunnelId"`
-}
-
 type RuntimeReservePortRequest struct {
 	ResourceKey   string `json:"resourceKey"`
 	Protocol      string `json:"protocol"`

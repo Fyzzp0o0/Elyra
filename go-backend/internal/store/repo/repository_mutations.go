@@ -258,13 +258,6 @@ func deleteNodeReferencesTx(tx *gorm.DB, nodeID int64, purgeTraffic bool) error 
 	return tx.Where("id = ?", nodeID).Delete(&model.Node{}).Error
 }
 
-func (r *Repository) GetNodeRemoteFields(nodeID int64) (isRemote int, remoteURL, remoteToken sql.NullString, err error) {
-	if r == nil || r.db == nil {
-		return 0, sql.NullString{}, sql.NullString{}, errors.New("repository not initialized")
-	}
-	return r.GetNodeRemoteFieldsTx(r.db, nodeID)
-}
-
 func (r *Repository) GetNodeRemoteFieldsTx(tx *gorm.DB, nodeID int64) (isRemote int, remoteURL, remoteToken sql.NullString, err error) {
 	if tx == nil {
 		return 0, sql.NullString{}, sql.NullString{}, errors.New("database unavailable")
@@ -695,13 +688,6 @@ func (r *Repository) GetUsedPortsOnNodeAsMap(nodeID int64) (map[int]bool, error)
 	return used, nil
 }
 
-// RevokedUserTunnelPair holds the (userID, tunnelID) of a deleted user_tunnel row,
-// so the handler layer can clean up associated forwarding rules.
-type RevokedUserTunnelPair struct {
-	UserID   int64
-	TunnelID int64
-}
-
 func (r *Repository) ReplaceFederationTunnelBindingsTx(tx *gorm.DB, tunnelID int64, bindings []FederationTunnelBinding) error {
 	if tx == nil {
 		return errors.New("database unavailable")
@@ -823,46 +809,6 @@ func (r *Repository) CreateForwardTx(userID int64, userName, name string, tunnel
 		return nil
 	})
 	return forwardID, err
-}
-
-func (r *Repository) BatchUpdateForwardStatus(ids []int64, status int) (int, int) {
-	if r == nil || r.db == nil {
-		return 0, len(ids)
-	}
-	s := 0
-	f := 0
-	now := time.Now().UnixMilli()
-	for _, id := range ids {
-		if err := r.db.Model(&model.Forward{}).Where("id = ?", id).Updates(map[string]interface{}{"status": status, "updated_time": now}).Error; err != nil {
-			f++
-		} else {
-			s++
-		}
-	}
-	return s, f
-}
-
-func (r *Repository) CreateTunnelTx(tx *gorm.DB, name string, trafficRatio float64, typeVal int, flow int64, now int64, status int, inIP interface{}, inx int, ipPreference string, probeTargetHost string, probeTargetPort int) (int64, error) {
-	inIPVal := nullStringFromInterface(inIP)
-	tunnel := model.Tunnel{
-		Name:            name,
-		TrafficRatio:    trafficRatio,
-		Type:            typeVal,
-		Protocol:        "tls",
-		Flow:            flow,
-		CreatedTime:     now,
-		UpdatedTime:     now,
-		Status:          status,
-		InIP:            inIPVal,
-		Inx:             inx,
-		IPPreference:    ipPreference,
-		ProbeTargetHost: probeTargetHost,
-		ProbeTargetPort: probeTargetPort,
-	}
-	if err := tx.Create(&tunnel).Error; err != nil {
-		return 0, err
-	}
-	return tunnel.ID, nil
 }
 
 func normalizeNotFoundErr(err error) error {

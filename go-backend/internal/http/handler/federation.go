@@ -38,12 +38,6 @@ func resolveRemoteNodeAddresses(serverIP, serverIPV4, serverIPV6 string) (primar
 	return primaryIP, v4, v6
 }
 
-type federationTunnelRequest struct {
-	Protocol   string `json:"protocol"`
-	RemotePort int    `json:"remotePort"`
-	Target     string `json:"target"`
-}
-
 type nodeImportRequest struct {
 	RemoteURL string `json:"remoteUrl"`
 	Token     string `json:"token"`
