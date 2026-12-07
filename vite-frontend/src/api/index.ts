@@ -43,7 +43,6 @@ import type {
   SplitRule,
   InboundShareEntry,
   InboundRelayApiItem,
-  SubInfoApiData,
   RelayLatency,
 } from "./types";
 
@@ -158,8 +157,6 @@ export const getNodeTrafficHistory = (nodeId: number, range: SubTrafficRange) =>
     range,
     tzOffset: -new Date().getTimezoneOffset(),
   });
-export const getDashboardNodeExpiryList = () =>
-  Network.post<NodeApiItem[]>("/node/list", {});
 /** Only a server's price and renewal (the 价格与到期 dialog). */
 export const updateNodeBilling = (data: {
   id: number;
@@ -207,11 +204,6 @@ export const updateInboundOrder = (data: {
 }) => Network.post("/inbound/update-order", data);
 export const dismissNodeExpiryReminder = (id: number) =>
   Network.post("/node/dismiss-expiry-reminder", { id });
-export const checkNodeStatus = (nodeId?: number) => {
-  const params = nodeId ? { nodeId } : {};
-
-  return Network.post("/node/check-status", params);
-};
 
 export const resetNodeSecret = (id: number) =>
   Network.post("/node/reset-secret", { id });
@@ -225,16 +217,6 @@ export const upgradeNode = (
     "/node/upgrade",
     { id, version: version || "", channel },
     { timeout: 5 * 60 * 1000 },
-  );
-export const batchUpgradeNodes = (
-  ids: number[],
-  version?: string,
-  channel: ReleaseChannel = "stable",
-) =>
-  Network.post(
-    "/node/batch-upgrade",
-    { ids, version: version || "", channel },
-    { timeout: 15 * 60 * 1000 },
   );
 export const getNodeReleases = (channel: ReleaseChannel = "stable") =>
   Network.post<NodeReleaseApiItem[]>("/node/releases", { channel });
@@ -252,8 +234,6 @@ export interface NodeArchiveItem {
 }
 export const listNodeArchives = () =>
   Network.post<NodeArchiveItem[]>("/node/archive/list", {});
-export const getNodeArchiveDetail = (id: number) =>
-  Network.post("/node/archive/detail", { id });
 export const restoreNodeArchive = (id: number) =>
   Network.post<{ nodeId: number }>("/node/archive/restore", { id });
 export const purgeNodeArchive = (id: number) =>
@@ -380,12 +360,8 @@ export const createTunnel = (data: TunnelMutationPayload) =>
   Network.post("/tunnel/create", data);
 export const getTunnelList = () =>
   Network.post<TunnelApiItem[]>("/tunnel/list");
-export const getTunnelById = (id: number) =>
-  Network.post<TunnelApiItem>("/tunnel/get", { id });
 export const updateTunnel = (data: TunnelMutationPayload) =>
   Network.post("/tunnel/update", data, { timeout: 120_000 });
-export const deleteTunnel = (id: number) =>
-  Network.post("/tunnel/delete", { id });
 export const previewTunnelDelete = (id: number) =>
   Network.post<TunnelDeletePreviewApiData>("/tunnel/delete-preview", { id });
 export const deleteTunnelWithForwards = (data: {
@@ -425,10 +401,6 @@ export const updateTunnelOrder = (data: {
 export const rotateTunnelSecret = (id: number) =>
   Network.post("/tunnel/rotate-secret", { id });
 
-export const batchAssignUserTunnel = (data: {
-  userId: number;
-  tunnels: Array<{ tunnelId: number; speedId?: number | null }>;
-}) => Network.post("/tunnel/user/batch-assign", data);
 export const userTunnel = () =>
   Network.post<UserTunnelApiItem[]>("/tunnel/user/tunnel");
 
@@ -593,12 +565,6 @@ export interface SystemUpgradeProgressData {
 export const getSystemUpgradeProgress = () =>
   Network.post<SystemUpgradeProgressData>("/system/upgrade/progress", {});
 
-export const exportBackupData = () => Network.post("/backup/export");
-export const importBackupData = (data: BackupImportPayload) =>
-  Network.post("/backup/import", data);
-export const restoreBackupData = (data: BackupImportPayload) =>
-  Network.post("/backup/restore", data);
-
 /** Backups uploaded to a private GitHub Gist (see gist_backup.go). */
 export interface GistBackupStatus {
   configured: boolean;
@@ -641,9 +607,6 @@ export const restoreGistBackup = (data: {
 
 // 验证码相关接口
 export const checkCaptcha = () => Network.post("/captcha/check");
-export const generateCaptcha = () => Network.post(`/captcha/generate`);
-export const verifyCaptcha = (data: { captchaId: string; trackData: string }) =>
-  Network.post("/captcha/verify", data);
 
 // 批量操作接口
 export const batchDeleteForwards = (ids: number[]) =>
@@ -768,9 +731,6 @@ export const getNodeMetrics = (
   );
 };
 
-export const getNodeMetricsLatest = (nodeId: number) =>
-  Network.get<NodeMetricApiItem>(`/monitor/nodes/${nodeId}/metrics/latest`);
-
 export const getTunnelMetrics = (
   tunnelId: number,
   start?: number,
@@ -878,8 +838,6 @@ export const getKernelLogs = (id: number) =>
   Network.post<KernelStateApiData>("/kernel/logs", { id });
 export const getNodePortMux = (nodeId: number) =>
   Network.post<NodePortMuxApiData>("/node/port-mux/get", { nodeId });
-export const getNodePortMuxList = () =>
-  Network.post<NodePortMuxApiData[]>("/node/port-mux/list");
 export const saveNodePortMux = (data: NodePortMuxSavePayload) =>
   Network.post<NodePortMuxApiData>("/node/port-mux/save", data);
 export const getInboundList = () =>
@@ -1482,8 +1440,6 @@ export const updateExternalInbound = (data: {
 }) => Network.post("/inbound/external/update", data);
 export const getInboundShare = (id: number) =>
   Network.post<InboundShareEntry[]>("/inbound/share", { id });
-export const getSubInfo = (reset = false) =>
-  Network.post<SubInfoApiData>("/inbound/sub/info", { reset });
 export const getInboundRelays = (inboundId: number) =>
   Network.post<InboundRelayApiItem[]>("/inbound/relay/list", { inboundId });
 /** Measures relay lines (all when ids is empty) and their entry nodes now. */
@@ -1636,9 +1592,6 @@ export interface PublicStatus {
     d30: number | null;
   };
 }
-
-export const getPublicStatus = () =>
-  Network.get<PublicStatus>("/public/status");
 
 // ---------------------------------------------------------------- status page themes
 

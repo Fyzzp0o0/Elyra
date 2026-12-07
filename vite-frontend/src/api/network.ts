@@ -29,7 +29,7 @@ function getWebViewPanelAddress() {
 
 let baseURL: string = "";
 
-export const reinitializeBaseURL = () => {
+const reinitializeBaseURL = () => {
   if (isWebViewFunc()) {
     getWebViewPanelAddress();
   } else {
