@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-
 import toast from "react-hot-toast";
-
 import {
   CartesianGrid,
   Line,
@@ -119,7 +117,11 @@ interface LinkDetailState {
 
 const LINK_TARGET_OFFSET = 240;
 
-export default function TopologyPage() {
+export default function TopologyPage({
+  embedded = false,
+}: {
+  embedded?: boolean;
+}) {
   const [nodes, setNodes] = useState<TopologyOverviewNode[]>([]);
   const [edges, setEdges] = useState<TopologyOverviewEdge[]>([]);
   const [links, setLinks] = useState<TopologyLink[]>([]);
@@ -245,24 +247,32 @@ export default function TopologyPage() {
   const userNodeY = layout.height / 2;
 
   return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-4 p-4 md:p-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">链路拓扑</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            用户 → 入口 → 中转 → 落地
-            的链路全景;开启「拖拽编辑」后从节点右缘拉线即可新增探测
-          </p>
+    <div
+      className={
+        embedded
+          ? "flex flex-col gap-4"
+          : "mx-auto flex max-w-[1400px] flex-col gap-4 p-4 md:p-6"
+      }
+    >
+      {!embedded && (
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-semibold">链路拓扑</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              用户 → 入口 → 中转 → 落地
+              的链路全景;开启「拖拽编辑」后从节点右缘拉线即可新增探测
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <Switch isSelected={editMode} onValueChange={setEditMode}>
+              拖拽编辑
+            </Switch>
+            <Button size="sm" variant="bordered" onPress={() => void load()}>
+              刷新
+            </Button>
+          </div>
         </div>
-        <div className="flex items-center gap-3">
-          <Switch isSelected={editMode} onValueChange={setEditMode}>
-            拖拽编辑
-          </Switch>
-          <Button size="sm" variant="bordered" onPress={() => void load()}>
-            刷新
-          </Button>
-        </div>
-      </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
         {(["ok", "loss", "offline", "unknown"] as NodeHealth[]).map((h) => (

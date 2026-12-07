@@ -36,7 +36,6 @@ const loadConfig = () => import("@/pages/config");
 
 const DashboardPage = lazy(loadDashboard);
 const MonitorPage = lazy(() => import("@/pages/monitor"));
-const TopologyPage = lazy(() => import("@/pages/topology"));
 const ForwardPage = lazy(() => import("@/pages/forward"));
 const TunnelPage = lazy(() => import("@/pages/tunnel"));
 // 节点 hosts the 内核 tab.
@@ -154,16 +153,22 @@ const ZenHome = ({ onLogin }: { onLogin: () => void }) => {
 const HomePage = () => {
   const [loginOpen, setLoginOpen] = useState(false);
   const [zen, setZen] = useState(
-    () => !isLoggedIn() && localStorage.getItem("vite_config_pond_zen_mode") === "true",
+    () =>
+      !isLoggedIn() &&
+      localStorage.getItem("vite_config_pond_zen_mode") === "true",
   );
 
   useEffect(() => {
     // 访客浏览器(含移动端)在公开配置拉取完成后才拿到水庭开关,
     // 这里订阅更新,拉取落地后自动切换为纯池塘首页。
     const update = () =>
-      setZen(!isLoggedIn() && localStorage.getItem("vite_config_pond_zen_mode") === "true");
+      setZen(
+        !isLoggedIn() &&
+          localStorage.getItem("vite_config_pond_zen_mode") === "true",
+      );
 
     window.addEventListener("site-config-updated", update);
+
     return () => window.removeEventListener("site-config-updated", update);
   }, []);
 
@@ -291,143 +296,135 @@ function App() {
     <>
       <PondBackdrop />
       <Routes location={location}>
-      <Route element={<HomePage />} path="/" />
-      <Route element={<ProbeNodePage />} path="/probe/:id" />
-      <Route element={<Navigate replace to="/" />} path="/status/*" />
-      <Route
-        element={
-          <Suspense fallback={<PageLoadingState message="正在加载..." />}>
-            <GithubCallbackPage />
-          </Suspense>
-        }
-        path="/github-callback"
-      />
-      <Route
-        element={
-          <ProtectedRoute skipLayout={true}>
-            <ChangePasswordPage />
-          </ProtectedRoute>
-        }
-        path="/change-password"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly>
-            <DashboardPage />
-          </ProtectedRoute>
-        }
-        path="/dashboard"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly>
-            <MonitorPage />
-          </ProtectedRoute>
-        }
-        path="/monitor"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly>
-            <TopologyPage />
-          </ProtectedRoute>
-        }
-        path="/topology"
-      />
-      <Route
-        element={
-          <ProtectedRoute>
-            <ForwardPage />
-          </ProtectedRoute>
-        }
-        path="/forward"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly>
-            <TunnelPage />
-          </ProtectedRoute>
-        }
-        path="/tunnel"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly>
-            <NodePage />
-          </ProtectedRoute>
-        }
-        path="/node"
-      />
-      <Route
-        element={
-          <ProtectedRoute>
-            <ProfilePage />
-          </ProtectedRoute>
-        }
-        path="/profile"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly>
-            <InboundPage />
-          </ProtectedRoute>
-        }
-        path="/inbound"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly>
-            <RelayPage />
-          </ProtectedRoute>
-        }
-        path="/relay"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly>
-            <SubscriptionPage />
-          </ProtectedRoute>
-        }
-        path="/subscription"
-      />
-      <Route
-        element={
-          <ProtectedRoute>
-            <MySubscriptionPage />
-          </ProtectedRoute>
-        }
-        path="/my-subscription"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly useSimpleLayout={true}>
-            <UserPage />
-          </ProtectedRoute>
-        }
-        path="/user"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly>
-            <ConfigPage />
-          </ProtectedRoute>
-        }
-        path="/config"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly useSimpleLayout={true}>
-            <PanelSharingPage />
-          </ProtectedRoute>
-        }
-        path="/panel-sharing"
-      />
-      <Route
-        element={
-          <Navigate replace to={isLoggedIn() ? defaultHomePath() : "/"} />
-        }
-        path="*"
-      />
+        <Route element={<HomePage />} path="/" />
+        <Route element={<ProbeNodePage />} path="/probe/:id" />
+        <Route element={<Navigate replace to="/" />} path="/status/*" />
+        <Route
+          element={
+            <Suspense fallback={<PageLoadingState message="正在加载..." />}>
+              <GithubCallbackPage />
+            </Suspense>
+          }
+          path="/github-callback"
+        />
+        <Route
+          element={
+            <ProtectedRoute skipLayout={true}>
+              <ChangePasswordPage />
+            </ProtectedRoute>
+          }
+          path="/change-password"
+        />
+        <Route
+          element={
+            <ProtectedRoute adminOnly>
+              <DashboardPage />
+            </ProtectedRoute>
+          }
+          path="/dashboard"
+        />
+        <Route
+          element={
+            <ProtectedRoute adminOnly>
+              <MonitorPage />
+            </ProtectedRoute>
+          }
+          path="/monitor"
+        />
+        <Route
+          element={
+            <ProtectedRoute>
+              <ForwardPage />
+            </ProtectedRoute>
+          }
+          path="/forward"
+        />
+        <Route
+          element={
+            <ProtectedRoute adminOnly>
+              <TunnelPage />
+            </ProtectedRoute>
+          }
+          path="/tunnel"
+        />
+        <Route
+          element={
+            <ProtectedRoute adminOnly>
+              <NodePage />
+            </ProtectedRoute>
+          }
+          path="/node"
+        />
+        <Route
+          element={
+            <ProtectedRoute>
+              <ProfilePage />
+            </ProtectedRoute>
+          }
+          path="/profile"
+        />
+        <Route
+          element={
+            <ProtectedRoute adminOnly>
+              <InboundPage />
+            </ProtectedRoute>
+          }
+          path="/inbound"
+        />
+        <Route
+          element={
+            <ProtectedRoute adminOnly>
+              <RelayPage />
+            </ProtectedRoute>
+          }
+          path="/relay"
+        />
+        <Route
+          element={
+            <ProtectedRoute adminOnly>
+              <SubscriptionPage />
+            </ProtectedRoute>
+          }
+          path="/subscription"
+        />
+        <Route
+          element={
+            <ProtectedRoute>
+              <MySubscriptionPage />
+            </ProtectedRoute>
+          }
+          path="/my-subscription"
+        />
+        <Route
+          element={
+            <ProtectedRoute adminOnly useSimpleLayout={true}>
+              <UserPage />
+            </ProtectedRoute>
+          }
+          path="/user"
+        />
+        <Route
+          element={
+            <ProtectedRoute adminOnly>
+              <ConfigPage />
+            </ProtectedRoute>
+          }
+          path="/config"
+        />
+        <Route
+          element={
+            <ProtectedRoute adminOnly useSimpleLayout={true}>
+              <PanelSharingPage />
+            </ProtectedRoute>
+          }
+          path="/panel-sharing"
+        />
+        <Route
+          element={
+            <Navigate replace to={isLoggedIn() ? defaultHomePath() : "/"} />
+          }
+          path="*"
+        />
       </Routes>
     </>
   );

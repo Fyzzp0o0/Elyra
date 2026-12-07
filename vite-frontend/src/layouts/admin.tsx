@@ -80,8 +80,8 @@ export default function AdminLayout({
           icon: <Link2 className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
-          path: "/topology",
-          label: t("链路拓扑"),
+          path: "/forward",
+          label: t("转发规则"),
           icon: <Network className="h-4 w-4" strokeWidth={1.75} />,
         },
         {

@@ -28,14 +28,14 @@ import {
   ViewModeSwitch,
 } from "@/components/page-kit";
 import { RelayLatencyCell } from "@/components/relay-latency";
-import ForwardPage from "@/pages/forward";
 import { RelayModal } from "@/pages/inbound/relay-modal";
 import TunnelPage from "@/pages/tunnel";
+import TopologyPage from "@/pages/topology";
 import { TunnelMonitorView } from "@/components/lazy-charts";
 import { useI18n } from "@/i18n";
 import { Chip } from "@/shadcn-bridge/heroui/chip";
 
-export type RelayTab = "lines" | "tunnels" | "rules" | "quality";
+export type RelayTab = "canvas" | "lines" | "tunnels" | "quality";
 
 /** Route state for deep-linking (e.g. clicking "3 隧道" on a server card). */
 export interface RelayPageState {
@@ -49,19 +49,19 @@ function readTab(): RelayTab {
   try {
     const v = getStoredValue(localStorage, TAB_KEY);
 
-    if (v === "lines" || v === "tunnels" || v === "rules" || v === "quality")
+    if (v === "canvas" || v === "lines" || v === "tunnels" || v === "quality")
       return v;
   } catch {
     // Remembering the tab is only a convenience.
   }
 
-  return "lines";
+  return "canvas";
 }
 
 const TABS: Array<{ key: RelayTab; label: string }> = [
+  { key: "canvas", label: "画布" },
+  { key: "tunnels", label: "列表" },
   { key: "lines", label: "线路" },
-  { key: "tunnels", label: "隧道" },
-  { key: "rules", label: "规则" },
   { key: "quality", label: "质量" },
 ];
 
@@ -737,7 +737,7 @@ export default function RelayPage() {
     <AnimatedPage className="px-4 py-6 lg:px-10 lg:py-8">
       <PageHeader
         description={t(
-          "让客户端先连中转再到节点：线路按节点管理，隧道和规则是底层的转发配置",
+          "画布建链与全局拓扑;列表做精确管理;线路与质量是隧道数据的两种视图",
         )}
         title={t("隧道管理")}
       />
@@ -746,8 +746,8 @@ export default function RelayPage() {
         value={tab}
         onChange={setTab}
       />
-      {tab === "lines" ? (
-        <LinesView />
+      {tab === "canvas" ? (
+        <TopologyPage embedded />
       ) : tab === "tunnels" ? (
         <TunnelPage
           embedded
@@ -757,7 +757,7 @@ export default function RelayPage() {
       ) : tab === "quality" ? (
         <QualityView />
       ) : (
-        <ForwardPage embedded />
+        <LinesView />
       )}
     </AnimatedPage>
   );
