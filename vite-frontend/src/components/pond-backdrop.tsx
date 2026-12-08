@@ -76,7 +76,7 @@ export function PondBackdrop() {
     <div
       ref={hostRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-40"
+      className="pointer-events-none fixed inset-0 z-0"
     />
   );
 }
