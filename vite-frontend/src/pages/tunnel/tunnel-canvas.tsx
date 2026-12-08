@@ -752,7 +752,7 @@ export function CanvasView() {
   return (
     <div className="flex flex-col gap-3">
       {/* 第一行:视图/隧道选择与操作(不换行,窄屏横向滚动) */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="flex flex-wrap items-center gap-2">
         <div className="flex shrink-0 gap-1 rounded-md border border-border p-0.5">
           {(
             [
