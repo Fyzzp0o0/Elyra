@@ -781,10 +781,14 @@ export function CanvasView() {
                 aria-label="编辑隧道"
                 placeholder="＋ 新建隧道"
                 selectedKeys={selectedId ? [String(selectedId)] : ["__new__"]}
+                selectionMode="multiple"
                 size="sm"
                 variant="bordered"
                 onSelectionChange={(keys) => {
-                  const key = String(Array.from(keys)[0] ?? "__new__");
+                  const list = Array.from(keys);
+
+                  if (list.length === 0) return;
+                  const key = String(list[list.length - 1]);
 
                   pickTunnel(key === "__new__" ? null : Number(key));
                 }}
@@ -860,16 +864,17 @@ export function CanvasView() {
             <Select
               label="传输"
               selectedKeys={[transport]}
+              selectionMode="multiple"
               size="sm"
               variant="bordered"
-              onSelectionChange={(keys) =>
+              onSelectionChange={(keys) => {
+                const list = Array.from(keys);
+
+                if (list.length === 0) return;
                 setTransport(
-                  String(Array.from(keys)[0] ?? "adaptive") as
-                    | "tcp"
-                    | "kcp"
-                    | "adaptive",
-                )
-              }
+                  String(list[list.length - 1]) as "tcp" | "kcp" | "adaptive",
+                );
+              }}
             >
               <SelectItem key="adaptive">自适应(推荐)</SelectItem>
               <SelectItem key="tcp">仅 TCP</SelectItem>
@@ -881,11 +886,15 @@ export function CanvasView() {
               description="包长填充+恒速整形,隐藏流量特征(轻微带宽开销)"
               label="流量整形"
               selectedKeys={[shape ? "on" : "off"]}
+              selectionMode="multiple"
               size="sm"
               variant="bordered"
-              onSelectionChange={(keys) =>
-                setShape(String(Array.from(keys)[0] ?? "off") === "on")
-              }
+              onSelectionChange={(keys) => {
+                const list = Array.from(keys);
+
+                if (list.length === 0) return;
+                setShape(String(list[list.length - 1]) === "on");
+              }}
             >
               <SelectItem key="on">开启</SelectItem>
               <SelectItem key="off">关闭</SelectItem>
