@@ -22,10 +22,10 @@
   --input: #ccc7ba;
   --ring: #b55536;
 
-  --content1: #fdfcf8;
+  --content1: rgba(253, 252, 248, 0.92);
   --divider: #e9e2d6;
 
-  --default-50: #fdfcf8;
+  --default-50: rgba(253, 252, 248, 0.92);
   --default-100: #f5f3ed;
   --default-200: #eeece5;
   --default-300: #e5dfd3;
@@ -111,10 +111,10 @@
   --input: #615b50;
   --ring: #df967a;
 
-  --content1: #2d2c28;
+  --content1: rgba(45, 44, 40, 0.85);
   --divider: #3d3b35;
 
-  --default-50: #2d2c28;
+  --default-50: rgba(45, 44, 40, 0.85);
   --default-100: #35342f;
   --default-200: #3d3b35;
   --default-300: #4b4941;
@@ -172,6 +172,12 @@ h1, h2, h3, .page-title,
     "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", "Noto Serif SC",
     "Microsoft YaHei", serif;
   letter-spacing: 0.01em;
+}
+
+/* 毛玻璃:卡片表面半透明,背景游鱼透过面板若隐若现,文字清晰 */
+[data-slot="card"] {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 /* 纸张颗粒质感:极轻噪点,叠于背景、不遮内容 */

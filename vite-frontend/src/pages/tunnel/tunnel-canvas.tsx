@@ -25,13 +25,11 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { createTunnel, getNodeList, getTunnelList, updateTunnel } from "@/api";
-import { TunnelMonitorView } from "@/components/lazy-charts";
 import { LinesView } from "@/pages/relay-lines";
 import { Alert } from "@/shadcn-bridge/heroui/alert";
 import { Button } from "@/shadcn-bridge/heroui/button";
 import { Chip } from "@/shadcn-bridge/heroui/chip";
 import { Input } from "@/shadcn-bridge/heroui/input";
-import { Modal } from "@/shadcn-bridge/heroui/modal";
 import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
 
 type MachineData = {
@@ -698,7 +696,6 @@ export function CanvasView() {
   const [viewMode, setViewMode] = useState<"canvas" | "lines">("canvas");
   const [tunnels, setTunnels] = useState<TunnelApiItem[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [qualityId, setQualityId] = useState<number | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const [name, setName] = useState("");
   const [transport, setTransport] = useState<"adaptive" | "tcp" | "kcp">(
@@ -806,15 +803,6 @@ export function CanvasView() {
             </div>
             <Button
               className="shrink-0"
-              isDisabled={!selectedId}
-              size="sm"
-              variant="bordered"
-              onPress={() => selectedId && setQualityId(selectedId)}
-            >
-              质量
-            </Button>
-            <Button
-              className="shrink-0"
               size="sm"
               variant="bordered"
               onPress={() => autoLayoutRef.current()}
@@ -917,18 +905,6 @@ export function CanvasView() {
           />
         </div>
       )}
-
-      <Modal
-        isOpen={qualityId !== null}
-        size="4xl"
-        onOpenChange={(open) => !open && setQualityId(null)}
-      >
-        {qualityId !== null && (
-          <div className="max-h-[80vh] overflow-auto p-4">
-            <TunnelMonitorView tunnelId={qualityId} />
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }

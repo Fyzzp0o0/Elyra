@@ -27,7 +27,7 @@ function readTab(): RelayTab {
     // Remembering the tab is only a convenience.
   }
 
-  return "canvas";
+  return "tunnels";
 }
 
 const TABS: Array<{ key: RelayTab; label: string }> = [

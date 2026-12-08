@@ -12,7 +12,7 @@ export const AnimatedPage = ({
 }: {
   children: React.ReactNode;
   className?: string;
-}) => <div className={className}>{children}</div>;
+}) => <div className={`backdrop-blur-[6px] ${className ?? ""}`}>{children}</div>;
 
 export const StaggerList = ({
   children,

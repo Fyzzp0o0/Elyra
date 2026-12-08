@@ -1,5 +1,7 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 
+import { useState } from "react";
+
 import { Button } from "@/shadcn-bridge/heroui/button";
 import {
   Modal,
@@ -15,6 +17,7 @@ import {
   type DiagnosisResult,
 } from "@/pages/tunnel/diagnosis";
 import { Tunnel } from "@/pages/tunnel/types";
+import { TunnelMonitorView } from "@/components/lazy-charts";
 
 export interface TunnelDiagnosisModalProps {
   currentDiagnosisTunnel: Tunnel | null;
@@ -46,6 +49,8 @@ export function TunnelDiagnosisModal({
   setDiagnosisLoading,
   setDiagnosisModalOpen,
 }: TunnelDiagnosisModalProps) {
+  const [view, setView] = useState<"diag" | "quality">("diag");
+
   return (
     <Modal
       classNames={{
@@ -83,7 +88,32 @@ export function TunnelDiagnosisModal({
               )}
             </ModalHeader>
             <ModalBody className="bg-transparent">
-              {diagnosisResult ? (
+              <div className="mb-3 flex gap-1 rounded-md border border-border p-0.5">
+                {(
+                  [
+                    ["diag", "诊断"],
+                    ["quality", "质量"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    className={`rounded px-2.5 py-1 text-xs ${
+                      view === key
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:bg-default-100"
+                    }`}
+                    type="button"
+                    onClick={() => setView(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {view === "quality" && currentDiagnosisTunnel ? (
+                <div className="min-h-[50vh]">
+                  <TunnelMonitorView tunnelId={currentDiagnosisTunnel.id} />
+                </div>
+              ) : diagnosisResult ? (
                 <div className="space-y-4">
                   {diagnosisLoading && (
                     <div className="flex items-center justify-between border-b border-divider pb-3">
