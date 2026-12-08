@@ -380,6 +380,9 @@ export function TunnelCanvas({
     const payload = {
       id: initial?.id,
       name: name.trim(),
+      // 类型必须显式传 2(入口→中转→落地 链式),后端缺省为 1,
+      // 更新时会跳过出口/中转解析导致隧道只剩入口。
+      type: 2,
       forwardMode: "agent" as const,
       transport,
       shape,
