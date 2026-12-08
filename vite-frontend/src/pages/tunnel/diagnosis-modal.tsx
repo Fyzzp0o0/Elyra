@@ -1,7 +1,5 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 
-import { useState } from "react";
-
 import { Button } from "@/shadcn-bridge/heroui/button";
 import {
   Modal,
@@ -49,8 +47,6 @@ export function TunnelDiagnosisModal({
   setDiagnosisLoading,
   setDiagnosisModalOpen,
 }: TunnelDiagnosisModalProps) {
-  const [view, setView] = useState<"diag" | "quality">("diag");
-
   return (
     <Modal
       classNames={{
@@ -88,32 +84,7 @@ export function TunnelDiagnosisModal({
               )}
             </ModalHeader>
             <ModalBody className="bg-transparent">
-              <div className="mb-3 flex gap-1 rounded-md border border-border p-0.5">
-                {(
-                  [
-                    ["diag", "诊断"],
-                    ["quality", "质量"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    className={`rounded px-2.5 py-1 text-xs ${
-                      view === key
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-default-100"
-                    }`}
-                    type="button"
-                    onClick={() => setView(key)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {view === "quality" && currentDiagnosisTunnel ? (
-                <div className="min-h-[50vh]">
-                  <TunnelMonitorView tunnelId={currentDiagnosisTunnel.id} />
-                </div>
-              ) : diagnosisResult ? (
+              {diagnosisResult ? (
                 <div className="space-y-4">
                   {diagnosisLoading && (
                     <div className="flex items-center justify-between border-b border-divider pb-3">
@@ -508,6 +479,16 @@ export function TunnelDiagnosisModal({
                   <h3 className="text-sm font-semibold text-foreground">
                     暂无诊断数据
                   </h3>
+                </div>
+              )}
+
+              {/* 质量数据合并展示:与诊断结果同一视图,不再单独切换 */}
+              {currentDiagnosisTunnel && (
+                <div className="mt-4 rounded-lg border border-divider p-3">
+                  <h3 className="mb-2 text-sm font-semibold text-foreground">
+                    隧道质量
+                  </h3>
+                  <TunnelMonitorView tunnelId={currentDiagnosisTunnel.id} />
                 </div>
               )}
             </ModalBody>

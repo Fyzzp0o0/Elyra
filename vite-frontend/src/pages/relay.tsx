@@ -16,7 +16,7 @@ export interface RelayPageState {
   query?: string;
 }
 
-const TAB_KEY = "elyra_relay_tab";
+const TAB_KEY = "elyra_relay_tab_v2";
 
 function readTab(): RelayTab {
   try {
