@@ -6,44 +6,112 @@ import type {
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
+import {
+  Background,
+  Controls,
+  Handle,
+  MiniMap,
+  Position,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type Connection,
+  type Edge,
+  type EdgeChangeset,
+  type Node,
+  type NodeChangeset,
+  type NodeProps,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
 
-import { Alert } from "@/shadcn-bridge/heroui/alert";
-import { Button } from "@/shadcn-bridge/heroui/button";
-import { Input } from "@/shadcn-bridge/heroui/input";
-import { Modal } from "@/shadcn-bridge/heroui/modal";
-import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
-import { Chip } from "@/shadcn-bridge/heroui/chip";
 import { createTunnel, getNodeList, getTunnelList, updateTunnel } from "@/api";
 import { TunnelMonitorView } from "@/components/lazy-charts";
 import { LinesView } from "@/pages/relay-lines";
+import { Alert } from "@/shadcn-bridge/heroui/alert";
+import { Button } from "@/shadcn-bridge/heroui/button";
+import { Chip } from "@/shadcn-bridge/heroui/chip";
+import { Input } from "@/shadcn-bridge/heroui/input";
+import { Modal } from "@/shadcn-bridge/heroui/modal";
+import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
 
-/** 画布上的机器卡片。 */
-interface CanvasNode {
-  id: number;
+type MachineData = {
   name: string;
   region: string;
-  x: number;
-  y: number;
-}
+  isEntry: boolean;
+  isExit: boolean;
+};
+type MachineNode = Node<MachineData, "machine">;
+type MachineEdge = Edge;
 
-interface CanvasEdge {
-  from: number;
-  to: number;
-}
-
-const NODE_W = 172;
-const NODE_H = 66;
 const COL_W = 250;
-const ROW_H = 120;
+const ROW_H = 130;
 
 function payloadNode(nodeId: number): TunnelChainNodePayload {
   return { nodeId, protocol: "elyrax", strategy: "round" };
 }
 
+const nid = (nodeId: number) => String(nodeId);
+const num = (id: string) => Number(id);
+
+/** 画布机器卡片(React Flow 自定义节点)。 */
+function MachineNodeCard({ id, data }: NodeProps<MachineNode>) {
+  const { deleteElements, getEdges } = useReactFlow<MachineNode, MachineEdge>();
+
+  return (
+    <div
+      className="relative w-[172px] rounded-xl border bg-card px-3 py-2 shadow-sm"
+      style={{
+        animation: "fadePop 0.3s ease-out",
+        borderColor: data.isEntry
+          ? "#f472b6"
+          : data.isExit
+            ? "#22c55e"
+            : "var(--border, #e5e7eb)",
+        borderStyle: data.isEntry ? "dashed" : "solid",
+      }}
+    >
+      <Handle
+        className="!size-3 !border-2 !border-card !bg-slate-400"
+        position={Position.Right}
+        type="source"
+      />
+      <Handle
+        className="!size-3 !border-2 !border-card !bg-slate-300"
+        position={Position.Left}
+        type="target"
+      />
+      <div className="truncate text-[13px] font-medium" title={data.name}>
+        {data.name}
+      </div>
+      <div className="truncate text-[11px] text-muted-foreground">
+        {data.isEntry ? "入口" : data.isExit ? "落地" : data.region || "中转"}
+      </div>
+      <div className="text-[10px] text-slate-400">
+        {data.isEntry ? "没有入线" : data.isExit ? "没有出线" : "中转"}
+      </div>
+      <button
+        aria-label="移除"
+        className="absolute -left-2.5 -top-2.5 flex size-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white shadow-sm"
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          const connected = getEdges().filter(
+            (edge) => edge.source === id || edge.target === id,
+          );
+
+          void deleteElements({ nodes: [{ id }], edges: connected });
+        }}
+      >
+        ×
+      </button>
+    </div>
+  );
+}
+
 /**
- * TunnelCanvas — 画布建链编辑器(交互范式对齐 mmwx 画布编排,自研实现):
- * 左侧拖入机器,第一台即入口;从机器右缘圆点拉线连下一台,同级多台
- * 拉多条线 = 并行负载;最后无出线的唯一一台是落地。
+ * TunnelCanvas — 画布建链编辑器,交互层基于 React Flow(xyflow,MIT):
+ * 左侧拖入机器,第一台即入口;从机器右缘拖线连下一台,同级多台
+ * 拉多条线 = 并行负载;无出线的机器是落地(可多台)。
  * 保存映射到现有 inNodeId/outNodeId/chainNodes,走 tunnel create/update。
  */
 export function TunnelCanvas({
@@ -63,22 +131,16 @@ export function TunnelCanvas({
 }) {
   const [servers, setServers] = useState<NodeApiItem[]>([]);
   const [serverQuery, setServerQuery] = useState("");
-  const [nodes, setNodes] = useState<CanvasNode[]>([]);
-  const [edges, setEdges] = useState<CanvasEdge[]>([]);
+  const [nodes, setNodes] = useState<MachineNode[]>([]);
+  const [edges, setEdges] = useState<MachineEdge[]>([]);
   const [error, setError] = useState("");
-  const [drawing, setDrawing] = useState<{
-    from: number;
-    x: number;
-    y: number;
-  } | null>(null);
   const [draggingOver, setDraggingOver] = useState(false);
-  const svgRef = useRef<SVGSVGElement | null>(null);
 
   useEffect(() => {
     void getNodeList().then((res) => setServers(res.data ?? []));
   }, []);
 
-  // 编辑既有隧道:回填机器与连线
+  // 编辑既有隧道:回填机器与连线(层级全互联)
   useEffect(() => {
     if (!initial) {
       setNodes([]);
@@ -88,21 +150,24 @@ export function TunnelCanvas({
     }
     void getNodeList().then((res) => {
       const byID = new Map((res.data ?? []).map((n) => [n.id, n]));
-      const placed = new Map<number, CanvasNode>();
+      const placed = new Map<number, MachineNode>();
       const addNode = (nodeId: number, depth: number) => {
         if (nodeId <= 0 || placed.has(nodeId)) return;
         const srv = byID.get(nodeId);
 
         if (!srv) return;
         placed.set(nodeId, {
-          id: nodeId,
-          name: srv.name,
-          region: srv.region ?? "",
-          x: 120 + depth * COL_W,
-          y: 60 + placed.size * ROW_H,
+          id: nid(nodeId),
+          type: "machine",
+          position: { x: 100 + depth * COL_W, y: 50 + placed.size * ROW_H },
+          data: {
+            name: srv.name,
+            region: srv.region ?? "",
+            isEntry: false,
+            isExit: false,
+          },
         });
       };
-
       const chainGroups = initial.chainNodes ?? [];
 
       chainGroups.forEach((group, i) =>
@@ -111,22 +176,28 @@ export function TunnelCanvas({
       for (const hop of initial.inNodeId ?? []) addNode(hop.nodeId, 0);
       for (const hop of initial.outNodeId ?? [])
         addNode(hop.nodeId, chainGroups.length + 1);
-      setNodes([...placed.values()]);
-      // 层级全互联:入口 → 每级 → 落地,同级之间互不相连
-      const newEdges: CanvasEdge[] = [];
+
       const levelsOf: number[][] = [
         (initial.inNodeId ?? []).map((h) => h.nodeId),
         ...chainGroups.map((g) => g.map((h) => h.nodeId)),
         (initial.outNodeId ?? []).map((h) => h.nodeId),
       ];
+      const newEdges: MachineEdge[] = [];
 
       for (let i = 0; i + 1 < levelsOf.length; i++) {
         for (const from of levelsOf[i]) {
           for (const to of levelsOf[i + 1]) {
-            if (from > 0 && to > 0 && from !== to) newEdges.push({ from, to });
+            if (from > 0 && to > 0 && from !== to) {
+              newEdges.push({
+                id: `e${from}-${to}`,
+                source: nid(from),
+                target: nid(to),
+              });
+            }
           }
         }
       }
+      setNodes([...placed.values()]);
       setEdges(newEdges);
     });
   }, [initial]);
@@ -141,18 +212,18 @@ export function TunnelCanvas({
     );
   }, [servers, serverQuery]);
 
-  // 结构判定:唯一入口(无入线)、唯一落地(无出线)、无环、全连通
+  // 入口/落地与结构判定(入口=无入线;落地=无出线)
   const structure = useMemo(() => {
-    const inDeg = new Map<number, number>();
-    const outDeg = new Map<number, number>();
+    const inDeg = new Map<string, number>();
+    const outDeg = new Map<string, number>();
 
     for (const n of nodes) {
       inDeg.set(n.id, 0);
       outDeg.set(n.id, 0);
     }
     for (const e of edges) {
-      inDeg.set(e.to, (inDeg.get(e.to) ?? 0) + 1);
-      outDeg.set(e.from, (outDeg.get(e.from) ?? 0) + 1);
+      inDeg.set(e.target, (inDeg.get(e.target) ?? 0) + 1);
+      outDeg.set(e.source, (outDeg.get(e.source) ?? 0) + 1);
     }
     const entries = nodes.filter((n) => (inDeg.get(n.id) ?? 0) === 0);
     const exits = nodes.filter((n) => (outDeg.get(n.id) ?? 0) === 0);
@@ -164,15 +235,15 @@ export function TunnelCanvas({
     if (nodes.length > 0 && exits.length === 0)
       problems.push("至少有一台落地(没有出线的机器,可多台负载)");
     if (nodes.length > 0 && entries.length === 1) {
-      const adj = new Map<number, number[]>();
+      const adj = new Map<string, string[]>();
 
       for (const e of edges) {
-        const l = adj.get(e.from) ?? [];
+        const l = adj.get(e.source) ?? [];
 
-        l.push(e.to);
-        adj.set(e.from, l);
+        l.push(e.target);
+        adj.set(e.source, l);
       }
-      const seen = new Set<number>();
+      const seen = new Set<string>();
       const queue = [entries[0].id];
 
       while (queue.length) {
@@ -189,90 +260,131 @@ export function TunnelCanvas({
     return { entries, exits, problems };
   }, [nodes, edges]);
 
-  // 层级模型(与后端一致):chainNodes 每组 = 同一级的一组并行机器,
-  // 级间全互联;入口/落地单独。levels[d] = 该深度的机器(不含入口/落地)。
-  const levels = useMemo((): number[][] => {
-    if (structure.entries.length !== 1 || structure.exits.length === 0)
-      return [];
-    const entry = structure.entries[0].id;
-    const exitSet = new Set(structure.exits.map((n) => n.id));
-    const adj = new Map<number, number[]>();
+  // 深度计算(入口出发最长路径)
+  const depthMap = useMemo(() => {
+    const map = new Map<string, number>();
+
+    if (structure.entries.length !== 1) return map;
+    const adj = new Map<string, string[]>();
 
     for (const e of edges) {
-      const l = adj.get(e.from) ?? [];
+      const l = adj.get(e.source) ?? [];
 
-      l.push(e.to);
-      adj.set(e.from, l);
+      l.push(e.target);
+      adj.set(e.source, l);
     }
-    // 最长路径深度(BFS)
-    const depth = new Map<number, number>();
-    const queue = [entry];
+    const queue = [structure.entries[0].id];
 
-    depth.set(entry, 0);
+    map.set(structure.entries[0].id, 0);
     while (queue.length) {
       const cur = queue.shift()!;
 
       for (const t of adj.get(cur) ?? []) {
-        const nd = (depth.get(cur) ?? 0) + 1;
+        const nd = (map.get(cur) ?? 0) + 1;
 
-        if ((depth.get(t) ?? -1) < nd) {
-          depth.set(t, nd);
+        if ((map.get(t) ?? -1) < nd) {
+          map.set(t, nd);
           queue.push(t);
         }
       }
     }
-    const maxDepth = Math.max(...[...depth.values()], 0);
+
+    return map;
+  }, [edges, structure]);
+
+  const exitSet = useMemo(
+    () => new Set(structure.exits.map((n) => n.id)),
+    [structure],
+  );
+
+  // 层级分组(与后端一致):chainNodes 每组 = 一级并行机器
+  const levels = useMemo((): number[][] => {
+    if (structure.entries.length !== 1 || structure.exits.length === 0)
+      return [];
+    const maxDepth = Math.max(...[...depthMap.values()], 0);
     const out: number[][] = [];
 
     for (let d = 1; d <= maxDepth; d++) {
       const lvl = nodes
-        .filter((n) => (depth.get(n.id) ?? 0) === d && !exitSet.has(n.id))
-        .map((n) => n.id)
+        .filter((n) => (depthMap.get(n.id) ?? 0) === d && !exitSet.has(n.id))
+        .map((n) => num(n.id))
         .sort((a, b) => a - b);
 
       if (lvl.length > 0) out.push(lvl);
     }
 
     return out;
-  }, [nodes, edges, structure]);
+  }, [nodes, depthMap, exitSet, structure]);
 
-  // 落地深度一致性:所有落地必须与最后一级同深(否则无法映射到层级模型)
+  // 落地必须都在最后一级
   const exitDepthOK = useMemo(() => {
-    if (structure.entries.length !== 1 || structure.exits.length === 0)
+    if (structure.exits.length === 0 || structure.entries.length !== 1)
       return true;
-    const entry = structure.entries[0].id;
-    const adj = new Map<number, number[]>();
+    const maxDepth = Math.max(...[...depthMap.values()], 0);
 
-    for (const e of edges) {
-      const l = adj.get(e.from) ?? [];
+    return structure.exits.every((n) => (depthMap.get(n.id) ?? 0) === maxDepth);
+  }, [structure, depthMap]);
 
-      l.push(e.to);
-      adj.set(e.from, l);
-    }
-    const depth = new Map<number, number>();
-    const queue = [entry];
+  // 连线校验:禁止自连/重复/成环
+  const isValidConnection = useCallback(
+    (conn: MachineEdge | Connection): boolean => {
+      if (!conn.source || !conn.target || conn.source === conn.target)
+        return false;
+      if (
+        edges.some((e) => e.source === conn.source && e.target === conn.target)
+      ) {
+        toast.error("这台已经连过了");
 
-    depth.set(entry, 0);
-    while (queue.length) {
-      const cur = queue.shift()!;
-
-      for (const t of adj.get(cur) ?? []) {
-        const nd = (depth.get(cur) ?? 0) + 1;
-
-        if ((depth.get(t) ?? -1) < nd) {
-          depth.set(t, nd);
-          queue.push(t);
-        }
+        return false;
       }
-    }
-    const exitDepths = structure.exits.map((n) => depth.get(n.id) ?? 0);
-    const maxDepth = Math.max(...[...depth.values()], 0);
+      const adj = new Map<string, string[]>();
 
-    return exitDepths.every((d) => d === maxDepth);
-  }, [edges, structure]);
+      for (const e of edges) {
+        const l = adj.get(e.source) ?? [];
 
-  const addServerToCanvas = (srv: NodeApiItem, x?: number, y?: number) => {
-    if (nodes.some((n) => n.id === srv.id)) {
+        l.push(e.target);
+        adj.set(e.source, l);
+      }
+      const queue = [conn.target];
+      const seen = new Set<string>();
+
+      while (queue.length) {
+        const cur = queue.shift()!;
+
+        if (seen.has(cur)) continue;
+        seen.add(cur);
+        if (cur === conn.source) {
+          toast.error("这样会连成环");
+
+          return false;
+        }
+        for (const t of adj.get(cur) ?? []) queue.push(t);
+      }
+
+      return true;
+    },
+    [edges],
+  );
+
+  const onConnect = useCallback(
+    (conn: Connection) => {
+      if (!isValidConnection(conn)) return;
+      const newEdge: MachineEdge = {
+        id: `e${conn.source!}-${conn.target!}`,
+        source: conn.source!,
+        target: conn.target!,
+      };
+
+      setEdges((prev) => [...prev, newEdge]);
+    },
+    [isValidConnection],
+  );
+
+  const addServerAt = (
+    srv: NodeApiItem,
+    position: { x: number; y: number },
+  ) => {
+    if (nodes.some((n) => num(n.id) === srv.id)) {
       toast.error("这台机器已经在画布上了");
 
       return;
@@ -280,50 +392,37 @@ export function TunnelCanvas({
     setNodes((prev) => [
       ...prev,
       {
-        id: srv.id,
-        name: srv.name,
-        region: srv.region ?? "",
-        x: x ?? 120 + (prev.length % 4) * COL_W,
-        y: y ?? 60 + Math.floor(prev.length / 4) * ROW_H,
+        id: nid(srv.id),
+        type: "machine",
+        position,
+        data: {
+          name: srv.name,
+          region: srv.region ?? "",
+          isEntry: false,
+          isExit: false,
+        },
       },
     ]);
   };
 
-  // 自动排版:入口在最左,按深度分列,同级纵向排开
+  const addServerToCanvas = (srv: NodeApiItem) => {
+    addServerAt(srv, {
+      x: 100 + (nodes.length % 4) * COL_W,
+      y: 50 + Math.floor(nodes.length / 4) * ROW_H,
+    });
+  };
+
+  // 自动排版:入口在最左,按深度分列
   const autoLayout = useCallback(() => {
     if (structure.entries.length !== 1) {
       toast.error("先连好链路(有且只有一个入口),再点自动排版");
 
       return;
     }
-    const adj = new Map<number, number[]>();
-
-    for (const e of edges) {
-      const l = adj.get(e.from) ?? [];
-
-      l.push(e.to);
-      adj.set(e.from, l);
-    }
-    const depth = new Map<number, number>();
-    const queue = [structure.entries[0].id];
-
-    depth.set(structure.entries[0].id, 0);
-    while (queue.length) {
-      const cur = queue.shift()!;
-
-      for (const t of adj.get(cur) ?? []) {
-        const nd = (depth.get(cur) ?? 0) + 1;
-
-        if ((depth.get(t) ?? -1) === -1 || (depth.get(t) ?? 0) < nd) {
-          depth.set(t, nd);
-          queue.push(t);
-        }
-      }
-    }
-    const byDepth = new Map<number, number[]>();
+    const byDepth = new Map<number, string[]>();
 
     for (const n of nodes) {
-      const d = depth.get(n.id) ?? 0;
+      const d = depthMap.get(n.id) ?? 0;
       const l = byDepth.get(d) ?? [];
 
       l.push(n.id);
@@ -331,30 +430,17 @@ export function TunnelCanvas({
     }
     setNodes((prev) =>
       prev.map((n) => {
-        const d = depth.get(n.id) ?? 0;
+        const d = depthMap.get(n.id) ?? 0;
         const col = byDepth.get(d) ?? [];
         const row = col.indexOf(n.id);
 
-        return { ...n, x: 120 + d * COL_W, y: 60 + row * ROW_H };
+        return {
+          ...n,
+          position: { x: 100 + d * COL_W, y: 50 + row * ROW_H },
+        };
       }),
     );
-  }, [nodes, edges, structure]);
-
-  const svgPoint = (e: { clientX: number; clientY: number }) => {
-    const rect = svgRef.current?.getBoundingClientRect();
-
-    if (!rect) return { x: 0, y: 0 };
-
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
-  };
-
-  const startEdge = (fromID: number, e: React.PointerEvent) => {
-    e.stopPropagation();
-    const n = nodes.find((v) => v.id === fromID);
-
-    if (!n) return;
-    setDrawing({ from: fromID, x: n.x + NODE_W / 2, y: n.y });
-  };
+  }, [nodes, depthMap, structure]);
 
   const save = useCallback(async (): Promise<boolean> => {
     if (structure.problems.length > 0) {
@@ -373,21 +459,19 @@ export function TunnelCanvas({
       return false;
     }
     const entry = structure.entries[0];
-    // 层级分组:chainNodes 每组 = 一级并行机器(与后端隧道模型一致)
     const chainNodes: TunnelChainNodePayload[][] = levels.map((lvl) =>
       lvl.map((id) => payloadNode(id)),
     );
     const payload = {
       id: initial?.id,
       name: name.trim(),
-      // 类型必须显式传 2(入口→中转→落地 链式),后端缺省为 1,
-      // 更新时会跳过出口/中转解析导致隧道只剩入口。
+      // 类型必须显式传 2(链式隧道),后端缺省为 1 会清掉出口/中转
       type: 2,
       forwardMode: "agent" as const,
       transport,
       shape,
-      inNodeId: [payloadNode(entry.id)],
-      outNodeId: structure.exits.map((n) => payloadNode(n.id)),
+      inNodeId: [payloadNode(num(entry.id))],
+      outNodeId: structure.exits.map((n) => payloadNode(num(n.id))),
       chainNodes,
     };
 
@@ -418,128 +502,126 @@ export function TunnelCanvas({
     onSaved,
   ]);
 
-  // 暴露保存与自动排版给外层统一工具栏
   useEffect(() => {
     onReady(save, autoLayout);
   }, [onReady, save, autoLayout]);
 
-  const onDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    const id = Number(e.dataTransfer.getData("text/plain"));
-    const srv = servers.find((s) => s.id === id);
+  // 卡片数据(入口/落地标注)随结构刷新
+  const renderNodes = useMemo<MachineNode[]>(
+    () =>
+      nodes.map((n) => ({
+        ...n,
+        data: {
+          ...n.data,
+          isEntry: structure.entries.some((v) => v.id === n.id),
+          isExit: structure.exits.some((v) => v.id === n.id),
+        },
+      })),
+    [nodes, structure],
+  );
 
-    if (!srv) return;
-    const p = svgPoint(e);
+  // v13 不再导出 applyNodeChanges/applyEdgeChanges,自行处理三类变更
+  const onNodesChange = useCallback((changes: NodeChangeset<MachineNode>) => {
+    setNodes((prev) => {
+      const next = prev.map((n) => ({ ...n }));
 
-    addServerToCanvas(srv, p.x, p.y);
-  };
+      for (const c of changes) {
+        const n = next.find((x) => x.id === c.id);
 
-  const drawNode = (n: CanvasNode) => {
-    const isEntry = structure.entries.some((v) => v.id === n.id);
-    const isExit = structure.exits.some((v) => v.id === n.id);
+        if (!n) continue;
+        if (c.type === "position" && c.position) n.position = c.position;
+        else if (c.type === "select" && c.selected !== undefined)
+          n.selected = c.selected;
+        else if (c.type === "remove") {
+          const i = next.findIndex((x) => x.id === c.id);
 
-    return (
-      <g
-        key={n.id}
-        className="cursor-grab"
-        style={{ animation: "fadePop 0.3s ease-out" }}
-        transform={`translate(${n.x}, ${n.y})`}
-        onPointerDown={(e) => {
-          const start = svgPoint(e);
-          const origin = { x: n.x, y: n.y };
-          const move = (ev: PointerEvent) => {
-            const rect = svgRef.current?.getBoundingClientRect();
+          if (i >= 0) next.splice(i, 1);
+        }
+      }
 
-            if (!rect) return;
-            const p = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+      return next;
+    });
+  }, []);
+  const onEdgesChange = useCallback((changes: EdgeChangeset<MachineEdge>) => {
+    setEdges((prev) => {
+      const next = prev.map((e) => ({ ...e }));
 
-            setNodes((prev) =>
-              prev.map((v) =>
-                v.id === n.id
-                  ? {
-                      ...v,
-                      x: origin.x + p.x - start.x,
-                      y: origin.y + p.y - start.y,
-                    }
-                  : v,
-              ),
-            );
-          };
-          const up = () => {
-            window.removeEventListener("pointermove", move);
-            window.removeEventListener("pointerup", up);
-          };
+      for (const c of changes) {
+        const e = next.find((x) => x.id === c.id);
 
-          window.addEventListener("pointermove", move);
-          window.addEventListener("pointerup", up);
-        }}
-      >
-        <rect
-          fill="var(--card, #fff)"
-          height={NODE_H}
-          rx={12}
-          stroke={
-            isEntry ? "#f472b6" : isExit ? "#22c55e" : "var(--border, #e5e7eb)"
-          }
-          strokeDasharray={isEntry ? "6 4" : undefined}
-          strokeWidth={1.5}
-          width={NODE_W}
-          x={-NODE_W / 2}
-          y={-NODE_H / 2}
-        />
-        <text
-          className="fill-foreground text-[13px] font-medium"
-          textAnchor="middle"
-          y={-12}
-        >
-          {n.name}
-        </text>
-        <text
-          className="fill-muted-foreground text-[11px]"
-          textAnchor="middle"
-          y={8}
-        >
-          {isEntry ? "入口" : isExit ? "落地" : n.region || "中转"}
-        </text>
-        <text className="fill-slate-400 text-[10px]" textAnchor="middle" y={24}>
-          {isEntry ? "没有入线" : isExit ? "没有出线" : "中转"}
-        </text>
-        <circle
-          cx={NODE_W / 2}
-          cy={0}
-          fill="#94a3b8"
-          r={6}
-          onPointerDown={(e) => startEdge(n.id, e)}
-        />
-        <circle
-          cx={-NODE_W / 2 - 8}
-          cy={-NODE_H / 2 - 8}
-          fill="#ef4444"
-          r={8}
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            setNodes((prev) => prev.filter((v) => v.id !== n.id));
-            setEdges((prev) =>
-              prev.filter((v) => v.from !== n.id && v.to !== n.id),
-            );
-          }}
-        >
-          <title>移除</title>
-        </circle>
-      </g>
-    );
-  };
+        if (!e) continue;
+        if (c.type === "select" && c.selected !== undefined)
+          e.selected = c.selected;
+        else if (c.type === "remove") {
+          const i = next.findIndex((x) => x.id === c.id);
+
+          if (i >= 0) next.splice(i, 1);
+        }
+      }
+
+      return next;
+    });
+  }, []);
+
+  const nodeTypes = useMemo(() => ({ machine: MachineNodeCard }), []);
+
+  return (
+    <ReactFlowProvider>
+      <FlowInner
+        addServerAt={addServerAt}
+        draggingOver={draggingOver}
+        edges={edges}
+        error={error}
+        filteredServers={filteredServers}
+        isValidConnection={isValidConnection}
+        nodeTypes={nodeTypes}
+        nodes={renderNodes}
+        problems={structure.problems}
+        serverQuery={serverQuery}
+        servers={servers}
+        setDraggingOver={setDraggingOver}
+        setServerQuery={setServerQuery}
+        onAddServer={addServerToCanvas}
+        onConnect={onConnect}
+        onEdgesChange={onEdgesChange}
+        onNodesChange={onNodesChange}
+      />
+    </ReactFlowProvider>
+  );
+}
+
+/** 内层组件(在 ReactFlowProvider 内,可使用 useReactFlow)。 */
+function FlowInner(props: {
+  nodes: MachineNode[];
+  edges: MachineEdge[];
+  servers: NodeApiItem[];
+  filteredServers: NodeApiItem[];
+  serverQuery: string;
+  setServerQuery: (v: string) => void;
+  onAddServer: (srv: NodeApiItem) => void;
+  addServerAt: (srv: NodeApiItem, position: { x: number; y: number }) => void;
+  onConnect: (conn: Connection) => void;
+  onNodesChange: (changes: NodeChangeset<MachineNode>) => void;
+  onEdgesChange: (changes: EdgeChangeset<MachineEdge>) => void;
+  isValidConnection: (conn: MachineEdge | Connection) => boolean;
+  nodeTypes: Record<string, React.ComponentType<NodeProps<MachineNode>>>;
+  problems: string[];
+  error: string;
+  draggingOver: boolean;
+  setDraggingOver: (v: boolean) => void;
+}) {
+  const { screenToFlowPosition, deleteElements } = useReactFlow();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {error && (
+      {props.error && (
         <Alert className="py-2" color="danger">
-          {error}
+          {props.error}
         </Alert>
       )}
-      {structure.problems.length > 0 && nodes.length > 0 && (
+      {props.problems.length > 0 && props.nodes.length > 0 && (
         <Alert className="py-2" color="warning">
-          {structure.problems.join(";")}
+          {props.problems.join(";")}
         </Alert>
       )}
 
@@ -550,17 +632,17 @@ export function TunnelCanvas({
           <Input
             placeholder="搜索服务器"
             size="sm"
-            value={serverQuery}
-            onChange={(e) => setServerQuery(e.target.value)}
+            value={props.serverQuery}
+            onChange={(e) => props.setServerQuery(e.target.value)}
           />
           <div className="min-h-0 flex-1 overflow-auto">
-            {filteredServers.map((s) => (
+            {props.filteredServers.map((s) => (
               <button
                 key={s.id}
                 draggable
                 className="mb-1.5 block w-full cursor-grab rounded-lg border border-border bg-default-50 px-2.5 py-2 text-left shadow-xs transition-all hover:-translate-y-px hover:border-primary/40 hover:shadow-md active:cursor-grabbing"
                 type="button"
-                onClick={() => addServerToCanvas(s)}
+                onClick={() => props.onAddServer(s)}
                 onDragStart={(e) => {
                   e.dataTransfer.setData("text/plain", String(s.id));
                   e.dataTransfer.effectAllowed = "copy";
@@ -581,7 +663,7 @@ export function TunnelCanvas({
                 </span>
               </button>
             ))}
-            {filteredServers.length === 0 && (
+            {props.filteredServers.length === 0 && (
               <p className="text-xs text-muted-foreground">没有匹配的服务器</p>
             )}
           </div>
@@ -592,15 +674,25 @@ export function TunnelCanvas({
 
         {/* 画布 */}
         <div
-          className="relative min-h-0 flex-1 overflow-auto rounded-lg border border-border"
-          onDragLeave={() => setDraggingOver(false)}
+          className="relative min-h-0 flex-1 overflow-hidden rounded-lg border border-border"
+          onDragLeave={() => props.setDraggingOver(false)}
           onDragOver={(e) => {
             e.preventDefault();
-            setDraggingOver(true);
+            props.setDraggingOver(true);
           }}
           onDrop={(e) => {
-            setDraggingOver(false);
-            onDrop(e);
+            e.preventDefault();
+            props.setDraggingOver(false);
+            const id = Number(e.dataTransfer.getData("text/plain"));
+            const srv = props.servers.find((s) => s.id === id);
+
+            if (!srv) return;
+            const position = screenToFlowPosition({
+              x: e.clientX,
+              y: e.clientY,
+            });
+
+            props.addServerAt(srv, position);
           }}
         >
           <style>{`
@@ -609,93 +701,32 @@ export function TunnelCanvas({
               to { opacity: 1; }
             }
           `}</style>
-          {draggingOver && (
+          {props.draggingOver && (
             <div className="pointer-events-none absolute inset-3 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-primary/60 bg-primary/5">
               <span className="text-sm font-medium text-primary">
                 释放到画布,加入链路
               </span>
             </div>
           )}
-          <svg
-            ref={svgRef}
-            className="block h-full w-full"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={onDrop}
-            onPointerMove={(e) => {
-              if (drawing) {
-                const p = svgPoint(e);
-
-                setDrawing({ ...drawing, x: p.x, y: p.y });
-              }
+          <ReactFlow
+            fitView
+            connectionLineStyle={{ stroke: "#f472b6", strokeWidth: 2 }}
+            defaultEdgeOptions={{ style: { strokeWidth: 2 } }}
+            edges={props.edges}
+            isValidConnection={props.isValidConnection}
+            nodeTypes={props.nodeTypes}
+            nodes={props.nodes}
+            onConnect={props.onConnect}
+            onEdgeClick={(_, edge) => {
+              void deleteElements({ edges: [edge] });
             }}
-            onPointerUp={(e) => {
-              if (!drawing) return;
-              setDrawing(null);
-              const p = svgPoint(e);
-              const target = nodes.find(
-                (n) =>
-                  Math.hypot(p.x - n.x, p.y - n.y) < 120 &&
-                  n.id !== drawing.from,
-              );
-
-              if (target) {
-                setEdges((prev) =>
-                  prev.some(
-                    (v) => v.from === drawing.from && v.to === target.id,
-                  )
-                    ? prev
-                    : [...prev, { from: drawing.from, to: target.id }],
-                );
-              }
-            }}
+            onEdgesChange={props.onEdgesChange}
+            onNodesChange={props.onNodesChange}
           >
-            {edges.map((e, i) => {
-              const from = nodes.find((n) => n.id === e.from);
-              const to = nodes.find((n) => n.id === e.to);
-
-              if (!from || !to) return null;
-              const x1 = from.x + NODE_W / 2;
-              const x2 = to.x - NODE_W / 2;
-              const bend = Math.max(40, (x2 - x1) / 2);
-
-              return (
-                <g
-                  key={`${e.from}-${e.to}-${i}`}
-                  className="cursor-pointer"
-                  onClick={() =>
-                    setEdges((prev) => prev.filter((v) => v !== e))
-                  }
-                >
-                  <path
-                    d={`M ${x1} ${from.y} C ${x1 + bend} ${from.y}, ${x2 - bend} ${to.y}, ${x2} ${to.y}`}
-                    fill="none"
-                    stroke="#94a3b8"
-                    strokeWidth={2}
-                  />
-                  <title>点击删除连线</title>
-                </g>
-              );
-            })}
-            {drawing &&
-              (() => {
-                const from = nodes.find((n) => n.id === drawing.from);
-
-                if (!from) return null;
-                const x1 = from.x + NODE_W / 2;
-                const bend = Math.max(40, (drawing.x - x1) / 2);
-
-                return (
-                  <path
-                    d={`M ${x1} ${from.y} C ${x1 + bend} ${from.y}, ${drawing.x - bend} ${drawing.y}, ${drawing.x} ${drawing.y}`}
-                    fill="none"
-                    stroke="#f472b6"
-                    strokeDasharray="4 3"
-                    strokeWidth={2}
-                  />
-                );
-              })()}
-            {nodes.map(drawNode)}
-          </svg>
+            <Background gap={20} size={1} />
+            <Controls />
+            <MiniMap pannable zoomable />
+          </ReactFlow>
         </div>
       </div>
     </div>
