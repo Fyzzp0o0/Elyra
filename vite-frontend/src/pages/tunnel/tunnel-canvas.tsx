@@ -750,9 +750,9 @@ export function CanvasView() {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* 第一行:视图/隧道选择与操作 */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-1 rounded-md border border-border p-0.5">
+      {/* 第一行:视图/隧道选择与操作(不换行,窄屏横向滚动) */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="flex shrink-0 gap-1 rounded-md border border-border p-0.5">
           {(
             [
               ["canvas", "画布"],
@@ -775,7 +775,7 @@ export function CanvasView() {
         </div>
         {viewMode === "canvas" && (
           <>
-            <div className="w-52">
+            <div className="w-52 shrink-0">
               <Select
                 aria-label="编辑隧道"
                 placeholder="＋ 新建隧道"
@@ -794,6 +794,7 @@ export function CanvasView() {
               </Select>
             </div>
             <Button
+              className="shrink-0"
               isDisabled={!selectedId}
               size="sm"
               variant="bordered"
@@ -802,14 +803,16 @@ export function CanvasView() {
               质量
             </Button>
             <Button
+              className="shrink-0"
               size="sm"
               variant="bordered"
               onPress={() => autoLayoutRef.current()}
             >
               自动排版
             </Button>
-            <div className="flex-1" />
+            <div className="min-w-4 flex-1" />
             <Button
+              className="shrink-0"
               color="primary"
               isDisabled={saving}
               size="sm"
@@ -828,18 +831,19 @@ export function CanvasView() {
         )}
       </div>
 
-      {/* 第二行:隧道表单(仅画布视图) */}
+      {/* 第二行:隧道表单(固定三列网格,不再随宽度乱换行) */}
       {viewMode === "canvas" && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            className="w-48"
-            label="隧道名称"
-            placeholder="请输入隧道名称"
-            size="sm"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <div className="w-40">
+        <div className="grid grid-cols-[12rem_10rem_10rem] items-start gap-2">
+          <div>
+            <Input
+              label="隧道名称"
+              placeholder="请输入隧道名称"
+              size="sm"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <div>
             <Select
               label="传输"
               selectedKeys={[transport]}
