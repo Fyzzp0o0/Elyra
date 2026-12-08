@@ -213,6 +213,20 @@ function FlowInner({
         ...chainGroups.map((g) => g.map((h) => h.nodeId)),
         (initial.outNodeId ?? []).map((h) => h.nodeId),
       ];
+      const seedMaxCount = Math.max(...levelsOf.map((c) => c.length), 1);
+      const seedCenterY = 50 + ((seedMaxCount - 1) * ROW_H) / 2;
+
+      for (const node of placed.values()) {
+        const depth = levelsOf.findIndex((col) => col.includes(num(node.id)));
+        const col = depth >= 0 ? levelsOf[depth] : [];
+        const row = col.indexOf(num(node.id));
+        const startY = seedCenterY - ((col.length - 1) * ROW_H) / 2;
+
+        node.position = {
+          x: 100 + Math.max(depth, 0) * COL_W,
+          y: startY + Math.max(row, 0) * ROW_H,
+        };
+      }
       const newEdges: MachineEdge[] = [];
 
       for (let i = 0; i + 1 < levelsOf.length; i++) {
@@ -459,15 +473,20 @@ function FlowInner({
       l.push(n.id);
       byDepth.set(d, l);
     }
+    // 每列围绕全局中线垂直居中:同级多台上下堆叠,入口/下一级对到列组中心
+    const maxCount = Math.max(...[...byDepth.values()].map((c) => c.length), 1);
+    const centerY = 50 + ((maxCount - 1) * ROW_H) / 2;
+
     setNodes((prev) =>
       prev.map((n) => {
         const d = depthMap.get(n.id) ?? 0;
         const col = byDepth.get(d) ?? [];
         const row = col.indexOf(n.id);
+        const startY = centerY - ((col.length - 1) * ROW_H) / 2;
 
         return {
           ...n,
-          position: { x: 100 + d * COL_W, y: 50 + row * ROW_H },
+          position: { x: 100 + d * COL_W, y: startY + row * ROW_H },
         };
       }),
     );
