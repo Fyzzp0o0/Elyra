@@ -14,12 +14,12 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
+  useEdgesState,
+  useNodesState,
   useReactFlow,
   type Connection,
   type Edge,
-  type EdgeChangeset,
   type Node,
-  type NodeChangeset,
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -91,7 +91,7 @@ function MachineNodeCard({ id, data }: NodeProps<MachineNode>) {
       </div>
       <button
         aria-label="移除"
-        className="absolute -left-2.5 -top-2.5 flex size-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white shadow-sm"
+        className="nodrag absolute -left-2.5 -top-2.5 flex size-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white shadow-sm"
         type="button"
         onClick={(e) => {
           e.stopPropagation();
@@ -109,7 +109,7 @@ function MachineNodeCard({ id, data }: NodeProps<MachineNode>) {
 }
 
 /**
- * TunnelCanvas — 画布建链编辑器,交互层基于 React Flow(xyflow,MIT):
+ * TunnelCanvas — 画布建链编辑器,交互层基于 React Flow(xyflow,MIT)。
  * 左侧拖入机器,第一台即入口;从机器右缘拖线连下一台,同级多台
  * 拉多条线 = 并行负载;无出线的机器是落地(可多台)。
  * 保存映射到现有 inNodeId/outNodeId/chainNodes,走 tunnel create/update。
@@ -129,12 +129,43 @@ export function TunnelCanvas({
   shape: boolean;
   onReady: (save: () => Promise<boolean>, autoLayout: () => void) => void;
 }) {
+  return (
+    <ReactFlowProvider>
+      <FlowInner
+        initial={initial}
+        name={name}
+        shape={shape}
+        transport={transport}
+        onReady={onReady}
+        onSaved={onSaved}
+      />
+    </ReactFlowProvider>
+  );
+}
+
+/** 内层组件(Provider 内):用官方受控模式管理节点与连线。 */
+function FlowInner({
+  initial,
+  onSaved,
+  name,
+  transport,
+  shape,
+  onReady,
+}: {
+  initial?: TunnelApiItem | null;
+  onSaved: () => void;
+  name: string;
+  transport: "adaptive" | "tcp" | "kcp";
+  shape: boolean;
+  onReady: (save: () => Promise<boolean>, autoLayout: () => void) => void;
+}) {
+  const [nodes, setNodes, onNodesChange] = useNodesState<MachineNode>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<MachineEdge>([]);
   const [servers, setServers] = useState<NodeApiItem[]>([]);
   const [serverQuery, setServerQuery] = useState("");
-  const [nodes, setNodes] = useState<MachineNode[]>([]);
-  const [edges, setEdges] = useState<MachineEdge[]>([]);
   const [error, setError] = useState("");
   const [draggingOver, setDraggingOver] = useState(false);
+  const { screenToFlowPosition } = useReactFlow<MachineNode, MachineEdge>();
 
   useEffect(() => {
     void getNodeList().then((res) => setServers(res.data ?? []));
@@ -200,7 +231,7 @@ export function TunnelCanvas({
       setNodes([...placed.values()]);
       setEdges(newEdges);
     });
-  }, [initial]);
+  }, [initial, setNodes, setEdges]);
 
   const filteredServers = useMemo(() => {
     const q = serverQuery.trim().toLowerCase();
@@ -377,7 +408,7 @@ export function TunnelCanvas({
 
       setEdges((prev) => [...prev, newEdge]);
     },
-    [isValidConnection],
+    [isValidConnection, setEdges],
   );
 
   const addServerAt = (
@@ -440,7 +471,7 @@ export function TunnelCanvas({
         };
       }),
     );
-  }, [nodes, depthMap, structure]);
+  }, [nodes, depthMap, structure, setNodes]);
 
   const save = useCallback(async (): Promise<boolean> => {
     if (structure.problems.length > 0) {
@@ -520,108 +551,18 @@ export function TunnelCanvas({
     [nodes, structure],
   );
 
-  // v13 不再导出 applyNodeChanges/applyEdgeChanges,自行处理三类变更
-  const onNodesChange = useCallback((changes: NodeChangeset<MachineNode>) => {
-    setNodes((prev) => {
-      const next = prev.map((n) => ({ ...n }));
-
-      for (const c of changes) {
-        const n = next.find((x) => x.id === c.id);
-
-        if (!n) continue;
-        if (c.type === "position" && c.position) n.position = c.position;
-        else if (c.type === "select" && c.selected !== undefined)
-          n.selected = c.selected;
-        else if (c.type === "remove") {
-          const i = next.findIndex((x) => x.id === c.id);
-
-          if (i >= 0) next.splice(i, 1);
-        }
-      }
-
-      return next;
-    });
-  }, []);
-  const onEdgesChange = useCallback((changes: EdgeChangeset<MachineEdge>) => {
-    setEdges((prev) => {
-      const next = prev.map((e) => ({ ...e }));
-
-      for (const c of changes) {
-        const e = next.find((x) => x.id === c.id);
-
-        if (!e) continue;
-        if (c.type === "select" && c.selected !== undefined)
-          e.selected = c.selected;
-        else if (c.type === "remove") {
-          const i = next.findIndex((x) => x.id === c.id);
-
-          if (i >= 0) next.splice(i, 1);
-        }
-      }
-
-      return next;
-    });
-  }, []);
-
   const nodeTypes = useMemo(() => ({ machine: MachineNodeCard }), []);
 
   return (
-    <ReactFlowProvider>
-      <FlowInner
-        addServerAt={addServerAt}
-        draggingOver={draggingOver}
-        edges={edges}
-        error={error}
-        filteredServers={filteredServers}
-        isValidConnection={isValidConnection}
-        nodeTypes={nodeTypes}
-        nodes={renderNodes}
-        problems={structure.problems}
-        serverQuery={serverQuery}
-        servers={servers}
-        setDraggingOver={setDraggingOver}
-        setServerQuery={setServerQuery}
-        onAddServer={addServerToCanvas}
-        onConnect={onConnect}
-        onEdgesChange={onEdgesChange}
-        onNodesChange={onNodesChange}
-      />
-    </ReactFlowProvider>
-  );
-}
-
-/** 内层组件(在 ReactFlowProvider 内,可使用 useReactFlow)。 */
-function FlowInner(props: {
-  nodes: MachineNode[];
-  edges: MachineEdge[];
-  servers: NodeApiItem[];
-  filteredServers: NodeApiItem[];
-  serverQuery: string;
-  setServerQuery: (v: string) => void;
-  onAddServer: (srv: NodeApiItem) => void;
-  addServerAt: (srv: NodeApiItem, position: { x: number; y: number }) => void;
-  onConnect: (conn: Connection) => void;
-  onNodesChange: (changes: NodeChangeset<MachineNode>) => void;
-  onEdgesChange: (changes: EdgeChangeset<MachineEdge>) => void;
-  isValidConnection: (conn: MachineEdge | Connection) => boolean;
-  nodeTypes: Record<string, React.ComponentType<NodeProps<MachineNode>>>;
-  problems: string[];
-  error: string;
-  draggingOver: boolean;
-  setDraggingOver: (v: boolean) => void;
-}) {
-  const { screenToFlowPosition, deleteElements } = useReactFlow();
-
-  return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {props.error && (
+      {error && (
         <Alert className="py-2" color="danger">
-          {props.error}
+          {error}
         </Alert>
       )}
-      {props.problems.length > 0 && props.nodes.length > 0 && (
+      {structure.problems.length > 0 && nodes.length > 0 && (
         <Alert className="py-2" color="warning">
-          {props.problems.join(";")}
+          {structure.problems.join(";")}
         </Alert>
       )}
 
@@ -632,17 +573,17 @@ function FlowInner(props: {
           <Input
             placeholder="搜索服务器"
             size="sm"
-            value={props.serverQuery}
-            onChange={(e) => props.setServerQuery(e.target.value)}
+            value={serverQuery}
+            onChange={(e) => setServerQuery(e.target.value)}
           />
           <div className="min-h-0 flex-1 overflow-auto">
-            {props.filteredServers.map((s) => (
+            {filteredServers.map((s) => (
               <button
                 key={s.id}
                 draggable
                 className="mb-1.5 block w-full cursor-grab rounded-lg border border-border bg-default-50 px-2.5 py-2 text-left shadow-xs transition-all hover:-translate-y-px hover:border-primary/40 hover:shadow-md active:cursor-grabbing"
                 type="button"
-                onClick={() => props.onAddServer(s)}
+                onClick={() => addServerToCanvas(s)}
                 onDragStart={(e) => {
                   e.dataTransfer.setData("text/plain", String(s.id));
                   e.dataTransfer.effectAllowed = "copy";
@@ -663,7 +604,7 @@ function FlowInner(props: {
                 </span>
               </button>
             ))}
-            {props.filteredServers.length === 0 && (
+            {filteredServers.length === 0 && (
               <p className="text-xs text-muted-foreground">没有匹配的服务器</p>
             )}
           </div>
@@ -675,16 +616,16 @@ function FlowInner(props: {
         {/* 画布 */}
         <div
           className="relative min-h-0 flex-1 overflow-hidden rounded-lg border border-border"
-          onDragLeave={() => props.setDraggingOver(false)}
+          onDragLeave={() => setDraggingOver(false)}
           onDragOver={(e) => {
             e.preventDefault();
-            props.setDraggingOver(true);
+            setDraggingOver(true);
           }}
           onDrop={(e) => {
             e.preventDefault();
-            props.setDraggingOver(false);
+            setDraggingOver(false);
             const id = Number(e.dataTransfer.getData("text/plain"));
-            const srv = props.servers.find((s) => s.id === id);
+            const srv = servers.find((s) => s.id === id);
 
             if (!srv) return;
             const position = screenToFlowPosition({
@@ -692,7 +633,7 @@ function FlowInner(props: {
               y: e.clientY,
             });
 
-            props.addServerAt(srv, position);
+            addServerAt(srv, position);
           }}
         >
           <style>{`
@@ -701,7 +642,7 @@ function FlowInner(props: {
               to { opacity: 1; }
             }
           `}</style>
-          {props.draggingOver && (
+          {draggingOver && (
             <div className="pointer-events-none absolute inset-3 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-primary/60 bg-primary/5">
               <span className="text-sm font-medium text-primary">
                 释放到画布,加入链路
@@ -712,16 +653,16 @@ function FlowInner(props: {
             fitView
             connectionLineStyle={{ stroke: "#f472b6", strokeWidth: 2 }}
             defaultEdgeOptions={{ style: { strokeWidth: 2 } }}
-            edges={props.edges}
-            isValidConnection={props.isValidConnection}
-            nodeTypes={props.nodeTypes}
-            nodes={props.nodes}
-            onConnect={props.onConnect}
+            edges={edges}
+            isValidConnection={isValidConnection}
+            nodeTypes={nodeTypes}
+            nodes={renderNodes}
+            onConnect={onConnect}
             onEdgeClick={(_, edge) => {
-              void deleteElements({ edges: [edge] });
+              setEdges((prev) => prev.filter((e) => e.id !== edge.id));
             }}
-            onEdgesChange={props.onEdgesChange}
-            onNodesChange={props.onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onNodesChange={onNodesChange}
           >
             <Background gap={20} size={1} />
             <Controls />
