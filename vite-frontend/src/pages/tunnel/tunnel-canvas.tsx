@@ -12,6 +12,7 @@ import { Button } from "@/shadcn-bridge/heroui/button";
 import { Input } from "@/shadcn-bridge/heroui/input";
 import { Modal } from "@/shadcn-bridge/heroui/modal";
 import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
+import { Chip } from "@/shadcn-bridge/heroui/chip";
 import { createTunnel, getNodeList, getTunnelList, updateTunnel } from "@/api";
 import { TunnelMonitorView } from "@/components/lazy-charts";
 import { LinesView } from "@/pages/relay-lines";
@@ -775,12 +776,13 @@ export function CanvasView() {
         </div>
         {viewMode === "canvas" && (
           <>
-            <div className="w-52 shrink-0">
+            <div className="w-56 shrink-0">
               <Select
                 aria-label="编辑隧道"
                 placeholder="＋ 新建隧道"
                 selectedKeys={selectedId ? [String(selectedId)] : ["__new__"]}
                 size="sm"
+                variant="bordered"
                 onSelectionChange={(keys) => {
                   const key = String(Array.from(keys)[0] ?? "__new__");
 
@@ -789,7 +791,18 @@ export function CanvasView() {
               >
                 <SelectItem key="__new__">＋ 新建隧道</SelectItem>
                 {tunnels.map((t) => (
-                  <SelectItem key={String(t.id)}>{t.name}</SelectItem>
+                  <SelectItem key={String(t.id)} textValue={t.name}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate">{t.name}</span>
+                      <Chip
+                        color={t.status === 1 ? "success" : "default"}
+                        size="sm"
+                        variant="flat"
+                      >
+                        {t.status === 1 ? "启用" : "暂停"}
+                      </Chip>
+                    </div>
+                  </SelectItem>
                 ))}
               </Select>
             </div>
@@ -848,6 +861,7 @@ export function CanvasView() {
               label="传输"
               selectedKeys={[transport]}
               size="sm"
+              variant="bordered"
               onSelectionChange={(keys) =>
                 setTransport(
                   String(Array.from(keys)[0] ?? "adaptive") as
@@ -868,6 +882,7 @@ export function CanvasView() {
               label="流量整形"
               selectedKeys={[shape ? "on" : "off"]}
               size="sm"
+              variant="bordered"
               onSelectionChange={(keys) =>
                 setShape(String(Array.from(keys)[0] ?? "off") === "on")
               }
