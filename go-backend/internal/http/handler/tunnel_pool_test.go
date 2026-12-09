@@ -14,8 +14,8 @@ func TestTunnelPoolDialerMetadata(t *testing.T) {
 		wantSize  int
 	}{
 		{"tcp 无整形开池", TunnelPoolCfg{Enabled: true, Size: 8}, "tcp", false, true, 8},
+		{"adaptive 开池(双路)", TunnelPoolCfg{Enabled: true, Size: 8}, "adaptive", false, true, 8},
 		{"kcp 忽略池", TunnelPoolCfg{Enabled: true, Size: 8}, "kcp", false, false, 0},
-		{"adaptive 忽略池", TunnelPoolCfg{Enabled: true, Size: 8}, "adaptive", false, false, 0},
 		{"整形忽略池", TunnelPoolCfg{Enabled: true, Size: 8}, "tcp", true, false, 0},
 		{"关闭", TunnelPoolCfg{}, "tcp", false, false, 0},
 	}
@@ -52,9 +52,12 @@ func TestRequestPoolCfgNormalization(t *testing.T) {
 		t.Fatal("json must not be empty")
 	}
 
-	// kcp/shape 一律关闭
+	// kcp/shape 一律关闭;adaptive 允许
 	if cfg := requestPoolCfg(req, "kcp", false); cfg.Enabled {
 		t.Fatal("kcp must disable pool")
+	}
+	if cfg := requestPoolCfg(req, "adaptive", false); !cfg.Enabled {
+		t.Fatal("adaptive must allow pool")
 	}
 	if cfg := requestPoolCfg(req, "tcp", true); cfg.Enabled {
 		t.Fatal("shape must disable pool")

@@ -564,7 +564,7 @@ func buildTunnelDialerConfigWithTransport(protocol, secret, ruleID, transport st
 		if shape {
 			md["elyrax.shape"] = true
 		}
-		if poolCfg.Enabled && transport == "tcp" && !shape {
+		if poolCfg.Enabled && (transport == "tcp" || transport == "adaptive") && !shape {
 			md["elyrax.pool"] = "on"
 			md["elyrax.pool.size"] = poolCfg.Size
 		}

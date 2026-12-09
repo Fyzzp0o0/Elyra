@@ -61,6 +61,7 @@ func TestTunnelPoolCfgContract(t *testing.T) {
 	idKcp := createTunnel("pool-kcp", "kcp", false, enabled)
 	idShape := createTunnel("pool-shape", "tcp", true, enabled)
 	idBig := createTunnel("pool-big", "tcp", false, oversized)
+	idAdaptive := createTunnel("pool-adaptive", "adaptive", false, enabled)
 
 	cases := []struct {
 		id      int64
@@ -70,6 +71,7 @@ func TestTunnelPoolCfgContract(t *testing.T) {
 		{idKcp, ""},
 		{idShape, ""},
 		{idBig, `{"enabled":true,"size":16}`},
+		{idAdaptive, `{"enabled":true,"size":8}`},
 	}
 	for _, tc := range cases {
 		got := mustQueryString(t, repo, `SELECT pool_cfg FROM tunnel WHERE id = ?`, tc.id)

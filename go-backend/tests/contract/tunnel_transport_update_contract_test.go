@@ -71,9 +71,9 @@ func TestTunnelTransportSwitchContract(t *testing.T) {
 	if got := mustQueryString(t, repo, `SELECT transport FROM tunnel WHERE id=?`, id); got != "adaptive" {
 		t.Fatalf("after adaptive update transport=%q, want adaptive", got)
 	}
-	// adaptive 下池被归一化关闭
-	if got := mustQueryString(t, repo, `SELECT pool_cfg FROM tunnel WHERE id=?`, id); got != "" {
-		t.Fatalf("pool_cfg under adaptive must be empty, got %q", got)
+	// adaptive 允许池(双路预建),更新载荷带 enabled 时应保留
+	if got := mustQueryString(t, repo, `SELECT pool_cfg FROM tunnel WHERE id=?`, id); got != `{"enabled":true,"size":8}` {
+		t.Fatalf("pool_cfg under adaptive = %q, want enabled size 8", got)
 	}
 
 	update("kcp")

@@ -625,7 +625,8 @@ func requestPoolCfg(req map[string]interface{}, transport string, shape bool) Tu
 	if cfg.Size > poolMaxSize {
 		cfg.Size = poolMaxSize
 	}
-	if transport != "tcp" || shape {
+	// 池支持 tcp 与 adaptive(双路 Pair 预建);kcp-only 与整形禁用。
+	if (transport != "tcp" && transport != "adaptive") || shape {
 		cfg.Enabled = false
 	}
 	return cfg

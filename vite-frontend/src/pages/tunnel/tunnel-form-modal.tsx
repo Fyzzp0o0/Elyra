@@ -65,8 +65,10 @@ export function TunnelFormModal({
   updateChainProtocol: _updateChainProtocol,
   updateChainStrategy,
 }: TunnelFormModalProps) {
-  // 预建池仅 TCP 传输且关闭流量整形时可用
-  const poolDisabled = form.transport !== "tcp" || form.shape;
+  // 预建池:TCP 与自适应(双路预建)可用;仅 KCP 或开整形时禁用
+  const poolDisabled =
+    (form.transport !== "tcp" && form.transport !== "adaptive") ||
+    form.shape;
 
   return (
     <Modal
@@ -756,14 +758,14 @@ export function TunnelFormModal({
                                 ...prev,
                                 transport:
                                   selectedKey as TunnelForm["transport"],
-                                // 预建池仅 tcp 有效:切离 tcp 时复位默认关闭
+                                // 池仅 tcp/adaptive 有效:切到 kcp 时复位默认关闭
                                 poolCfg:
-                                  selectedKey === "tcp"
-                                    ? prev.poolCfg
-                                    : {
+                                  selectedKey === "kcp"
+                                    ? {
                                         enabled: false,
                                         size: prev.poolCfg?.size ?? 4,
-                                      },
+                                      }
+                                    : prev.poolCfg,
                               }));
                             }}
                           >
@@ -809,7 +811,7 @@ export function TunnelFormModal({
                               label: "text-xs",
                               value: "text-sm",
                             }}
-                            description="提前在链路各跳预建已握手的连接，新连接首包免握手（仅 TCP 传输且关闭流量整形时可用）"
+                            description="提前在链路各跳预建已握手的连接（自适应为双路），新连接首包免逐跳握手（仅 KCP 或开启流量整形时不可用）"
                             isDisabled={poolDisabled}
                             label="预建连接池"
                             selectedKeys={[
