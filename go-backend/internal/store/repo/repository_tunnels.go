@@ -1,6 +1,7 @@
 package repo
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -318,6 +319,7 @@ func (r *Repository) ListTunnels() ([]map[string]interface{}, error) {
 			"probeTargetPort": t.ProbeTargetPort,
 			"protocol":        t.Protocol,
 			"transport":       t.Transport,
+			"poolCfg":         poolCfgForList(t.PoolCfg),
 			"inNodeId":        make([]map[string]interface{}, 0),
 			"outNodeId":       make([]map[string]interface{}, 0),
 			"chainNodes":      make([][]map[string]interface{}, 0),
@@ -418,4 +420,19 @@ func (r *Repository) ListTunnels() ([]map[string]interface{}, error) {
 		}
 	}
 	return result, nil
+}
+
+// poolCfgForList decodes the stored pool setting for API responses.
+func poolCfgForList(v string) map[string]interface{} {
+	if strings.TrimSpace(v) == "" {
+		return nil
+	}
+	var cfg struct {
+		Enabled bool `json:"enabled"`
+		Size    int  `json:"size"`
+	}
+	if err := json.Unmarshal([]byte(v), &cfg); err != nil || !cfg.Enabled {
+		return nil
+	}
+	return map[string]interface{}{"enabled": cfg.Enabled, "size": cfg.Size}
 }

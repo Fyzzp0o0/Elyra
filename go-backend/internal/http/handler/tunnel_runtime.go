@@ -39,7 +39,7 @@ func (h *Handler) applyTunnelRuntimeWithMode(state *tunnelCreateState, upsert bo
 		} else {
 			targets = h.orderBestExitTargets(state.TunnelID, inNode.NodeID, targets)
 		}
-		chainData, err := buildTunnelChainConfig(state.TunnelID, inNode.NodeID, targets, state.Nodes, state.IPPreference, state.Secret, state.Transport, state.Shape)
+		chainData, err := buildTunnelChainConfig(state.TunnelID, inNode.NodeID, targets, state.Nodes, state.IPPreference, state.Secret, state.Transport, state.Shape, state.PoolCfg)
 		if err != nil {
 			return createdChains, createdServices, err
 		}
@@ -64,7 +64,7 @@ func (h *Handler) applyTunnelRuntimeWithMode(state *tunnelCreateState, upsert bo
 			if node != nil && (node.IsRemote == 1 || node.Status != 1) {
 				continue
 			}
-			chainData, err := buildTunnelChainConfig(state.TunnelID, chainNode.NodeID, nextTargets, state.Nodes, state.IPPreference, state.Secret, state.Transport, state.Shape)
+			chainData, err := buildTunnelChainConfig(state.TunnelID, chainNode.NodeID, nextTargets, state.Nodes, state.IPPreference, state.Secret, state.Transport, state.Shape, state.PoolCfg)
 			if err != nil {
 				return createdChains, createdServices, err
 			}
@@ -149,10 +149,12 @@ func (h *Handler) applyBestExitChainOrder(tunnelID, ownerNodeID int64, outNodes 
 		return nil
 	}
 	secret := ""
+	poolCfg := TunnelPoolCfg{}
 	if t, err := h.getTunnelRecord(tunnelID); err == nil && t != nil {
 		secret = t.Secret
+		poolCfg = parseTunnelPoolCfg(t.PoolCfg)
 	}
-	chainData, err := buildTunnelChainConfig(tunnelID, ownerNodeID, targets, nodes, ipPreference, secret, "tcp", false)
+	chainData, err := buildTunnelChainConfig(tunnelID, ownerNodeID, targets, nodes, ipPreference, secret, "tcp", false, poolCfg)
 	if err != nil {
 		log.Printf("best_exit: build chain failed tunnel=%d owner=%d err=%v", tunnelID, ownerNodeID, err)
 		return err
@@ -355,7 +357,7 @@ func isNodeOfflineOrTimeoutError(err error) bool {
 	return shouldDeferTunnelRuntimeApplyError(err)
 }
 
-func buildTunnelChainConfig(tunnelID int64, fromNodeID int64, targets []tunnelRuntimeNode, nodes map[int64]*nodeRecord, ipPreference string, secret string, transport string, shape bool) (map[string]interface{}, error) {
+func buildTunnelChainConfig(tunnelID int64, fromNodeID int64, targets []tunnelRuntimeNode, nodes map[int64]*nodeRecord, ipPreference string, secret string, transport string, shape bool, poolCfg TunnelPoolCfg) (map[string]interface{}, error) {
 	fromNode := nodes[fromNodeID]
 	if fromNode == nil {
 		return nil, errors.New("服务器不存在")
@@ -393,7 +395,7 @@ func buildTunnelChainConfig(tunnelID int64, fromNodeID int64, targets []tunnelRu
 			"name":      fmt.Sprintf("node_%d", idx+1),
 			"addr":      processServerAddress(fmt.Sprintf("%s:%d", host, port)),
 			"connector": connector,
-			"dialer":    buildTunnelDialerConfigWithTransport(protocol, secret, tunnelRuleID(tunnelID), transport, shape),
+			"dialer":    buildTunnelDialerConfigWithTransport(protocol, secret, tunnelRuleID(tunnelID), transport, shape, poolCfg),
 		})
 	}
 
@@ -542,12 +544,12 @@ func nodeDisplayName(node *nodeRecord) string {
 }
 
 func buildTunnelDialerConfig(protocol, secret, ruleID string) map[string]interface{} {
-	return buildTunnelDialerConfigWithTransport(protocol, secret, ruleID, "tcp", false)
+	return buildTunnelDialerConfigWithTransport(protocol, secret, ruleID, "tcp", false, TunnelPoolCfg{})
 }
 
 // buildTunnelDialerConfigWithTransport builds the hop dialer; transport
 // "kcp" enables the UDP/KCP data plane (metadata "kcp": true).
-func buildTunnelDialerConfigWithTransport(protocol, secret, ruleID, transport string, shape bool) map[string]interface{} {
+func buildTunnelDialerConfigWithTransport(protocol, secret, ruleID, transport string, shape bool, poolCfg TunnelPoolCfg) map[string]interface{} {
 	dialer := map[string]interface{}{
 		"type": protocol,
 	}
@@ -561,6 +563,10 @@ func buildTunnelDialerConfigWithTransport(protocol, secret, ruleID, transport st
 		}
 		if shape {
 			md["elyrax.shape"] = true
+		}
+		if poolCfg.Enabled && transport == "tcp" && !shape {
+			md["elyrax.pool"] = "on"
+			md["elyrax.pool.size"] = poolCfg.Size
 		}
 		dialer["metadata"] = md
 	}

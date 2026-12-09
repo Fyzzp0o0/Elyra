@@ -135,6 +135,7 @@ func (h *Handler) tunnelCreate(w http.ResponseWriter, r *http.Request) {
 		Secret:          tunnelSecret,
 		Transport:       runtimeState.Transport,
 		Shape:           runtimeState.Shape,
+		PoolCfg:         tunnelPoolCfgJSON(runtimeState.PoolCfg),
 	}
 	if err := tx.Create(&tunnel).Error; err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
@@ -423,6 +424,10 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.repo.UpdateTunnelShape(validationTx, id, runtimeState.Shape); err != nil {
+		response.WriteJSON(w, response.Err(-2, err.Error()))
+		return
+	}
+	if err := h.repo.UpdateTunnelPoolCfg(validationTx, id, tunnelPoolCfgJSON(runtimeState.PoolCfg)); err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}

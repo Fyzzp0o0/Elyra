@@ -2,6 +2,7 @@ package handler
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -34,6 +35,7 @@ func (h *Handler) reconstructTunnelState(tunnelID int64) (*tunnelCreateState, er
 		Secret:       tunnel.Secret,
 		Transport:    transport,
 		Shape:        tunnel.Shape,
+		PoolCfg:      parseTunnelPoolCfg(tunnel.PoolCfg),
 		InNodes:      make([]tunnelRuntimeNode, 0),
 		ChainHops:    make([][]tunnelRuntimeNode, 0),
 		OutNodes:     make([]tunnelRuntimeNode, 0),
@@ -124,6 +126,8 @@ type tunnelCreateState struct {
 	Transport string
 	// Shape enables light traffic shaping (padding + pacing) on every hop.
 	Shape bool
+	// PoolCfg is the pre-built connection pool setting (tcp, no shaping).
+	PoolCfg TunnelPoolCfg
 	// Shell is the heavy camouflage shell: "off" | "reality".
 	Shell string
 	//
@@ -143,6 +147,7 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 		OutNodes:  make([]tunnelRuntimeNode, 0),
 		Nodes:     make(map[int64]*nodeRecord),
 	}
+	state.PoolCfg = requestPoolCfg(req, transport, state.Shape)
 	nodeIDs := make([]int64, 0)
 
 	for _, item := range asMapSlice(req["inNodeId"]) {
@@ -563,4 +568,65 @@ func (h *Handler) replaceTunnelChainsTx(tx *gorm.DB, tunnelID int64, req map[str
 		}
 	}
 	return nil
+}
+
+// TunnelPoolCfg is the per-tunnel pre-built connection pool setting.
+type TunnelPoolCfg struct {
+	Enabled bool `json:"enabled"`
+	Size    int  `json:"size"`
+}
+
+const (
+	poolDefaultSize = 4
+	poolMaxSize     = 16
+)
+
+// parseTunnelPoolCfg decodes the stored JSON; invalid/empty = off.
+func parseTunnelPoolCfg(v string) TunnelPoolCfg {
+	if strings.TrimSpace(v) == "" {
+		return TunnelPoolCfg{}
+	}
+	var cfg TunnelPoolCfg
+	if err := json.Unmarshal([]byte(v), &cfg); err != nil {
+		return TunnelPoolCfg{}
+	}
+	return cfg
+}
+
+// tunnelPoolCfgJSON encodes the setting; disabled = "".
+func tunnelPoolCfgJSON(cfg TunnelPoolCfg) string {
+	if !cfg.Enabled {
+		return ""
+	}
+	if cfg.Size < 1 {
+		cfg.Size = poolDefaultSize
+	}
+	if cfg.Size > poolMaxSize {
+		cfg.Size = poolMaxSize
+	}
+	b, _ := json.Marshal(cfg)
+	return string(b)
+}
+
+// requestPoolCfg parses and normalizes the request setting: pools only
+// apply to tcp transport without shaping.
+func requestPoolCfg(req map[string]interface{}, transport string, shape bool) TunnelPoolCfg {
+	raw, ok := req["poolCfg"].(map[string]interface{})
+	if !ok {
+		return TunnelPoolCfg{}
+	}
+	cfg := TunnelPoolCfg{
+		Enabled: asBool(raw["enabled"], false),
+		Size:    asInt(raw["size"], poolDefaultSize),
+	}
+	if cfg.Size < 1 {
+		cfg.Size = poolDefaultSize
+	}
+	if cfg.Size > poolMaxSize {
+		cfg.Size = poolMaxSize
+	}
+	if transport != "tcp" || shape {
+		cfg.Enabled = false
+	}
+	return cfg
 }

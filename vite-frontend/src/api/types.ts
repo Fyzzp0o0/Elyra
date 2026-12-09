@@ -33,6 +33,7 @@ export interface TunnelApiItem {
   probeTargetPort?: number;
   transport?: "adaptive" | "tcp" | "kcp";
   shape?: boolean;
+  poolCfg?: { enabled: boolean; size: number } | null;
   inNodeId?: TunnelChainNodePayload[];
   outNodeId?: TunnelChainNodePayload[];
   chainNodes?: TunnelChainNodePayload[][];

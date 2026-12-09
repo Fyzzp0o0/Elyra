@@ -67,7 +67,7 @@ func TestSecureChainConfigMetadata(t *testing.T) {
 	targets := []tunnelRuntimeNode{
 		{NodeID: 2, Protocol: "elyrax", Port: 10001},
 	}
-	chain, err := buildTunnelChainConfig(7, 1, targets, nodes, "", "secret-hex", "tcp", false)
+	chain, err := buildTunnelChainConfig(7, 1, targets, nodes, "", "secret-hex", "tcp", false, TunnelPoolCfg{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestNonCodecChainConfigOmitsMetadata(t *testing.T) {
 	targets := []tunnelRuntimeNode{
 		{NodeID: 2, Protocol: "udp", Port: 10001},
 	}
-	chain, err := buildTunnelChainConfig(7, 1, targets, nodes, "", "secret-hex", "tcp", false)
+	chain, err := buildTunnelChainConfig(7, 1, targets, nodes, "", "secret-hex", "tcp", false, TunnelPoolCfg{})
 	if err != nil {
 		t.Fatal(err)
 	}

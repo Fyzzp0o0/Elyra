@@ -65,6 +65,9 @@ export function TunnelFormModal({
   updateChainProtocol: _updateChainProtocol,
   updateChainStrategy,
 }: TunnelFormModalProps) {
+  // 预建池仅 TCP 传输且关闭流量整形时可用
+  const poolDisabled = form.transport !== "tcp" || form.shape;
+
   return (
     <Modal
       classNames={{
@@ -104,12 +107,12 @@ export function TunnelFormModal({
                 />
 
                 <Select
+                  isDisabled
                   classNames={{
                     label: "text-xs",
                     value: "text-sm",
                     trigger: "opacity-100 data-[disabled=true]:opacity-100",
                   }}
-                  isDisabled
                   label="隧道类型"
                   selectedKeys={["2"]}
                   variant="bordered"
@@ -406,12 +409,13 @@ export function TunnelFormModal({
 
                                 {/* 协议 - 只读(与周围控件同款,无下拉可选) */}
                                 <Select
+                                  isDisabled
                                   classNames={{
                                     label: "text-xs",
                                     value: "text-sm",
-                                    trigger: "opacity-100 data-[disabled=true]:opacity-100",
+                                    trigger:
+                                      "opacity-100 data-[disabled=true]:opacity-100",
                                   }}
-                                  isDisabled
                                   label="协议"
                                   selectedKeys={["elyrax"]}
                                   size="sm"
@@ -655,12 +659,13 @@ export function TunnelFormModal({
 
                             {/* 协议选择 - 25% */}
                             <Select
+                              isDisabled
                               classNames={{
                                 label: "text-xs",
                                 value: "text-sm",
-                                trigger: "opacity-100 data-[disabled=true]:opacity-100",
+                                trigger:
+                                  "opacity-100 data-[disabled=true]:opacity-100",
                               }}
-                              isDisabled
                               label="协议"
                               selectedKeys={["elyrax"]}
                               variant="bordered"
@@ -699,7 +704,8 @@ export function TunnelFormModal({
                                       prev.outNodeId || [];
                                     const currentProtocol =
                                       currentOutNodes.length > 0
-                                        ? currentOutNodes[0].protocol || "elyrax"
+                                        ? currentOutNodes[0].protocol ||
+                                          "elyrax"
                                         : "elyrax";
 
                                     if (currentOutNodes.length === 0) {
@@ -745,9 +751,11 @@ export function TunnelFormModal({
                             variant="bordered"
                             onSelectionChange={(keys) => {
                               const selectedKey = Array.from(keys)[0] as string;
+
                               setForm((prev) => ({
                                 ...prev,
-                                transport: selectedKey as TunnelForm["transport"],
+                                transport:
+                                  selectedKey as TunnelForm["transport"],
                               }));
                             }}
                           >
@@ -768,6 +776,7 @@ export function TunnelFormModal({
                             variant="bordered"
                             onSelectionChange={(keys) => {
                               const selectedKey = Array.from(keys)[0] as string;
+
                               setForm((prev) => ({
                                 ...prev,
                                 shape: selectedKey === "on",
@@ -777,6 +786,63 @@ export function TunnelFormModal({
                             <SelectItem key="off">关闭</SelectItem>
                             <SelectItem key="on">开启</SelectItem>
                           </Select>
+
+                          {/* 高级:预建连接池(仅 tcp 且无整形) */}
+                          <Select
+                            classNames={{
+                              label: "text-xs",
+                              value: "text-sm",
+                            }}
+                            description="提前在链路各跳预建已握手的连接，新连接首包免握手（仅 TCP 传输且关闭流量整形时可用）"
+                            isDisabled={poolDisabled}
+                            label="预建连接池"
+                            selectedKeys={[
+                              form.poolCfg?.enabled ? "on" : "off",
+                            ]}
+                            variant="bordered"
+                            onSelectionChange={(keys) => {
+                              const selectedKey = Array.from(keys)[0] as string;
+
+                              setForm((prev) => ({
+                                ...prev,
+                                poolCfg: {
+                                  enabled: selectedKey === "on",
+                                  size: prev.poolCfg?.size ?? 4,
+                                },
+                              }));
+                            }}
+                          >
+                            <SelectItem key="off">关闭（默认）</SelectItem>
+                            <SelectItem key="on">开启</SelectItem>
+                          </Select>
+                          {form.poolCfg?.enabled && (
+                            <Select
+                              classNames={{
+                                label: "text-xs",
+                                value: "text-sm",
+                              }}
+                              label="池大小（每台中转的预建数）"
+                              selectedKeys={[String(form.poolCfg.size ?? 4)]}
+                              variant="bordered"
+                              onSelectionChange={(keys) => {
+                                const selectedKey = Array.from(
+                                  keys,
+                                )[0] as string;
+
+                                setForm((prev) => ({
+                                  ...prev,
+                                  poolCfg: {
+                                    enabled: prev.poolCfg?.enabled ?? false,
+                                    size: Number(selectedKey),
+                                  },
+                                }));
+                              }}
+                            >
+                              <SelectItem key="4">4</SelectItem>
+                              <SelectItem key="8">8</SelectItem>
+                              <SelectItem key="16">16</SelectItem>
+                            </Select>
+                          )}
 
                           {/* 连接IP - 出口节点 */}
                           <Select

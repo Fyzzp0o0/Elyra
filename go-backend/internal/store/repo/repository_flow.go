@@ -200,6 +200,7 @@ func (r *Repository) GetTunnelRecord(tunnelID int64) (*model.TunnelRecord, error
 		Protocol:        t.Protocol,
 		ProbeTargetHost: t.ProbeTargetHost,
 		Transport:       t.Transport,
+		PoolCfg:         t.PoolCfg,
 		ProbeTargetPort: t.ProbeTargetPort,
 	}
 	if tr.Flow <= 0 {

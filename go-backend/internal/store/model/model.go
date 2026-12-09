@@ -342,6 +342,10 @@ type Tunnel struct {
 	// securex tunnels: hex encoding of 32 random bytes. Empty for other
 	// protocols.
 	Secret string `gorm:"type:varchar(64);not null;default:''"`
+	// PoolCfg stores the pre-built connection pool setting (JSON:
+	// {"enabled":true,"size":4}); "" = off. Pools only apply to tcp
+	// transport without shaping.
+	PoolCfg string `gorm:"column:pool_cfg;type:text;not null;default:''"`
 }
 
 func (Tunnel) TableName() string { return "tunnel" }
@@ -989,6 +993,7 @@ type TunnelRecord struct {
 	Secret            string
 	Transport         string
 	Shape             bool
+	PoolCfg           string
 	Shell             string
 	RealityPrivateKey string
 	RealityShortID    string

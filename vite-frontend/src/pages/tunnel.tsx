@@ -5,7 +5,6 @@ import type {
 } from "@/api/types";
 
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { rotateTunnelSecret } from "@/api";
 import toast from "react-hot-toast";
 import {
   DndContext,
@@ -16,8 +15,6 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { SortableTr } from "@/components/sortable-table";
-import { applyOrderMoves, type OrderMoveMode } from "@/utils/order-utils";
 import {
   SortableContext,
   arrayMove,
@@ -27,13 +24,11 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import {
-  ArrowRight,
-  GripVertical,
-  LayoutGrid,
-  Table2,
-} from "lucide-react";
+import { ArrowRight, GripVertical, LayoutGrid, Table2 } from "lucide-react";
 
+import { applyOrderMoves, type OrderMoveMode } from "@/utils/order-utils";
+import { SortableTr } from "@/components/sortable-table";
+import { rotateTunnelSecret } from "@/api";
 import { BatchActionResultModal } from "@/components/batch-action-result-modal";
 import { Checkbox } from "@/shadcn-bridge/heroui/checkbox";
 import { Chip } from "@/shadcn-bridge/heroui/chip";
@@ -117,7 +112,6 @@ const PAGE = "tunnel";
 type TunnelViewMode = "cards" | "table";
 type TunnelGroupMode = "none" | "entry" | "type";
 type TunnelStatusFilter = "all" | "ok" | "bad";
-
 
 export default function TunnelPage({
   embedded = false,
@@ -436,6 +430,7 @@ export default function TunnelPage({
             ? "adaptive"
             : "tcp",
       shape: tunnel.shape || false,
+      poolCfg: tunnel.poolCfg ?? undefined,
       probeTargetHost: tunnel.probeTargetHost || "",
       probeTargetPort: tunnel.probeTargetPort || 0,
       status: tunnel.status,
@@ -454,6 +449,7 @@ export default function TunnelPage({
       return;
     try {
       const res = await rotateTunnelSecret(tunnel.id);
+
       if (res.code === 0) {
         toast.success("密钥已轮换并重新下发");
       } else {
@@ -746,6 +742,9 @@ export default function TunnelPage({
         chainNodes: cleanedChainNodes,
         probeTargetHost,
         probeTargetPort,
+        poolCfg: form.poolCfg?.enabled
+          ? { enabled: true, size: form.poolCfg.size || 4 }
+          : { enabled: false, size: 4 },
       };
 
       const response = isEdit
@@ -966,9 +965,12 @@ export default function TunnelPage({
   const handleOrderMove = (mode: OrderMoveMode) => {
     if (!tunnelOrder || tunnelOrder.length === 0) return;
     const next = applyOrderMoves(tunnelOrder, selectedIds, mode);
+
     setTunnelOrder(next);
     saveOrder(TUNNEL_ORDER_KEY, next);
-    void updateTunnelOrder({ tunnels: next.map((id, index) => ({ id, inx: index })) })
+    void updateTunnelOrder({
+      tunnels: next.map((id, index) => ({ id, inx: index })),
+    })
       .then((response) => {
         if (response.code === 0) {
           // 同步本地 inx,列表即时重排(与拖拽一致)
@@ -977,6 +979,7 @@ export default function TunnelPage({
               const updated = next
                 .map((id, index) => ({ id, inx: index }))
                 .find((n) => n.id === tunnel.id);
+
               return updated ? { ...tunnel, inx: updated.inx } : tunnel;
             }),
           );
@@ -1593,6 +1596,11 @@ export default function TunnelPage({
             {tr("最优出口")}
           </Chip>
         )}
+        {tunnel.poolCfg?.enabled && (
+          <Chip className="shrink-0" color="primary" size="sm" variant="flat">
+            {tr("池")}
+          </Chip>
+        )}
       </>
     );
   };
@@ -1736,10 +1744,26 @@ export default function TunnelPage({
       {selectMode ? (
         <SelectionBar
           actions={[
-            { key: "move-top", label: tr("置顶"), onPress: () => handleOrderMove("top") },
-            { key: "move-up", label: tr("上移"), onPress: () => handleOrderMove("up") },
-            { key: "move-down", label: tr("下移"), onPress: () => handleOrderMove("down") },
-            { key: "move-bottom", label: tr("置底"), onPress: () => handleOrderMove("bottom") },
+            {
+              key: "move-top",
+              label: tr("置顶"),
+              onPress: () => handleOrderMove("top"),
+            },
+            {
+              key: "move-up",
+              label: tr("上移"),
+              onPress: () => handleOrderMove("up"),
+            },
+            {
+              key: "move-down",
+              label: tr("下移"),
+              onPress: () => handleOrderMove("down"),
+            },
+            {
+              key: "move-bottom",
+              label: tr("置底"),
+              onPress: () => handleOrderMove("bottom"),
+            },
             {
               key: "redeploy",
               label: tr("下发"),
@@ -1892,48 +1916,48 @@ export default function TunnelPage({
                     return (
                       <SortableTr
                         key={tunnel.id}
-                        id={tunnel.id}
                         className={`cursor-grab transition-colors active:cursor-grabbing ${
                           selected ? "bg-default-100" : "hover:bg-default-50"
                         }`}
+                        id={tunnel.id}
                         onClick={() =>
                           selectMode
                             ? toggleSelect(tunnel.id)
                             : setSheetTunnelId(tunnel.id)
                         }
                       >
-                    {selectMode && (
-                      <td
-                        className="px-3 py-2.5"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Checkbox
-                          isSelected={selected}
-                          onValueChange={() => toggleSelect(tunnel.id)}
-                        />
-                      </td>
-                    )}
-                    <td className="px-3 py-2.5 font-medium text-foreground">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`h-2 w-2 shrink-0 rounded-full ${
-                            tunnel.status === 1 ? "bg-success" : "bg-danger"
-                          }`}
-                        />
-                        <span className="truncate">{tunnel.name}</span>
-                      </div>
-                    </td>
-                    <td className="max-w-[20rem] truncate px-3 py-2.5 text-default-600">
-                      {describeRoute(tunnel)}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <div className="flex flex-wrap gap-1">
-                        {renderTunnelBadges(tunnel)}
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right text-default-500">
-                      {tunnel.status === 1 ? tr("正常") : tr("不可用")}
-                    </td>
+                        {selectMode && (
+                          <td
+                            className="px-3 py-2.5"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <Checkbox
+                              isSelected={selected}
+                              onValueChange={() => toggleSelect(tunnel.id)}
+                            />
+                          </td>
+                        )}
+                        <td className="px-3 py-2.5 font-medium text-foreground">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`h-2 w-2 shrink-0 rounded-full ${
+                                tunnel.status === 1 ? "bg-success" : "bg-danger"
+                              }`}
+                            />
+                            <span className="truncate">{tunnel.name}</span>
+                          </div>
+                        </td>
+                        <td className="max-w-[20rem] truncate px-3 py-2.5 text-default-600">
+                          {describeRoute(tunnel)}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="flex flex-wrap gap-1">
+                            {renderTunnelBadges(tunnel)}
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right text-default-500">
+                          {tunnel.status === 1 ? tr("正常") : tr("不可用")}
+                        </td>
                       </SortableTr>
                     );
                   })}
