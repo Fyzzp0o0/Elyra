@@ -548,6 +548,9 @@ func buildForwarderNodes(targets []string) []map[string]interface{} {
 		nodes = append(nodes, map[string]interface{}{
 			"name": fmt.Sprintf("node_%d", i+1),
 			"addr": addr,
+			// 显式透传连接器:普通目标无需握手;避免依赖 agent 默认
+			// connector(上游缺省 http 已在裁剪中移除)。
+			"connector": map[string]interface{}{"type": "tcp"},
 		})
 	}
 	return nodes
