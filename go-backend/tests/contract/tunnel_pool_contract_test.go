@@ -100,6 +100,25 @@ func TestTunnelPoolCfgContract(t *testing.T) {
 	if _, ok := found["pool-kcp"]["poolCfg"].(map[string]interface{}); ok {
 		t.Fatalf("kcp tunnel must not expose poolCfg: %v", found["pool-kcp"]["poolCfg"])
 	}
+
+	// 更新持久化:transport 改 tcp + 开池,必须写入数据库并在列表回显
+	payload := `{"id":` + jsonInt(idKcp) + `,"name":"pool-kcp","type":2,"flow":2,"status":1,"transport":"tcp","shape":false,"inNodeId":[{"nodeId":` + jsonInt(entryID) + `,"protocol":"elyrax"}],"chainNodes":[[{"nodeId":` + jsonInt(chainID) + `,"protocol":"elyrax","strategy":"round"}]],"outNodeId":[{"nodeId":` + jsonInt(exitID) + `,"protocol":"elyrax"}],"poolCfg":{"enabled":true,"size":8}}`
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/tunnel/update", bytes.NewBufferString(payload))
+	req.Header.Set("Authorization", adminToken)
+	res = httptest.NewRecorder()
+	router.ServeHTTP(res, req)
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+		t.Fatalf("decode update: %v", err)
+	}
+	if out.Code != 0 {
+		t.Fatalf("update failed: %d %q", out.Code, out.Msg)
+	}
+	if got := mustQueryString(t, repo, `SELECT transport FROM tunnel WHERE id = ?`, idKcp); got != "tcp" {
+		t.Fatalf("transport after update = %q, want tcp", got)
+	}
+	if got := mustQueryString(t, repo, `SELECT pool_cfg FROM tunnel WHERE id = ?`, idKcp); got != `{"enabled":true,"size":8}` {
+		t.Fatalf("pool_cfg after update = %q", got)
+	}
 }
 
 func boolStr(b bool) string {

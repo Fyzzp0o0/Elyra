@@ -419,19 +419,6 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}
-	if err := h.repo.UpdateTunnelTransport(validationTx, id, runtimeState.Transport); err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	if err := h.repo.UpdateTunnelShape(validationTx, id, runtimeState.Shape); err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	if err := h.repo.UpdateTunnelPoolCfg(validationTx, id, tunnelPoolCfgJSON(runtimeState.PoolCfg)); err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-
 	if err := h.validateTunnelChainReplacementTx(validationTx, runtimeState); err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
@@ -483,6 +470,24 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		now,
 		updateSecret,
 	); err != nil {
+		tx.Rollback()
+		err = errors.Join(err, h.releaseFederationRuntimeRefs(federationReleaseRefs))
+		response.WriteJSON(w, response.Err(-2, err.Error()))
+		return
+	}
+	if err := h.repo.UpdateTunnelTransport(tx, id, runtimeState.Transport); err != nil {
+		tx.Rollback()
+		err = errors.Join(err, h.releaseFederationRuntimeRefs(federationReleaseRefs))
+		response.WriteJSON(w, response.Err(-2, err.Error()))
+		return
+	}
+	if err := h.repo.UpdateTunnelShape(tx, id, runtimeState.Shape); err != nil {
+		tx.Rollback()
+		err = errors.Join(err, h.releaseFederationRuntimeRefs(federationReleaseRefs))
+		response.WriteJSON(w, response.Err(-2, err.Error()))
+		return
+	}
+	if err := h.repo.UpdateTunnelPoolCfg(tx, id, tunnelPoolCfgJSON(runtimeState.PoolCfg)); err != nil {
 		tx.Rollback()
 		err = errors.Join(err, h.releaseFederationRuntimeRefs(federationReleaseRefs))
 		response.WriteJSON(w, response.Err(-2, err.Error()))
