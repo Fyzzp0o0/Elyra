@@ -67,8 +67,7 @@ export function TunnelFormModal({
 }: TunnelFormModalProps) {
   // 预建池:TCP 与自适应(双路预建)可用;仅 KCP 或开整形时禁用
   const poolDisabled =
-    (form.transport !== "tcp" && form.transport !== "adaptive") ||
-    form.shape;
+    (form.transport !== "tcp" && form.transport !== "adaptive") || form.shape;
 
   return (
     <Modal
@@ -758,14 +757,17 @@ export function TunnelFormModal({
                                 ...prev,
                                 transport:
                                   selectedKey as TunnelForm["transport"],
-                                // 池仅 tcp/adaptive 有效:切到 kcp 时复位默认关闭
+                                // 仅 KCP 自动关;tcp/adaptive 恢复默认开启
                                 poolCfg:
                                   selectedKey === "kcp"
                                     ? {
                                         enabled: false,
                                         size: prev.poolCfg?.size ?? 4,
                                       }
-                                    : prev.poolCfg,
+                                    : {
+                                        enabled: true,
+                                        size: prev.poolCfg?.size ?? 4,
+                                      },
                               }));
                             }}
                           >
@@ -790,14 +792,17 @@ export function TunnelFormModal({
                               setForm((prev) => ({
                                 ...prev,
                                 shape: selectedKey === "on",
-                                // 开启整形时池不可用,一并复位默认关闭
+                                // 开启整形时池不可用,一并关闭;关闭整形恢复默认开启
                                 poolCfg:
                                   selectedKey === "on"
                                     ? {
                                         enabled: false,
                                         size: prev.poolCfg?.size ?? 4,
                                       }
-                                    : prev.poolCfg,
+                                    : {
+                                        enabled: true,
+                                        size: prev.poolCfg?.size ?? 4,
+                                      },
                               }));
                             }}
                           >

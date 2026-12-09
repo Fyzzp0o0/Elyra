@@ -518,6 +518,11 @@ function FlowInner({
       forwardMode: "agent" as const,
       transport,
       shape,
+      // 池:仅 KCP/整形强制关;否则保留已存值(新建默认开启)
+      poolCfg:
+        transport === "kcp" || shape
+          ? { enabled: false, size: 4 }
+          : initial?.poolCfg ?? { enabled: true, size: 4 },
       inNodeId: [payloadNode(num(entry.id))],
       outNodeId: structure.exits.map((n) => payloadNode(num(n.id))),
       chainNodes,
