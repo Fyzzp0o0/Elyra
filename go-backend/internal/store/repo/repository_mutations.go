@@ -1000,6 +1000,7 @@ func (r *Repository) ListNodeTrafficPlans() ([]model.Node, error) {
 }
 
 // UpdateTunnelTransport updates the tunnel link transport ("tcp"/"kcp").
+// ZZ debug
 // UpdateTunnelShape sets the light shaping flag of a tunnel.
 func (r *Repository) UpdateTunnelShape(tx *gorm.DB, tunnelID int64, shape bool) error {
 	if r == nil || r.db == nil {
@@ -1031,7 +1032,9 @@ func (r *Repository) UpdateTunnelTransport(tx *gorm.DB, tunnelID int64, transpor
 	if r == nil || r.db == nil {
 		return errors.New("repository not initialized")
 	}
-	if transport != "kcp" {
+	// 合法值:adaptive / tcp / kcp;其余一律回落 tcp。
+	// (历史白名单漏了 adaptive,导致更新被强制改回 tcp。)
+	if transport != "kcp" && transport != "adaptive" {
 		transport = "tcp"
 	}
 	return tx.Model(&model.Tunnel{}).Where("id = ?", tunnelID).Update("transport", transport).Error

@@ -756,6 +756,14 @@ export function TunnelFormModal({
                                 ...prev,
                                 transport:
                                   selectedKey as TunnelForm["transport"],
+                                // 预建池仅 tcp 有效:切离 tcp 时复位默认关闭
+                                poolCfg:
+                                  selectedKey === "tcp"
+                                    ? prev.poolCfg
+                                    : {
+                                        enabled: false,
+                                        size: prev.poolCfg?.size ?? 4,
+                                      },
                               }));
                             }}
                           >
@@ -780,6 +788,14 @@ export function TunnelFormModal({
                               setForm((prev) => ({
                                 ...prev,
                                 shape: selectedKey === "on",
+                                // 开启整形时池不可用,一并复位默认关闭
+                                poolCfg:
+                                  selectedKey === "on"
+                                    ? {
+                                        enabled: false,
+                                        size: prev.poolCfg?.size ?? 4,
+                                      }
+                                    : prev.poolCfg,
                               }));
                             }}
                           >
