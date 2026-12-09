@@ -391,11 +391,13 @@ func buildTunnelChainConfig(tunnelID int64, fromNodeID int64, targets []tunnelRu
 		if len(connectorMetadata) > 0 {
 			connector["metadata"] = connectorMetadata
 		}
+		nodeAddr := processServerAddress(fmt.Sprintf("%s:%d", host, port))
 		nodeItems = append(nodeItems, map[string]interface{}{
 			"name":      fmt.Sprintf("node_%d", idx+1),
-			"addr":      processServerAddress(fmt.Sprintf("%s:%d", host, port)),
+			"addr":      nodeAddr,
 			"connector": connector,
-			"dialer":    buildTunnelDialerConfigWithTransport(protocol, secret, tunnelRuleID(tunnelID), transport, shape, poolCfg),
+			"dialer": buildTunnelDialerConfigWithTransportAndAddr(
+				protocol, secret, tunnelRuleID(tunnelID), transport, shape, poolCfg, nodeAddr),
 		})
 	}
 
@@ -550,6 +552,12 @@ func buildTunnelDialerConfig(protocol, secret, ruleID string) map[string]interfa
 // buildTunnelDialerConfigWithTransport builds the hop dialer; transport
 // "kcp" enables the UDP/KCP data plane (metadata "kcp": true).
 func buildTunnelDialerConfigWithTransport(protocol, secret, ruleID, transport string, shape bool, poolCfg TunnelPoolCfg) map[string]interface{} {
+	return buildTunnelDialerConfigWithTransportAndAddr(protocol, secret, ruleID, transport, shape, poolCfg, "")
+}
+
+// buildTunnelDialerConfigWithTransportAndAddr 附加下一跳地址,供 agent
+// 在配置到达时预热池(消除首连接冷启动)。
+func buildTunnelDialerConfigWithTransportAndAddr(protocol, secret, ruleID, transport string, shape bool, poolCfg TunnelPoolCfg, addr string) map[string]interface{} {
 	dialer := map[string]interface{}{
 		"type": protocol,
 	}
@@ -567,6 +575,9 @@ func buildTunnelDialerConfigWithTransport(protocol, secret, ruleID, transport st
 		if poolCfg.Enabled && (transport == "tcp" || transport == "adaptive") && !shape {
 			md["elyrax.pool"] = "on"
 			md["elyrax.pool.size"] = poolCfg.Size
+			if strings.TrimSpace(addr) != "" {
+				md["elyrax.pool.addr"] = addr
+			}
 		}
 		dialer["metadata"] = md
 	}
