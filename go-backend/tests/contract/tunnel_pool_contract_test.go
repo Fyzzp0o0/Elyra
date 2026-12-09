@@ -1,0 +1,110 @@
+package contract_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"go-backend/internal/auth"
+	"go-backend/internal/http/response"
+)
+
+// TestTunnelPoolCfgContract verifies the poolCfg API roundtrip and the
+// backend normalization matrix (kcp / shape force it off).
+func TestTunnelPoolCfgContract(t *testing.T) {
+	secret := "contract-jwt-secret"
+	router, repo := setupContractRouter(t, secret)
+	now := time.Now().UnixMilli()
+
+	adminToken, err := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
+	if err != nil {
+		t.Fatalf("generate admin token: %v", err)
+	}
+
+	insertNode := func(name, ip, portRange string) int64 {
+		if err := repo.DB().Exec(`
+			INSERT INTO node(name, secret, server_ip, server_ip_v4, server_ip_v6, port, interface_name, version, http, tls, socks, created_time, updated_time, status, tcp_listen_addr, udp_listen_addr, inx)
+			VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`, name, name+"-secret", ip, ip, "", portRange, "", "v1", 1, 1, 1, now, now, 1, "[::]", "[::]", 0).Error; err != nil {
+			t.Fatalf("insert node %s: %v", name, err)
+		}
+		return mustLastInsertID(t, repo, name)
+	}
+	entryID := insertNode("pool-entry", "10.21.0.1", "33000-33010")
+	chainID := insertNode("pool-chain", "10.21.0.2", "34000-34010")
+	exitID := insertNode("pool-exit", "10.21.0.3", "35000-35010")
+
+	createTunnel := func(name, transport string, shape bool, poolCfg string) int64 {
+		payload := `{"name":"` + name + `","type":2,"flow":2,"status":1,"transport":"` + transport + `","shape":` + boolStr(shape) + `,"inNodeId":[{"nodeId":` + jsonInt(entryID) + `,"protocol":"elyrax"}],"chainNodes":[[{"nodeId":` + jsonInt(chainID) + `,"protocol":"elyrax","strategy":"round"}]],"outNodeId":[{"nodeId":` + jsonInt(exitID) + `,"protocol":"elyrax"}]` + poolCfg + `}`
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/tunnel/create", bytes.NewBufferString(payload))
+		req.Header.Set("Authorization", adminToken)
+		req.Header.Set("Content-Type", "application/json")
+		res := httptest.NewRecorder()
+		router.ServeHTTP(res, req)
+		var out response.R
+		if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if out.Code != 0 {
+			t.Fatalf("create %s failed: %d %q", name, out.Code, out.Msg)
+		}
+		return int64(mustQueryInt(t, repo, `SELECT id FROM tunnel WHERE name = ?`, name))
+	}
+
+	enabled := `,"poolCfg":{"enabled":true,"size":8}`
+	oversized := `,"poolCfg":{"enabled":true,"size":64}`
+
+	idTcp := createTunnel("pool-tcp", "tcp", false, enabled)
+	idKcp := createTunnel("pool-kcp", "kcp", false, enabled)
+	idShape := createTunnel("pool-shape", "tcp", true, enabled)
+	idBig := createTunnel("pool-big", "tcp", false, oversized)
+
+	cases := []struct {
+		id      int64
+		wantCfg string // 数据库 pool_cfg 原文;"" = off
+	}{
+		{idTcp, `{"enabled":true,"size":8}`},
+		{idKcp, ""},
+		{idShape, ""},
+		{idBig, `{"enabled":true,"size":16}`},
+	}
+	for _, tc := range cases {
+		got := mustQueryString(t, repo, `SELECT pool_cfg FROM tunnel WHERE id = ?`, tc.id)
+		if got != tc.wantCfg {
+			t.Fatalf("tunnel %d pool_cfg = %q, want %q", tc.id, got, tc.wantCfg)
+		}
+	}
+
+	// 列表 API 附带 poolCfg 供前端回显
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/tunnel/list", bytes.NewBufferString("{}"))
+	req.Header.Set("Authorization", adminToken)
+	res := httptest.NewRecorder()
+	router.ServeHTTP(res, req)
+	var out response.R
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+		t.Fatalf("decode list: %v", err)
+	}
+	items, _ := out.Data.([]interface{})
+	found := map[string]map[string]interface{}{}
+	for _, it := range items {
+		m, _ := it.(map[string]interface{})
+		name, _ := m["name"].(string)
+		found[name] = m
+	}
+	if pc, ok := found["pool-tcp"]["poolCfg"].(map[string]interface{}); !ok || pc["enabled"] != true || int(pc["size"].(float64)) != 8 {
+		t.Fatalf("list pool-tcp poolCfg = %v", found["pool-tcp"]["poolCfg"])
+	}
+	if _, ok := found["pool-kcp"]["poolCfg"].(map[string]interface{}); ok {
+		t.Fatalf("kcp tunnel must not expose poolCfg: %v", found["pool-kcp"]["poolCfg"])
+	}
+}
+
+func boolStr(b bool) string {
+	if b {
+		return "true"
+	}
+	return "false"
+}
