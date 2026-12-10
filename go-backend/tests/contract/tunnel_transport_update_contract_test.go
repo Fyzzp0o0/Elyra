@@ -66,14 +66,14 @@ func TestTunnelTransportSwitchContract(t *testing.T) {
 		}
 	}
 
-	// adaptive 必须原样落库(历史 bug:被仓库层白名单强改为 tcp)
+	// adaptive 已剥离:请求值回落 tcp 落库
 	update("adaptive")
-	if got := mustQueryString(t, repo, `SELECT transport FROM tunnel WHERE id=?`, id); got != "adaptive" {
-		t.Fatalf("after adaptive update transport=%q, want adaptive", got)
+	if got := mustQueryString(t, repo, `SELECT transport FROM tunnel WHERE id=?`, id); got != "tcp" {
+		t.Fatalf("after adaptive update transport=%q, want tcp", got)
 	}
-	// adaptive 允许池(双路预建),更新载荷带 enabled 时应保留
+	// tcp 下池保留
 	if got := mustQueryString(t, repo, `SELECT pool_cfg FROM tunnel WHERE id=?`, id); got != `{"enabled":true,"size":8}` {
-		t.Fatalf("pool_cfg under adaptive = %q, want enabled size 8", got)
+		t.Fatalf("pool_cfg under tcp = %q, want enabled size 8", got)
 	}
 
 	update("kcp")
@@ -81,10 +81,10 @@ func TestTunnelTransportSwitchContract(t *testing.T) {
 		t.Fatalf("after kcp update transport=%q, want kcp", got)
 	}
 
-	// 再切回 adaptive
+	// 再切回 adaptive(回落 tcp)
 	update("adaptive")
-	if got := mustQueryString(t, repo, `SELECT transport FROM tunnel WHERE id=?`, id); got != "adaptive" {
-		t.Fatalf("after second adaptive update transport=%q, want adaptive", got)
+	if got := mustQueryString(t, repo, `SELECT transport FROM tunnel WHERE id=?`, id); got != "tcp" {
+		t.Fatalf("after second adaptive update transport=%q, want tcp", got)
 	}
 
 	// 再切回 tcp 且池可重新开启

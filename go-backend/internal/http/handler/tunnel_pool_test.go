@@ -14,7 +14,7 @@ func TestTunnelPoolDialerMetadata(t *testing.T) {
 		wantSize  int
 	}{
 		{"tcp 无整形开池", TunnelPoolCfg{Enabled: true, Size: 8}, "tcp", false, true, 8},
-		{"adaptive 开池(双路)", TunnelPoolCfg{Enabled: true, Size: 8}, "adaptive", false, true, 8},
+		{"adaptive 不再下发池(状态层先归一化 tcp)", TunnelPoolCfg{Enabled: true, Size: 8}, "adaptive", false, false, 0},
 		{"kcp 忽略池", TunnelPoolCfg{Enabled: true, Size: 8}, "kcp", false, false, 0},
 		{"整形忽略池", TunnelPoolCfg{Enabled: true, Size: 8}, "tcp", true, false, 0},
 		{"关闭", TunnelPoolCfg{}, "tcp", false, false, 0},
@@ -56,8 +56,10 @@ func TestRequestPoolCfgNormalization(t *testing.T) {
 	if cfg := requestPoolCfg(req, "kcp", false); cfg.Enabled {
 		t.Fatal("kcp must disable pool")
 	}
-	if cfg := requestPoolCfg(req, "adaptive", false); !cfg.Enabled {
-		t.Fatal("adaptive must allow pool")
+	// adaptive 已剥离:请求归一化层会先把 adaptive 回落 tcp;
+	// requestPoolCfg 防御性只认 tcp
+	if cfg := requestPoolCfg(req, "adaptive", false); cfg.Enabled {
+		t.Fatal("adaptive must not enable pool at this layer")
 	}
 	if cfg := requestPoolCfg(req, "tcp", true); cfg.Enabled {
 		t.Fatal("shape must disable pool")

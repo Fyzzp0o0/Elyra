@@ -123,7 +123,7 @@ export function TunnelCanvas({
   initial?: TunnelApiItem | null;
   onSaved: () => void;
   name: string;
-  transport: "adaptive" | "tcp" | "kcp";
+  transport: "tcp" | "kcp";
   shape: boolean;
   onReady: (save: () => Promise<boolean>, autoLayout: () => void) => void;
 }) {
@@ -153,7 +153,7 @@ function FlowInner({
   initial?: TunnelApiItem | null;
   onSaved: () => void;
   name: string;
-  transport: "adaptive" | "tcp" | "kcp";
+  transport: "tcp" | "kcp";
   shape: boolean;
   onReady: (save: () => Promise<boolean>, autoLayout: () => void) => void;
 }) {
@@ -518,11 +518,11 @@ function FlowInner({
       forwardMode: "agent" as const,
       transport,
       shape,
-      // 池:仅 KCP/整形强制关;否则保留已存值(新建默认开启)
+      // 池:仅 KCP/整形强制关;否则保留已存值(新建默认开启 8)
       poolCfg:
         transport === "kcp" || shape
-          ? { enabled: false, size: 4 }
-          : initial?.poolCfg ?? { enabled: true, size: 4 },
+          ? { enabled: false, size: 8 }
+          : (initial?.poolCfg ?? { enabled: true, size: 8 }),
       inNodeId: [payloadNode(num(entry.id))],
       outNodeId: structure.exits.map((n) => payloadNode(num(n.id))),
       chainNodes,
@@ -703,9 +703,7 @@ export function CanvasView() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const [name, setName] = useState("");
-  const [transport, setTransport] = useState<"adaptive" | "tcp" | "kcp">(
-    "adaptive",
-  );
+  const [transport, setTransport] = useState<"tcp" | "kcp">("tcp");
   const [shape, setShape] = useState(false);
   const [saving, setSaving] = useState(false);
   const saveRef = useRef<() => Promise<boolean>>(async () => false);
@@ -731,14 +729,14 @@ export function CanvasView() {
     setSelectedId(id);
     if (id === null) {
       setName("");
-      setTransport("adaptive");
+      setTransport("tcp");
       setShape(false);
     } else {
       const t = tunnels.find((x) => x.id === id);
 
       if (t) {
         setName(t.name ?? "");
-        setTransport(t.transport ?? "adaptive");
+        setTransport(t.transport === "kcp" ? "kcp" : "tcp");
         setShape(t.shape ?? false);
       }
     }
@@ -858,13 +856,10 @@ export function CanvasView() {
                 const list = Array.from(keys);
 
                 if (list.length === 0) return;
-                setTransport(
-                  String(list[list.length - 1]) as "tcp" | "kcp" | "adaptive",
-                );
+                setTransport(String(list[list.length - 1]) as "tcp" | "kcp");
               }}
             >
-              <SelectItem key="adaptive">自适应(推荐)</SelectItem>
-              <SelectItem key="tcp">仅 TCP</SelectItem>
+              <SelectItem key="tcp">仅 TCP(推荐)</SelectItem>
               <SelectItem key="kcp">仅 KCP</SelectItem>
             </Select>
           </div>

@@ -566,13 +566,13 @@ func buildTunnelDialerConfigWithTransportAndAddr(protocol, secret, ruleID, trans
 			secretKey: secret,
 			routeKey:  ruleID,
 		}
-		if transport == "kcp" || transport == "adaptive" {
+		if transport == "kcp" {
 			md["kcp"] = true
 		}
 		if shape {
 			md["elyrax.shape"] = true
 		}
-		if poolCfg.Enabled && (transport == "tcp" || transport == "adaptive") && !shape {
+		if poolCfg.Enabled && transport == "tcp" && !shape {
 			md["elyrax.pool"] = "on"
 			md["elyrax.pool.size"] = poolCfg.Size
 			if strings.TrimSpace(addr) != "" {
@@ -593,7 +593,7 @@ func buildTunnelListenerConfig(protocol, secret, ruleID, transport string, shape
 			secretKey: secret,
 			routeKey:  ruleID,
 		}
-		if transport == "kcp" || transport == "adaptive" {
+		if transport == "kcp" {
 			md["kcp"] = true
 		}
 		if shape {

@@ -121,10 +121,10 @@ export const createTunnelFormDefaults = () => {
     forwardMode: "agent",
     inIp: "",
     ipPreference: "",
-    transport: "adaptive",
+    transport: "tcp",
     shape: false,
-    // 预建池默认开启(仅 KCP/整形时由表单自动关)
-    poolCfg: { enabled: true, size: 4 },
+    // 预建池默认开启、大小 8(仅 KCP/整形时由表单自动关)
+    poolCfg: { enabled: true, size: 8 },
     probeTargetHost: "",
     probeTargetPort: 0,
     engine: "",

@@ -423,12 +423,7 @@ export default function TunnelPage({
             .join("\n")
         : "",
       ipPreference: tunnel.ipPreference || "",
-      transport:
-        tunnel.transport === "kcp"
-          ? "kcp"
-          : tunnel.transport === "adaptive"
-            ? "adaptive"
-            : "tcp",
+      transport: tunnel.transport === "kcp" ? "kcp" : "tcp",
       shape: tunnel.shape || false,
       poolCfg: tunnel.poolCfg ?? undefined,
       probeTargetHost: tunnel.probeTargetHost || "",

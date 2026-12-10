@@ -111,7 +111,7 @@ func prepareSQLiteNftablesColumns(db *gorm.DB) error {
 
 // ─── Migration ───────────────────────────────────────────────────────
 
-const currentSchemaVersion = 12
+const currentSchemaVersion = 13
 
 var ensurePostgresIDDefaultsFn = ensurePostgresIDDefaults
 var migrateViteConfigValueColumnTypeFn = migrateViteConfigValueColumnType
@@ -226,6 +226,12 @@ func migrateSchema(db *gorm.DB) error {
 
 	if ver < 12 {
 		if err := migrateDropSecureAccessFn(db); err != nil {
+			return err
+		}
+	}
+
+	if ver < 13 {
+		if err := migrateAdaptiveToTCPFn(db); err != nil {
 			return err
 		}
 	}
@@ -773,3 +779,21 @@ func migrateDropSecureAccess(db *gorm.DB) error {
 }
 
 var migrateDropSecureAccessFn = migrateDropSecureAccess
+
+// migrateAdaptiveToTCP 剥离自适应:存量 adaptive 隧道统一迁移为仅 TCP
+// (池配置保留,由重存/下发时携带)。
+func migrateAdaptiveToTCP(db *gorm.DB) error {
+	err := db.Model(&model.Tunnel{}).
+		Where("transport = ?", "adaptive").
+		Update("transport", "tcp").Error
+	if err == nil {
+		return nil
+	}
+	msg := strings.ToLower(err.Error())
+	if strings.Contains(msg, "no such table") || (strings.Contains(msg, "relation") && strings.Contains(msg, "does not exist")) {
+		return nil
+	}
+	return err
+}
+
+var migrateAdaptiveToTCPFn = migrateAdaptiveToTCP

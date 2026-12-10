@@ -65,9 +65,8 @@ export function TunnelFormModal({
   updateChainProtocol: _updateChainProtocol,
   updateChainStrategy,
 }: TunnelFormModalProps) {
-  // 预建池:TCP 与自适应(双路预建)可用;仅 KCP 或开整形时禁用
-  const poolDisabled =
-    (form.transport !== "tcp" && form.transport !== "adaptive") || form.shape;
+  // 预建池仅适配仅 TCP;仅 KCP 或开整形时禁用
+  const poolDisabled = form.transport !== "tcp" || form.shape;
 
   return (
     <Modal
@@ -748,7 +747,7 @@ export function TunnelFormModal({
                               value: "text-sm",
                             }}
                             label="传输"
-                            selectedKeys={[form.transport || "adaptive"]}
+                            selectedKeys={[form.transport || "tcp"]}
                             variant="bordered"
                             onSelectionChange={(keys) => {
                               const selectedKey = Array.from(keys)[0] as string;
@@ -757,22 +756,21 @@ export function TunnelFormModal({
                                 ...prev,
                                 transport:
                                   selectedKey as TunnelForm["transport"],
-                                // 仅 KCP 自动关;tcp/adaptive 恢复默认开启
+                                // 池仅 tcp 有效:切到 kcp 时关闭,切回 tcp 恢复默认开启
                                 poolCfg:
                                   selectedKey === "kcp"
                                     ? {
                                         enabled: false,
-                                        size: prev.poolCfg?.size ?? 4,
+                                        size: prev.poolCfg?.size ?? 8,
                                       }
                                     : {
                                         enabled: true,
-                                        size: prev.poolCfg?.size ?? 4,
+                                        size: prev.poolCfg?.size ?? 8,
                                       },
                               }));
                             }}
                           >
-                            <SelectItem key="adaptive">自适应(推荐)</SelectItem>
-                            <SelectItem key="tcp">仅 TCP</SelectItem>
+                            <SelectItem key="tcp">仅 TCP(推荐)</SelectItem>
                             <SelectItem key="kcp">仅 KCP</SelectItem>
                           </Select>
 
@@ -816,7 +814,7 @@ export function TunnelFormModal({
                               label: "text-xs",
                               value: "text-sm",
                             }}
-                            description="提前在链路各跳预建已握手的连接（自适应为双路），新连接首包免逐跳握手（仅 KCP 或开启流量整形时不可用）"
+                            description="提前在链路各跳预建已握手的连接，新连接首包免逐跳握手（仅 KCP 或开启流量整形时不可用）"
                             isDisabled={poolDisabled}
                             label="预建连接池"
                             selectedKeys={[

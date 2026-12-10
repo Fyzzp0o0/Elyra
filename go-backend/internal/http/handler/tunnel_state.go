@@ -25,7 +25,7 @@ func (h *Handler) reconstructTunnelState(tunnelID int64) (*tunnelCreateState, er
 	ipPreference := h.repo.GetTunnelIPPreference(tunnelID)
 
 	transport := strings.ToLower(strings.TrimSpace(tunnel.Transport))
-	if transport != "kcp" && transport != "adaptive" {
+	if transport != "kcp" {
 		transport = "tcp"
 	}
 	state := &tunnelCreateState{
@@ -135,7 +135,7 @@ type tunnelCreateState struct {
 
 func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface{}, tunnelType int, excludeTunnelID int64) (*tunnelCreateState, error) {
 	transport := strings.ToLower(strings.TrimSpace(asString(req["transport"])))
-	if transport != "kcp" && transport != "adaptive" {
+	if transport != "kcp" {
 		transport = "tcp"
 	}
 	state := &tunnelCreateState{
@@ -625,8 +625,8 @@ func requestPoolCfg(req map[string]interface{}, transport string, shape bool) Tu
 	if cfg.Size > poolMaxSize {
 		cfg.Size = poolMaxSize
 	}
-	// 池支持 tcp 与 adaptive(双路 Pair 预建);kcp-only 与整形禁用。
-	if (transport != "tcp" && transport != "adaptive") || shape {
+	// 池仅适配仅 TCP;仅 KCP 与整形禁用。
+	if transport != "tcp" || shape {
 		cfg.Enabled = false
 	}
 	return cfg
