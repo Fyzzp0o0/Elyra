@@ -95,6 +95,19 @@ func (h *Handler) commitFlowUploadBatch(nodeID int64, batch *flowUploadBatch, no
 	if err := h.repo.ApplyFlowUploadDeltasBatchAt(batch.flowDeltas, now); err != nil {
 		return err
 	}
+	// 入站流量:转发服务字节即入站线路用量(nft 计数器已移除),
+	// 归属到每个转发背后的入站。
+	inboundDeltas := make([]repo.InboundForwardTrafficDelta, 0, len(batch.forwardTraffic))
+	for fid, d := range batch.forwardTraffic {
+		inboundDeltas = append(inboundDeltas, repo.InboundForwardTrafficDelta{
+			ForwardID: fid,
+			BytesIn:   d.bytesIn,
+			BytesOut:  d.bytesOut,
+		})
+	}
+	if err := h.repo.ApplyInboundTrafficFromForwards(inboundDeltas); err != nil {
+		return err
+	}
 	ids := make([]int64, 0, len(shares))
 	for id := range shares {
 		ids = append(ids, id)

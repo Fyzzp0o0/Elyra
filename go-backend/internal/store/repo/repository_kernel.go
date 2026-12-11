@@ -484,6 +484,48 @@ func (r *Repository) ApplyInboundCounterSamples(samples []InboundCounterSample, 
 	})
 }
 
+// InboundForwardTrafficDelta is one forward's service traffic delta in the
+// current upload batch, attributed to the inbound relayed behind it.
+type InboundForwardTrafficDelta struct {
+	ForwardID int64
+	BytesIn   int64 // 客户端上行(转发服务入向)
+	BytesOut  int64 // 客户端下行(转发服务出向)
+}
+
+// ApplyInboundTrafficFromForwards attributes forward service traffic to the
+// inbound(s) relayed behind each forward. nftables per-inbound counters were
+// removed from the agent, so the forward's service bytes are the inbound's
+// usage (the relay line's traffic equals its forward's traffic).
+func (r *Repository) ApplyInboundTrafficFromForwards(deltas []InboundForwardTrafficDelta) error {
+	if r == nil || r.db == nil || len(deltas) == 0 {
+		return nil
+	}
+	var relays []model.NodeInboundRelay
+	if err := r.db.Find(&relays).Error; err != nil {
+		return err
+	}
+	byForward := make(map[int64][]int64, len(relays))
+	for _, rel := range relays {
+		byForward[rel.ForwardID] = append(byForward[rel.ForwardID], rel.InboundID)
+	}
+	for _, d := range deltas {
+		if d.BytesIn == 0 && d.BytesOut == 0 {
+			continue
+		}
+		ids := byForward[d.ForwardID]
+		if len(ids) == 0 {
+			continue
+		}
+		if err := r.db.Model(&model.NodeInbound{}).Where("id IN ?", ids).Updates(map[string]interface{}{
+			"upload_bytes":   gorm.Expr("upload_bytes + ?", d.BytesIn),
+			"download_bytes": gorm.Expr("download_bytes + ?", d.BytesOut),
+		}).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // InboundRelayView is a relay joined with the forward and tunnel behind it.
 type InboundRelayView struct {
 	model.NodeInboundRelay
