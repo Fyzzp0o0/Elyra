@@ -452,6 +452,12 @@ func buildTunnelChainServiceConfig(tunnelID int64, chainNode tunnelRuntimeNode, 
 		handlerMetadata[secretKey] = secret
 		handlerMetadata[routeKey] = tunnelRuleID(tunnelID)
 	}
+	// 中继的 connect 响应必须立即发送(不随首包缓存):纯上行连接
+	// (测速上传等)下行可能永远无数据,缓存的响应永远发不出去,
+	// 入口连接器永远阻塞在读响应上 → 上传流从未开始、连接被重置。
+	if protocol == TunnelProtocolElyraX {
+		handlerMetadata["nodelay"] = true
+	}
 	if len(handlerMetadata) > 0 {
 		handlerCfg["metadata"] = handlerMetadata
 	}
