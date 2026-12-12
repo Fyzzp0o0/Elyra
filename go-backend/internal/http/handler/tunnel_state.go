@@ -32,6 +32,7 @@ func (h *Handler) reconstructTunnelState(tunnelID int64) (*tunnelCreateState, er
 		Secret:       tunnel.Secret,
 		Transport:    transport,
 		Shape:        tunnel.Shape,
+		Obfs:         tunnel.Obfs,
 		PoolCfg:      parseTunnelPoolCfg(tunnel.PoolCfg),
 		InNodes:      make([]tunnelRuntimeNode, 0),
 		ChainHops:    make([][]tunnelRuntimeNode, 0),
@@ -123,6 +124,8 @@ type tunnelCreateState struct {
 	Transport string
 	// Shape enables light traffic shaping (padding + pacing) on every hop.
 	Shape bool
+	// Obfs enables frame-header obfuscation (no fixed bytes on the wire).
+	Obfs bool
 	// PoolCfg is the pre-built connection pool setting (tcp, no shaping).
 	PoolCfg TunnelPoolCfg
 	// Shell is the heavy camouflage shell: "off" | "reality".
@@ -136,6 +139,7 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 		Type:      tunnelType,
 		Transport: transport,
 		Shape:     asBool(req["shape"], false),
+		Obfs:      asBool(req["obfs"], false),
 		InNodes:   make([]tunnelRuntimeNode, 0),
 		ChainHops: make([][]tunnelRuntimeNode, 0),
 		OutNodes:  make([]tunnelRuntimeNode, 0),

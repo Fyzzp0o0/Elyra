@@ -769,6 +769,29 @@ export function TunnelFormModal({
                             <SelectItem key="quic">QUIC(抗丢包)</SelectItem>
                           </Select>
 
+                          {/* 帧头混淆 - 无特征模式 */}
+                          <Select
+                            classNames={{
+                              label: "text-xs",
+                              value: "text-sm",
+                            }}
+                            description="帧头与流密钥异或,线上去除固定字节(被动识别失效,无带宽开销)"
+                            label="帧头混淆(obfs)"
+                            selectedKeys={[form.obfs ? "on" : "off"]}
+                            variant="bordered"
+                            onSelectionChange={(keys) => {
+                              const selectedKey = Array.from(keys)[0] as string;
+
+                              setForm((prev) => ({
+                                ...prev,
+                                obfs: selectedKey === "on",
+                              }));
+                            }}
+                          >
+                            <SelectItem key="off">关闭</SelectItem>
+                            <SelectItem key="on">开启</SelectItem>
+                          </Select>
+
                           {/* 流量整形 - 轻档特征弱化 */}
                           <Select
                             classNames={{

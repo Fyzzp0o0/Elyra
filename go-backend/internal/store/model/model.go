@@ -320,6 +320,8 @@ type Tunnel struct {
 	Transport string `gorm:"type:varchar(10);not null;default:'tcp'"`
 	// Shape 开启轻档特征弱化(包长填充 + 恒速整形),每跳生效。
 	Shape bool `gorm:"column:shape;not null;default:false"`
+	// Obfs 开启帧头无特征混淆(线上去除固定字节),每跳生效。
+	Obfs bool `gorm:"column:obfs;not null;default:false"`
 	// Shell 是重档特征壳:"off" 或 "reality"(VLESS+Reality 借壳)。
 	Shell string `gorm:"type:varchar(10);not null;default:'off'"`
 	// Reality 壳密钥材料(仅 shell=reality 时使用)。
@@ -993,6 +995,7 @@ type TunnelRecord struct {
 	Secret            string
 	Transport         string
 	Shape             bool
+	Obfs              bool
 	PoolCfg           string
 	Shell             string
 	RealityPrivateKey string

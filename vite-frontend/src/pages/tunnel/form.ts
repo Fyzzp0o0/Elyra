@@ -123,6 +123,7 @@ export const createTunnelFormDefaults = () => {
     ipPreference: "",
     transport: "tcp",
     shape: false,
+    obfs: false,
     // 预建池默认开启、大小 8(仅 KCP/整形时由表单自动关)
     poolCfg: { enabled: true, size: 8 },
     probeTargetHost: "",

@@ -67,7 +67,7 @@ func TestSecureChainConfigMetadata(t *testing.T) {
 	targets := []tunnelRuntimeNode{
 		{NodeID: 2, Protocol: "elyrax", Port: 10001},
 	}
-	chain, err := buildTunnelChainConfig(7, 1, targets, nodes, "", "secret-hex", "tcp", false, TunnelPoolCfg{})
+	chain, err := buildTunnelChainConfig(7, 1, targets, nodes, "", "secret-hex", "tcp", false, false, TunnelPoolCfg{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestSecureChainConfigMetadata(t *testing.T) {
 		t.Fatalf("dialer missing elyrax.route: %+v", dialer)
 	}
 
-	services := buildTunnelChainServiceConfig(7, targets[0], nodes[2], 1, "secret-hex", "tcp", false)
+	services := buildTunnelChainServiceConfig(7, targets[0], nodes[2], 1, "secret-hex", "tcp", false, false)
 	svc := services[0]
 	handlerCfg := svc["handler"].(map[string]interface{})
 	if handlerCfg["metadata"].(map[string]interface{})["elyrax.secret"] != "secret-hex" {
@@ -114,7 +114,7 @@ func TestNonCodecChainConfigOmitsMetadata(t *testing.T) {
 	targets := []tunnelRuntimeNode{
 		{NodeID: 2, Protocol: "udp", Port: 10001},
 	}
-	chain, err := buildTunnelChainConfig(7, 1, targets, nodes, "", "secret-hex", "tcp", false, TunnelPoolCfg{})
+	chain, err := buildTunnelChainConfig(7, 1, targets, nodes, "", "secret-hex", "tcp", false, false, TunnelPoolCfg{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,5 +145,44 @@ func TestElyraXMetadataKeysStable(t *testing.T) {
 	}
 	if !strings.HasPrefix(tunnelRuleID(1), "rule-") {
 		t.Fatal("rule id must use the verified rule-<id> format")
+	}
+}
+
+// TestTunnelObfsMetadata 验证 obfs 开关同时下发到拨号器与监听器
+// metadata(elyrax.obfs),且关闭时不携带。
+func TestTunnelObfsMetadata(t *testing.T) {
+	nodes := map[int64]*nodeRecord{
+		1: {ID: 1, Name: "entry", ServerIP: "10.0.0.1", ServerIPv4: "10.0.0.1", TCPListenAddr: "[::]"},
+		2: {ID: 2, Name: "exit", ServerIP: "10.0.0.2", ServerIPv4: "10.0.0.2", TCPListenAddr: "[::]"},
+	}
+	targets := []tunnelRuntimeNode{
+		{NodeID: 2, Protocol: "elyrax", Port: 10001},
+	}
+
+	// 开启:链配置(dialer)+ 服务配置(listener)都应带 elyrax.obfs
+	chain, err := buildTunnelChainConfig(8, 1, targets, nodes, "", "secret-hex", "tcp", false, true, TunnelPoolCfg{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := chain["hops"].([]map[string]interface{})[0]["nodes"].([]map[string]interface{})[0]
+	dialer := item["dialer"].(map[string]interface{})
+	if got, _ := dialer["metadata"].(map[string]interface{})["elyrax.obfs"].(bool); !got {
+		t.Fatalf("dialer metadata missing elyrax.obfs: %+v", dialer)
+	}
+	services := buildTunnelChainServiceConfig(8, targets[0], nodes[2], 1, "secret-hex", "tcp", false, true)
+	listener := services[0]["listener"].(map[string]interface{})
+	if got, _ := listener["metadata"].(map[string]interface{})["elyrax.obfs"].(bool); !got {
+		t.Fatalf("listener metadata missing elyrax.obfs: %+v", listener)
+	}
+
+	// 关闭:不带
+	chain, err = buildTunnelChainConfig(8, 1, targets, nodes, "", "secret-hex", "tcp", false, false, TunnelPoolCfg{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	item = chain["hops"].([]map[string]interface{})[0]["nodes"].([]map[string]interface{})[0]
+	dialer = item["dialer"].(map[string]interface{})
+	if _, ok := dialer["metadata"].(map[string]interface{})["elyrax.obfs"]; ok {
+		t.Fatalf("obfs 关闭时 dialer 不应携带 elyrax.obfs: %+v", dialer)
 	}
 }

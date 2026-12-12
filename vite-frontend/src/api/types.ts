@@ -34,6 +34,7 @@ export interface TunnelApiItem {
   // 历史值 adaptive/kcp 由后端归一化回落 tcp;新枚举 tcp/ws/wss/quic
   transport?: "tcp" | "ws" | "wss" | "quic" | "adaptive" | "kcp";
   shape?: boolean;
+  obfs?: boolean;
   poolCfg?: { enabled: boolean; size: number } | null;
   inNodeId?: TunnelChainNodePayload[];
   outNodeId?: TunnelChainNodePayload[];
@@ -300,6 +301,7 @@ export interface TunnelMutationPayload {
   // 历史值 adaptive/kcp 由后端归一化回落 tcp;新枚举 tcp/ws/wss/quic
   transport?: "tcp" | "ws" | "wss" | "quic" | "adaptive" | "kcp";
   shape?: boolean;
+  obfs?: boolean;
   inNodeId?: TunnelChainNodePayload[];
   outNodeId?: TunnelChainNodePayload[];
   chainNodes?: TunnelChainNodePayload[][];

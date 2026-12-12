@@ -1010,6 +1010,15 @@ func (r *Repository) UpdateTunnelShape(tx *gorm.DB, tunnelID int64, shape bool) 
 		Update("shape", shape).Error
 }
 
+// UpdateTunnelObfs sets the frame-header obfuscation flag of a tunnel.
+func (r *Repository) UpdateTunnelObfs(tx *gorm.DB, tunnelID int64, obfs bool) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	return tx.Model(&model.Tunnel{}).Where("id = ?", tunnelID).
+		Update("obfs", obfs).Error
+}
+
 // UpdateTunnelPoolCfg persists the pre-built pool setting ("" = off).
 func (r *Repository) UpdateTunnelPoolCfg(tx *gorm.DB, tunnelID int64, poolCfg string) error {
 	if r == nil || r.db == nil {

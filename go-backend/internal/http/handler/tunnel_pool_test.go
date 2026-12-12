@@ -21,7 +21,7 @@ func TestTunnelPoolDialerMetadata(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			d := buildTunnelDialerConfigWithTransport("elyrax", "deadbeef", "rule-1", tc.transport, tc.shape, tc.pool)
+			d := buildTunnelDialerConfigWithTransport("elyrax", "deadbeef", "rule-1", tc.transport, tc.shape, false, tc.pool)
 			md, _ := d["metadata"].(map[string]interface{})
 			if tc.wantPool {
 				if md["elyrax.pool"] != "on" {

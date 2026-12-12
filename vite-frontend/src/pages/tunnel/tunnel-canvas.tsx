@@ -118,6 +118,7 @@ export function TunnelCanvas({
   name,
   transport,
   shape,
+  obfs,
   onReady,
 }: {
   initial?: TunnelApiItem | null;
@@ -125,6 +126,7 @@ export function TunnelCanvas({
   name: string;
   transport: "tcp" | "ws" | "wss" | "quic";
   shape: boolean;
+  obfs: boolean;
   onReady: (save: () => Promise<boolean>, autoLayout: () => void) => void;
 }) {
   return (
@@ -133,6 +135,7 @@ export function TunnelCanvas({
         initial={initial}
         name={name}
         shape={shape}
+        obfs={obfs}
         transport={transport}
         onReady={onReady}
         onSaved={onSaved}
@@ -148,6 +151,7 @@ function FlowInner({
   name,
   transport,
   shape,
+  obfs,
   onReady,
 }: {
   initial?: TunnelApiItem | null;
@@ -155,6 +159,7 @@ function FlowInner({
   name: string;
   transport: "tcp" | "ws" | "wss" | "quic";
   shape: boolean;
+  obfs: boolean;
   onReady: (save: () => Promise<boolean>, autoLayout: () => void) => void;
 }) {
   const [nodes, setNodes, onNodesChange] = useNodesState<MachineNode>([]);
@@ -518,6 +523,7 @@ function FlowInner({
       forwardMode: "agent" as const,
       transport,
       shape,
+      obfs,
       // 池:整形强制关;其余传输保留已存值(新建默认开启 8)
       poolCfg: shape
         ? { enabled: false, size: 8 }
@@ -550,6 +556,7 @@ function FlowInner({
     name,
     transport,
     shape,
+    obfs,
     initial,
     onSaved,
   ]);
@@ -704,6 +711,7 @@ export function CanvasView() {
   const [name, setName] = useState("");
   const [transport, setTransport] = useState<"tcp" | "ws" | "wss" | "quic">("tcp");
   const [shape, setShape] = useState(false);
+  const [obfs, setObfs] = useState(false);
   const [saving, setSaving] = useState(false);
   const saveRef = useRef<() => Promise<boolean>>(async () => false);
   const autoLayoutRef = useRef<() => void>(() => {});
@@ -730,6 +738,7 @@ export function CanvasView() {
       setName("");
       setTransport("tcp");
       setShape(false);
+      setObfs(false);
     } else {
       const t = tunnels.find((x) => x.id === id);
 
@@ -741,6 +750,7 @@ export function CanvasView() {
             : "tcp",
         );
         setShape(t.shape ?? false);
+        setObfs(t.obfs ?? false);
       }
     }
     setEditorKey((k) => k + 1);
@@ -901,6 +911,7 @@ export function CanvasView() {
             initial={selected}
             name={name}
             shape={shape}
+            obfs={obfs}
             transport={transport}
             onReady={(save, autoLayout) => {
               saveRef.current = save;

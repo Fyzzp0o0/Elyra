@@ -430,6 +430,7 @@ export default function TunnelPage({
           ? (tunnel.transport as "ws" | "wss" | "quic")
           : "tcp",
       shape: tunnel.shape || false,
+      obfs: tunnel.obfs || false,
       poolCfg: tunnel.poolCfg ?? undefined,
       probeTargetHost: tunnel.probeTargetHost || "",
       probeTargetPort: tunnel.probeTargetPort || 0,

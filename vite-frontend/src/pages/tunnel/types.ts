@@ -43,6 +43,7 @@ export interface Tunnel {
   protocol?: string;
   transport?: string; // "tcp" | "ws" | "wss" | "quic"
   shape?: boolean; // 轻档特征弱化(填充+整形)
+  obfs?: boolean; // 帧头无特征混淆
   poolCfg?: { enabled: boolean; size: number } | null; // 预建连接池
   flow: number; // 1: 单向, 2: 双向
   trafficRatio: number;
@@ -80,6 +81,7 @@ export interface TunnelForm {
   ipPreference: string;
   transport: "tcp" | "ws" | "wss" | "quic"; // 传输:仅TCP / WS(wss) / QUIC
   shape: boolean; // 轻档特征弱化(填充+整形)
+  obfs: boolean; // 帧头无特征混淆
   poolCfg?: { enabled: boolean; size: number }; // 预建连接池(仅 tcp 且无整形)
   probeTargetHost?: string;
   probeTargetPort?: number;
