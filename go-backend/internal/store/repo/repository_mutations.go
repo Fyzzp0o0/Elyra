@@ -1032,9 +1032,10 @@ func (r *Repository) UpdateTunnelTransport(tx *gorm.DB, tunnelID int64, transpor
 	if r == nil || r.db == nil {
 		return errors.New("repository not initialized")
 	}
-	// 合法值:adaptive / tcp / kcp;其余一律回落 tcp。
-	// (历史白名单漏了 adaptive,导致更新被强制改回 tcp。)
-	if transport != "kcp" && transport != "adaptive" {
+	// 合法值:tcp / ws / wss / quic;历史 kcp/adaptive 与脏值一律回落 tcp。
+	switch transport {
+	case "tcp", "ws", "wss", "quic":
+	default:
 		transport = "tcp"
 	}
 	return tx.Model(&model.Tunnel{}).Where("id = ?", tunnelID).Update("transport", transport).Error

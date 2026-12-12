@@ -18,6 +18,7 @@ import {
 
 import { getSubTemplateCatalog } from "@/api";
 import { Button } from "@/shadcn-bridge/heroui/button";
+import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
 import { Input } from "@/shadcn-bridge/heroui/input";
 
 const MAIN = "节点选择";
@@ -58,8 +59,6 @@ function GroupNameInput({
     />
   );
 }
-const selectClass =
-  "h-9 min-w-0 rounded-lg border border-divider bg-background px-2 text-sm";
 const PRESETS = [
   ["minimal", "极简规则"],
   ["balanced", "均衡规则（推荐）"],
@@ -197,13 +196,15 @@ export function TemplateBuilder({
     "DIRECT",
     "REJECT",
   ];
+  const targetLabel = (t: string) =>
+    t === "DIRECT" ? "直连" : t === "REJECT" ? "拦截" : t;
   const targetOptions = (reject = true) =>
     targets
       .filter((t) => reject || t !== "REJECT")
       .map((t, i) => (
-        <option key={`${i}-${t}`} value={t}>
-          {t === "DIRECT" ? "直连" : t === "REJECT" ? "拦截" : t}
-        </option>
+        <SelectItem key={`${i}-${t}`} textValue={targetLabel(t)}>
+          {targetLabel(t)}
+        </SelectItem>
       ));
   const updateRules = (rules: SubTemplateBuilder["rules"]) =>
     onChange({ ...value, preset: "custom", rules });
@@ -366,21 +367,24 @@ export function TemplateBuilder({
         <label className="text-sm font-medium" htmlFor="template-rule-preset">
           规则选择
         </label>
-        <select
-          className={`${selectClass} w-full`}
-          disabled={!catalog.length}
-          id="template-rule-preset"
-          value={value.preset}
-          onChange={(e) =>
-            preset(e.target.value as SubTemplateBuilder["preset"])
-          }
+        <Select
+          aria-label="规则选择"
+          isDisabled={!catalog.length}
+          selectedKeys={[value.preset]}
+          variant="bordered"
+          onSelectionChange={(keys) => {
+            const next = Array.from(keys)[0];
+            if (next != null) {
+              preset(next as SubTemplateBuilder["preset"]);
+            }
+          }}
         >
           {PRESETS.map(([key, label]) => (
-            <option key={key} value={key}>
+            <SelectItem key={key} textValue={label}>
               {label}
-            </option>
+            </SelectItem>
           ))}
-        </select>
+        </Select>
         <p className="text-xs text-default-500">
           选择预设后仍可手动调整；自定义规则会保留。
         </p>
@@ -481,20 +485,26 @@ export function TemplateBuilder({
                   ? (catalog.find((c) => c.key === r.value)?.name ?? r.value)
                   : `${RULE_TYPES.find(([k]) => k === r.type)?.[1]} · ${r.value}`}
               </span>
-              <select
+              <Select
                 aria-label={`第 ${i + 1} 条规则去向`}
-                className={`${selectClass} max-w-36`}
-                value={r.target}
-                onChange={(e) =>
+                className="max-w-36"
+                selectedKeys={[r.target]}
+                size="sm"
+                variant="bordered"
+                onSelectionChange={(keys) => {
+                  const next = Array.from(keys)[0];
+                  if (next == null) {
+                    return;
+                  }
                   updateRules(
                     value.rules.map((x, j) =>
-                      j === i ? { ...x, target: e.target.value } : x,
+                      j === i ? { ...x, target: String(next) } : x,
                     ),
-                  )
-                }
+                  );
+                }}
               >
                 {targetOptions()}
-              </select>
+              </Select>
               <button
                 aria-label={`上移第 ${i + 1} 条规则`}
                 className="p-1 text-default-500 disabled:opacity-25"
@@ -538,31 +548,42 @@ export function TemplateBuilder({
           添加自定义规则
         </summary>
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <select
+          <Select
             aria-label="自定义规则类型"
-            className={selectClass}
-            value={custom.type}
-            onChange={(e) =>
+            selectedKeys={[custom.type]}
+            variant="bordered"
+            onSelectionChange={(keys) => {
+              const next = Array.from(keys)[0];
+              if (next == null) {
+                return;
+              }
               setCustom({
                 ...custom,
-                type: e.target.value as typeof custom.type,
-              })
-            }
+                type: next as typeof custom.type,
+              });
+            }}
           >
             {RULE_TYPES.map(([key, label]) => (
-              <option key={key} value={key}>
+              <SelectItem key={key} textValue={label}>
                 {label}
-              </option>
+              </SelectItem>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
             aria-label="自定义规则去向"
-            className={selectClass}
-            value={targets.includes(custom.target) ? custom.target : MAIN}
-            onChange={(e) => setCustom({ ...custom, target: e.target.value })}
+            selectedKeys={[
+              targets.includes(custom.target) ? custom.target : MAIN,
+            ]}
+            variant="bordered"
+            onSelectionChange={(keys) => {
+              const next = Array.from(keys)[0];
+              if (next != null) {
+                setCustom({ ...custom, target: String(next) });
+              }
+            }}
           >
             {targetOptions()}
-          </select>
+          </Select>
           <Input
             aria-label="自定义规则内容"
             className="sm:col-span-2"
@@ -642,17 +663,26 @@ export function TemplateBuilder({
                   ]}
                   onCommit={(name) => editGroup(i, { name })}
                 />
-                <select
+                <Select
                   aria-label={`策略组 ${i + 1} 类型`}
-                  className={selectClass}
-                  value={g.type}
-                  onChange={(e) =>
-                    editGroup(i, { type: e.target.value as typeof g.type })
-                  }
+                  selectedKeys={[g.type]}
+                  size="sm"
+                  variant="bordered"
+                  onSelectionChange={(keys) => {
+                    const next = Array.from(keys)[0];
+                    if (next == null) {
+                      return;
+                    }
+                    editGroup(i, { type: next as typeof g.type });
+                  }}
                 >
-                  <option value="url-test">自动测速</option>
-                  <option value="select">手动选择</option>
-                </select>
+                  <SelectItem key="url-test" textValue="自动测速">
+                    自动测速
+                  </SelectItem>
+                  <SelectItem key="select" textValue="手动选择">
+                    手动选择
+                  </SelectItem>
+                </Select>
                 <button
                   aria-label={`删除策略组 ${i + 1}`}
                   className="p-1 text-danger"
@@ -714,20 +744,29 @@ export function TemplateBuilder({
             "关闭独立策略组时，只有节点选择和节点分组是策略组。"}
         </p>
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <select
+          <Select
             aria-label="图标库"
-            className={`${selectClass} min-w-40 flex-1`}
-            disabled={!libraries.length}
-            value={activeLibrary}
-            onChange={(e) => setLibrary(e.target.value)}
+            className="min-w-40 flex-1"
+            isDisabled={!libraries.length}
+            selectedKeys={activeLibrary ? [activeLibrary] : []}
+            variant="bordered"
+            onSelectionChange={(keys) => {
+              const next = Array.from(keys)[0];
+              if (next != null) {
+                setLibrary(String(next));
+              }
+            }}
           >
             {libraries.map((l) => (
-              <option key={l.url} value={l.url}>
+              <SelectItem
+                key={l.url}
+                textValue={`${l.name}${l.builtin ? "（内置）" : ""}`}
+              >
                 {l.name}
                 {l.builtin ? "（内置）" : ""}
-              </option>
+              </SelectItem>
             ))}
-          </select>
+          </Select>
           <Button
             isDisabled={!activeLibrary}
             isLoading={applying}
@@ -793,14 +832,21 @@ export function TemplateBuilder({
         <label className="text-sm font-medium" htmlFor="template-rule-final">
           未匹配流量（兜底）
         </label>
-        <select
-          className={`${selectClass} max-w-52`}
-          id="template-rule-final"
-          value={value.final}
-          onChange={(e) => onChange({ ...value, final: e.target.value })}
+        <Select
+          aria-label="未匹配流量（兜底）"
+          className="max-w-52"
+          selectedKeys={[value.final]}
+          size="sm"
+          variant="bordered"
+          onSelectionChange={(keys) => {
+            const next = Array.from(keys)[0];
+            if (next != null) {
+              onChange({ ...value, final: String(next) });
+            }
+          }}
         >
           {targetOptions(false)}
-        </select>
+        </Select>
       </div>
       <p className="text-xs text-default-500">
         规则集由客户端按天更新，面板无需增加后台服务。生成后可在下方预览配置。

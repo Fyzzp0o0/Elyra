@@ -41,7 +41,7 @@ export interface Tunnel {
   inIp: string;
   outIp?: string;
   protocol?: string;
-  transport?: string; // "tcp" | "kcp"
+  transport?: string; // "tcp" | "ws" | "wss" | "quic"
   shape?: boolean; // 轻档特征弱化(填充+整形)
   poolCfg?: { enabled: boolean; size: number } | null; // 预建连接池
   flow: number; // 1: 单向, 2: 双向
@@ -78,7 +78,7 @@ export interface TunnelForm {
   trafficRatio: number;
   inIp: string; // 入口IP
   ipPreference: string;
-  transport: "tcp" | "kcp"; // 传输:仅TCP / 仅KCP
+  transport: "tcp" | "ws" | "wss" | "quic"; // 传输:仅TCP / WS(wss) / QUIC
   shape: boolean; // 轻档特征弱化(填充+整形)
   poolCfg?: { enabled: boolean; size: number }; // 预建连接池(仅 tcp 且无整形)
   probeTargetHost?: string;

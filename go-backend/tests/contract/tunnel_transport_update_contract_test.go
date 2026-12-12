@@ -76,9 +76,18 @@ func TestTunnelTransportSwitchContract(t *testing.T) {
 		t.Fatalf("pool_cfg under tcp = %q, want enabled size 8", got)
 	}
 
+	// kcp 已移除:归一化回落 tcp(防御分支)
 	update("kcp")
-	if got := mustQueryString(t, repo, `SELECT transport FROM tunnel WHERE id=?`, id); got != "kcp" {
-		t.Fatalf("after kcp update transport=%q, want kcp", got)
+	if got := mustQueryString(t, repo, `SELECT transport FROM tunnel WHERE id=?`, id); got != "tcp" {
+		t.Fatalf("after kcp update transport=%q, want tcp", got)
+	}
+
+	// 新枚举原样落库
+	for _, tr := range []string{"ws", "wss", "quic"} {
+		update(tr)
+		if got := mustQueryString(t, repo, `SELECT transport FROM tunnel WHERE id=?`, id); got != tr {
+			t.Fatalf("after %s update transport=%q, want %s", tr, got, tr)
+		}
 	}
 
 	// 再切回 adaptive(回落 tcp)

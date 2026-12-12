@@ -572,13 +572,16 @@ func buildTunnelDialerConfigWithTransportAndAddr(protocol, secret, ruleID, trans
 			secretKey: secret,
 			routeKey:  ruleID,
 		}
-		if transport == "kcp" {
-			md["kcp"] = true
+		if transport == "quic" {
+			md["quic"] = true
+		}
+		if transport == "ws" || transport == "wss" {
+			md["ws"] = transport // "ws" 或 "wss"(wss = ws + TLS 外壳)
 		}
 		if shape {
 			md["elyrax.shape"] = true
 		}
-		if poolCfg.Enabled && transport == "tcp" && !shape {
+		if poolCfg.Enabled && (transport == "tcp" || transport == "ws" || transport == "wss" || transport == "quic") && !shape {
 			md["elyrax.pool"] = "on"
 			md["elyrax.pool.size"] = poolCfg.Size
 			if strings.TrimSpace(addr) != "" {
@@ -599,8 +602,11 @@ func buildTunnelListenerConfig(protocol, secret, ruleID, transport string, shape
 			secretKey: secret,
 			routeKey:  ruleID,
 		}
-		if transport == "kcp" {
-			md["kcp"] = true
+		if transport == "quic" {
+			md["quic"] = true
+		}
+		if transport == "ws" || transport == "wss" {
+			md["ws"] = transport // "ws" 或 "wss"(wss = ws + TLS 外壳)
 		}
 		if shape {
 			md["elyrax.shape"] = true

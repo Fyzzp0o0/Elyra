@@ -12,6 +12,7 @@ import {
 } from "@/api";
 import { Field, SubHeading } from "@/pages/config/section";
 import { Button } from "@/shadcn-bridge/heroui/button";
+import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
 import { Input } from "@/shadcn-bridge/heroui/input";
 import {
   Modal,
@@ -28,9 +29,6 @@ const INTERVALS: Array<[number, string]> = [
   [24, "每天"],
   [168, "每周"],
 ];
-
-const SELECT_CLASS =
-  "select-chevron h-10 w-full rounded-md border border-divider bg-background pl-3 text-sm";
 
 function formatTime(ms: number): string {
   return new Date(ms).toLocaleString("zh-CN", {
@@ -214,18 +212,23 @@ export function GistBackup({ hideHeading = false }: { hideHeading?: boolean }) {
       </Field>
 
       <Field label="自动上传">
-        <select
+        <Select
           aria-label="自动上传"
-          className={SELECT_CLASS}
-          value={intervalHours}
-          onChange={(e) => setIntervalHours(Number(e.target.value))}
+          selectedKeys={[String(intervalHours)]}
+          variant="bordered"
+          onSelectionChange={(keys) => {
+            const next = Array.from(keys)[0];
+            if (next != null) {
+              setIntervalHours(Number(next));
+            }
+          }}
         >
           {INTERVALS.map(([h, label]) => (
-            <option key={h} value={h}>
+            <SelectItem key={String(h)} textValue={label}>
               {label}
-            </option>
+            </SelectItem>
           ))}
-        </select>
+        </Select>
       </Field>
 
       <div className="flex flex-wrap gap-2">
@@ -323,21 +326,30 @@ function GistRestoreModal({
         <ModalHeader>从 Gist 恢复</ModalHeader>
         <ModalBody className="space-y-4">
           <Field label="版本">
-            <select
+            <Select
               aria-label="版本"
-              className={SELECT_CLASS}
-              disabled={!versions}
-              value={version}
-              onChange={(e) => setVersion(e.target.value)}
+              isDisabled={!versions}
+              selectedKeys={version ? [version] : []}
+              variant="bordered"
+              onSelectionChange={(keys) => {
+                const next = Array.from(keys)[0];
+                if (next != null) {
+                  setVersion(String(next));
+                }
+              }}
             >
-              {!versions && <option>正在加载...</option>}
+              {!versions && (
+                <SelectItem key="loading" textValue="正在加载...">
+                  正在加载...
+                </SelectItem>
+              )}
               {versions?.map((v, i) => (
-                <option key={v.version} value={v.version}>
+                <SelectItem key={v.version} textValue={formatTime(v.committedAt)}>
                   {formatTime(v.committedAt)}
                   {i === 0 ? "（最新）" : ""}
-                </option>
+                </SelectItem>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field
             help={

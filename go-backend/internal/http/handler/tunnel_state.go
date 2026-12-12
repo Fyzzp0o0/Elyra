@@ -24,10 +24,7 @@ func (h *Handler) reconstructTunnelState(tunnelID int64) (*tunnelCreateState, er
 
 	ipPreference := h.repo.GetTunnelIPPreference(tunnelID)
 
-	transport := strings.ToLower(strings.TrimSpace(tunnel.Transport))
-	if transport != "kcp" {
-		transport = "tcp"
-	}
+	transport := normalizeTunnelTransport(tunnel.Transport)
 	state := &tunnelCreateState{
 		TunnelID:     tunnelID,
 		Type:         tunnel.Type,
@@ -134,10 +131,7 @@ type tunnelCreateState struct {
 }
 
 func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface{}, tunnelType int, excludeTunnelID int64) (*tunnelCreateState, error) {
-	transport := strings.ToLower(strings.TrimSpace(asString(req["transport"])))
-	if transport != "kcp" {
-		transport = "tcp"
-	}
+	transport := normalizeTunnelTransport(asString(req["transport"]))
 	state := &tunnelCreateState{
 		Type:      tunnelType,
 		Transport: transport,
@@ -625,9 +619,21 @@ func requestPoolCfg(req map[string]interface{}, transport string, shape bool) Tu
 	if cfg.Size > poolMaxSize {
 		cfg.Size = poolMaxSize
 	}
-	// 池仅适配仅 TCP;仅 KCP 与整形禁用。
-	if transport != "tcp" || shape {
+	// 池适配 tcp/ws/quic 三种传输;整形禁用。
+	if (transport != "tcp" && transport != "ws" && transport != "wss" && transport != "quic") || shape {
 		cfg.Enabled = false
 	}
 	return cfg
+}
+
+// normalizeTunnelTransport 把任意传输值归一化为合法枚举:
+// quic / ws / wss,其余(含历史 kcp、自适应残留、脏值)一律回落 tcp。
+func normalizeTunnelTransport(transport string) string {
+	v := strings.ToLower(strings.TrimSpace(transport))
+	switch v {
+	case "quic", "ws", "wss":
+		return v
+	default:
+		return "tcp"
+	}
 }

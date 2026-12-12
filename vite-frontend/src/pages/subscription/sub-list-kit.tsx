@@ -34,6 +34,7 @@ import { Button } from "@/shadcn-bridge/heroui/button";
 import { Checkbox } from "@/shadcn-bridge/heroui/checkbox";
 import { Chip } from "@/shadcn-bridge/heroui/chip";
 import { Switch } from "@/shadcn-bridge/heroui/switch";
+import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
 import { formatTraffic } from "@/utils/traffic";
 
 export type SubViewMode = "grouped" | "flat";
@@ -427,33 +428,59 @@ export function SubFilterBar({
         {/* Right controls: node group select, sort select, batch toggle */}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {groups.length > 0 && (
-            <select
+            <Select
               aria-label={t("按节点组筛选")}
-              className="h-7 max-w-[11rem] rounded-md border border-divider bg-background px-2 text-xs text-foreground outline-none focus:border-ring"
-              value={groupFilter}
-              onChange={(e) => onGroupFilter(Number(e.target.value))}
+              className="max-w-[11rem]"
+              selectedKeys={[String(groupFilter)]}
+              size="sm"
+              variant="bordered"
+              onSelectionChange={(keys) => {
+                const next = Array.from(keys)[0];
+                onGroupFilter(next == null ? 0 : Number(next));
+              }}
             >
-              <option value={0}>{t("全部节点组")}</option>
+              <SelectItem key="0" textValue={t("全部节点组")}>
+                {t("全部节点组")}
+              </SelectItem>
               {groups.map((g) => (
-                <option key={g.id} value={g.id}>
+                <SelectItem
+                  key={String(g.id)}
+                  textValue={`${g.name} (${g.subscriptions.length})`}
+                >
                   {g.name} ({g.subscriptions.length})
-                </option>
+                </SelectItem>
               ))}
-            </select>
+            </Select>
           )}
 
-          <select
+          <Select
             aria-label={t("排序方式")}
-            className="h-7 rounded-md border border-divider bg-background px-2 text-xs text-foreground outline-none focus:border-ring"
-            value={sortBy}
-            onChange={(e) => onSortBy(e.target.value as SubSortBy)}
+            selectedKeys={[sortBy]}
+            size="sm"
+            variant="bordered"
+            onSelectionChange={(keys) => {
+              const next = Array.from(keys)[0];
+              if (next != null) {
+                onSortBy(next as SubSortBy);
+              }
+            }}
           >
-            <option value="custom">{t("自定义顺序")}</option>
-            <option value="expiry">{t("到期最近")}</option>
-            <option value="traffic">{t("已用流量")}</option>
-            <option value="ratio">{t("流量占比")}</option>
-            <option value="name">{t("名称排序")}</option>
-          </select>
+            <SelectItem key="custom" textValue={t("自定义顺序")}>
+              {t("自定义顺序")}
+            </SelectItem>
+            <SelectItem key="expiry" textValue={t("到期最近")}>
+              {t("到期最近")}
+            </SelectItem>
+            <SelectItem key="traffic" textValue={t("已用流量")}>
+              {t("已用流量")}
+            </SelectItem>
+            <SelectItem key="ratio" textValue={t("流量占比")}>
+              {t("流量占比")}
+            </SelectItem>
+            <SelectItem key="name" textValue={t("名称排序")}>
+              {t("名称排序")}
+            </SelectItem>
+          </Select>
 
           <button
             aria-pressed={batchMode}

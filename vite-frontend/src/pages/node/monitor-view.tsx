@@ -406,6 +406,7 @@ const NodeMetricsChartCard = React.memo(function NodeMetricsChartCard({
         <div className="flex items-center gap-2">
           <Select
             className="w-28"
+            variant="bordered"
             selectedKeys={[String(rangeMs)]}
             onSelectionChange={(keys) => {
               const v = Number(Array.from(keys)[0]);
@@ -1827,6 +1828,7 @@ export function MonitorView({
               <div className="flex shrink-0 items-center gap-2">
                 <Select
                   className="w-28"
+                  variant="bordered"
                   selectedKeys={[String(resultsLimit)]}
                   onSelectionChange={(keys) => {
                     const v = Number(Array.from(keys)[0]);

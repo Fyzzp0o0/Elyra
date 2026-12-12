@@ -300,6 +300,7 @@ export function BatchChangeTunnelModal({
               <Select
                 label="目标隧道"
                 placeholder="请选择目标隧道"
+                variant="bordered"
                 selectedKeys={
                   batchTargetTunnelId ? [String(batchTargetTunnelId)] : []
                 }

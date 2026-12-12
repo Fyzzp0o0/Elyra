@@ -123,7 +123,7 @@ export function TunnelCanvas({
   initial?: TunnelApiItem | null;
   onSaved: () => void;
   name: string;
-  transport: "tcp" | "kcp";
+  transport: "tcp" | "ws" | "wss" | "quic";
   shape: boolean;
   onReady: (save: () => Promise<boolean>, autoLayout: () => void) => void;
 }) {
@@ -153,7 +153,7 @@ function FlowInner({
   initial?: TunnelApiItem | null;
   onSaved: () => void;
   name: string;
-  transport: "tcp" | "kcp";
+  transport: "tcp" | "ws" | "wss" | "quic";
   shape: boolean;
   onReady: (save: () => Promise<boolean>, autoLayout: () => void) => void;
 }) {
@@ -518,11 +518,10 @@ function FlowInner({
       forwardMode: "agent" as const,
       transport,
       shape,
-      // 池:仅 KCP/整形强制关;否则保留已存值(新建默认开启 8)
-      poolCfg:
-        transport === "kcp" || shape
-          ? { enabled: false, size: 8 }
-          : (initial?.poolCfg ?? { enabled: true, size: 8 }),
+      // 池:整形强制关;其余传输保留已存值(新建默认开启 8)
+      poolCfg: shape
+        ? { enabled: false, size: 8 }
+        : (initial?.poolCfg ?? { enabled: true, size: 8 }),
       inNodeId: [payloadNode(num(entry.id))],
       outNodeId: structure.exits.map((n) => payloadNode(num(n.id))),
       chainNodes,
@@ -703,7 +702,7 @@ export function CanvasView() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const [name, setName] = useState("");
-  const [transport, setTransport] = useState<"tcp" | "kcp">("tcp");
+  const [transport, setTransport] = useState<"tcp" | "ws" | "wss" | "quic">("tcp");
   const [shape, setShape] = useState(false);
   const [saving, setSaving] = useState(false);
   const saveRef = useRef<() => Promise<boolean>>(async () => false);
@@ -736,7 +735,11 @@ export function CanvasView() {
 
       if (t) {
         setName(t.name ?? "");
-        setTransport(t.transport === "kcp" ? "kcp" : "tcp");
+        setTransport(
+          t.transport === "ws" || t.transport === "wss" || t.transport === "quic"
+            ? (t.transport as "ws" | "wss" | "quic")
+            : "tcp",
+        );
         setShape(t.shape ?? false);
       }
     }
@@ -856,11 +859,15 @@ export function CanvasView() {
                 const list = Array.from(keys);
 
                 if (list.length === 0) return;
-                setTransport(String(list[list.length - 1]) as "tcp" | "kcp");
+                setTransport(
+                  String(list[list.length - 1]) as "tcp" | "ws" | "wss" | "quic",
+                );
               }}
             >
               <SelectItem key="tcp">仅 TCP(推荐)</SelectItem>
-              <SelectItem key="kcp">仅 KCP</SelectItem>
+              <SelectItem key="ws">WS 伪装</SelectItem>
+              <SelectItem key="wss">WSS 伪装(TLS)</SelectItem>
+              <SelectItem key="quic">QUIC(抗丢包)</SelectItem>
             </Select>
           </div>
           <div className="w-40">

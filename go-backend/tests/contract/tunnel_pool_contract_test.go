@@ -58,20 +58,26 @@ func TestTunnelPoolCfgContract(t *testing.T) {
 	oversized := `,"poolCfg":{"enabled":true,"size":64}`
 
 	idTcp := createTunnel("pool-tcp", "tcp", false, enabled)
-	idKcp := createTunnel("pool-kcp", "kcp", false, enabled)
+	idKcp := createTunnel("pool-kcp", "kcp", false, enabled) // kcp 已移除 → 回落 tcp,池保留
 	idShape := createTunnel("pool-shape", "tcp", true, enabled)
 	idBig := createTunnel("pool-big", "tcp", false, oversized)
 	idAdaptive := createTunnel("pool-adaptive", "adaptive", false, enabled)
+	idWS := createTunnel("pool-ws", "ws", false, enabled)
+	idWSS := createTunnel("pool-wss", "wss", false, enabled)
+	idQUIC := createTunnel("pool-quic", "quic", false, enabled)
 
 	cases := []struct {
 		id      int64
 		wantCfg string // 数据库 pool_cfg 原文;"" = off
 	}{
 		{idTcp, `{"enabled":true,"size":8}`},
-		{idKcp, ""},
+		{idKcp, `{"enabled":true,"size":8}`},
 		{idShape, ""},
 		{idBig, `{"enabled":true,"size":16}`},
 		{idAdaptive, `{"enabled":true,"size":8}`},
+		{idWS, `{"enabled":true,"size":8}`},
+		{idWSS, `{"enabled":true,"size":8}`},
+		{idQUIC, `{"enabled":true,"size":8}`},
 	}
 	for _, tc := range cases {
 		got := mustQueryString(t, repo, `SELECT pool_cfg FROM tunnel WHERE id = ?`, tc.id)
@@ -99,8 +105,9 @@ func TestTunnelPoolCfgContract(t *testing.T) {
 	if pc, ok := found["pool-tcp"]["poolCfg"].(map[string]interface{}); !ok || pc["enabled"] != true || int(pc["size"].(float64)) != 8 {
 		t.Fatalf("list pool-tcp poolCfg = %v", found["pool-tcp"]["poolCfg"])
 	}
-	if _, ok := found["pool-kcp"]["poolCfg"].(map[string]interface{}); ok {
-		t.Fatalf("kcp tunnel must not expose poolCfg: %v", found["pool-kcp"]["poolCfg"])
+	// kcp 已移除并回落 tcp:池照常暴露
+	if pc, ok := found["pool-kcp"]["poolCfg"].(map[string]interface{}); !ok || pc["enabled"] != true {
+		t.Fatalf("kcp(tcp-fallback) tunnel must expose poolCfg: %v", found["pool-kcp"]["poolCfg"])
 	}
 
 	// 更新持久化:transport 改 tcp + 开池,必须写入数据库并在列表回显

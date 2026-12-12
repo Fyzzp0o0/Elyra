@@ -28,6 +28,7 @@ import {
 } from "@/pages/subscription/template-builder";
 import { Segmented } from "@/pages/subscription/controls";
 import { Button } from "@/shadcn-bridge/heroui/button";
+import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
 import { Input, Textarea } from "@/shadcn-bridge/heroui/input";
 import {
   Modal,
@@ -631,22 +632,26 @@ function Editor({
         <div className="space-y-2 rounded-xl bg-default-50 p-3 dark:bg-default-100/40">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-default-500">用订阅预演：</span>
-            <select
+            <Select
               aria-label="用哪个订阅预演"
-              className="h-8 rounded-lg border border-divider bg-background px-2 text-xs"
-              value={sampleId}
-              onChange={(e) => {
-                setSampleId(Number(e.target.value));
+              selectedKeys={[String(sampleId)]}
+              size="sm"
+              variant="bordered"
+              onSelectionChange={(keys) => {
+                const next = Array.from(keys)[0];
+                setSampleId(next == null ? 0 : Number(next));
                 set({});
               }}
             >
-              <option value={0}>全部节点</option>
+              <SelectItem key="0" textValue="全部节点">
+                全部节点
+              </SelectItem>
               {subscriptions.map((s) => (
-                <option key={s.id} value={s.id}>
+                <SelectItem key={String(s.id)} textValue={s.name}>
                   {s.name}
-                </option>
+                </SelectItem>
               ))}
-            </select>
+            </Select>
             <Button
               className="ml-auto"
               isDisabled={

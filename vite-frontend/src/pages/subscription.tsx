@@ -47,6 +47,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
+import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
 import { useVisiblePolling } from "@/hooks/use-visible-polling";
 import {
   batchSubscriptions,
@@ -718,19 +719,25 @@ function Editor({
                   <label className="text-sm" htmlFor="sub-reset-day">
                     每月重置
                   </label>
-                  <select
-                    className="h-10 rounded-lg border border-divider bg-background px-2 text-sm"
-                    id="sub-reset-day"
-                    value={draft.resetDay}
-                    onChange={(e) => set({ resetDay: Number(e.target.value) })}
+                  <Select
+                    aria-label="每月重置"
+                    selectedKeys={[String(draft.resetDay)]}
+                    size="md"
+                    variant="bordered"
+                    onSelectionChange={(keys) => {
+                      const next = Array.from(keys)[0];
+                      set({ resetDay: next == null ? 0 : Number(next) });
+                    }}
                   >
-                    <option value={0}>不重置</option>
+                    <SelectItem key="0" textValue="不重置">
+                      不重置
+                    </SelectItem>
                     {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
-                      <option key={d} value={d}>
+                      <SelectItem key={String(d)} textValue={`每月 ${d} 号`}>
                         每月 {d} 号
-                      </option>
+                      </SelectItem>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <p className="text-xs text-default-500">
                   上传 +
@@ -1130,26 +1137,40 @@ function Editor({
                         <label className="text-sm" htmlFor={`sub-tpl-${kind}`}>
                           {label}
                         </label>
-                        <select
-                          className="block h-9 w-full rounded-lg border border-divider bg-background px-2 text-sm disabled:opacity-50"
-                          disabled={options.length === 0}
-                          id={`sub-tpl-${kind}`}
-                          value={picked[kind] ?? 0}
-                          onChange={(e) =>
-                            setTemplate(kind, Number(e.target.value))
-                          }
+                        <Select
+                          aria-label={label}
+                          isDisabled={options.length === 0}
+                          selectedKeys={[
+                            String(picked[kind] ?? 0),
+                          ]}
+                          size="sm"
+                          variant="bordered"
+                          onSelectionChange={(keys) => {
+                            const next = Array.from(keys)[0];
+                            setTemplate(kind, next == null ? 0 : Number(next));
+                          }}
                         >
-                          <option value={0}>
+                          <SelectItem
+                            key="0"
+                            textValue={
+                              options.length === 0
+                                ? "没有这种格式的模板"
+                                : "不使用模板（内置规则）"
+                            }
+                          >
                             {options.length === 0
                               ? "没有这种格式的模板"
                               : "不使用模板（内置规则）"}
-                          </option>
+                          </SelectItem>
                           {options.map((t) => (
-                            <option key={t.id} value={t.id}>
+                            <SelectItem
+                              key={String(t.id)}
+                              textValue={t.name}
+                            >
                               {t.name}
-                            </option>
+                            </SelectItem>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                     );
                   })}

@@ -65,8 +65,8 @@ export function TunnelFormModal({
   updateChainProtocol: _updateChainProtocol,
   updateChainStrategy,
 }: TunnelFormModalProps) {
-  // 预建池仅适配仅 TCP;仅 KCP 或开整形时禁用
-  const poolDisabled = form.transport !== "tcp" || form.shape;
+  // 预建池适配 tcp/ws/wss/quic;开整形时禁用
+  const poolDisabled = form.shape;
 
   return (
     <Modal
@@ -756,22 +756,17 @@ export function TunnelFormModal({
                                 ...prev,
                                 transport:
                                   selectedKey as TunnelForm["transport"],
-                                // 池仅 tcp 有效:切到 kcp 时关闭,切回 tcp 恢复默认开启
-                                poolCfg:
-                                  selectedKey === "kcp"
-                                    ? {
-                                        enabled: false,
-                                        size: prev.poolCfg?.size ?? 8,
-                                      }
-                                    : {
-                                        enabled: true,
-                                        size: prev.poolCfg?.size ?? 8,
-                                      },
+                                poolCfg: {
+                                  enabled: true,
+                                  size: prev.poolCfg?.size ?? 8,
+                                },
                               }));
                             }}
                           >
                             <SelectItem key="tcp">仅 TCP(推荐)</SelectItem>
-                            <SelectItem key="kcp">仅 KCP</SelectItem>
+                            <SelectItem key="ws">WS 伪装</SelectItem>
+                            <SelectItem key="wss">WSS 伪装(TLS)</SelectItem>
+                            <SelectItem key="quic">QUIC(抗丢包)</SelectItem>
                           </Select>
 
                           {/* 流量整形 - 轻档特征弱化 */}
@@ -814,7 +809,7 @@ export function TunnelFormModal({
                               label: "text-xs",
                               value: "text-sm",
                             }}
-                            description="提前在链路各跳预建已握手的连接，新连接首包免逐跳握手（仅 KCP 或开启流量整形时不可用）"
+                            description="提前在链路各跳预建已握手的连接，新连接首包免逐跳握手（开启流量整形时不可用）"
                             isDisabled={poolDisabled}
                             label="预建连接池"
                             selectedKeys={[

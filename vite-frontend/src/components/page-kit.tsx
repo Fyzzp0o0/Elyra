@@ -1,11 +1,12 @@
 import type * as React from "react";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { ChevronDown, MoreHorizontal, Search, X } from "lucide-react";
+import { MoreHorizontal, Search, X } from "lucide-react";
 
 import { AnimatedPage } from "@/components/animated-page";
 import { useI18n } from "@/i18n";
 import { Button } from "@/shadcn-bridge/heroui/button";
+import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
 import { Checkbox } from "@/shadcn-bridge/heroui/checkbox";
 import {
   Dropdown,
@@ -615,7 +616,7 @@ export function ViewModeSwitch<T extends string>({
   );
 }
 
-/** Native compact select styled to match PageToolbar controls. */
+/** 紧凑选择框,统一为 HeroUI Select 样式(bordered)。 */
 export function ToolbarSelect({
   value,
   options,
@@ -630,20 +631,25 @@ export function ToolbarSelect({
   className?: string;
 }) {
   return (
-    <div className={`relative shrink-0 ${className}`}>
-      <select
+    <div className={`shrink-0 ${className}`}>
+      <Select
         aria-label={ariaLabel}
-        className="h-8 w-full appearance-none truncate rounded-md border border-transparent bg-transparent pl-2.5 pr-7 text-xs text-default-600 outline-none transition-colors hover:bg-default-100 hover:text-foreground focus:border-divider"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        selectedKeys={value ? [value] : []}
+        size="sm"
+        variant="bordered"
+        onSelectionChange={(keys) => {
+          const next = Array.from(keys)[0];
+          if (next != null) {
+            onChange(String(next));
+          }
+        }}
       >
         {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
+          <SelectItem key={opt.value} textValue={opt.label}>
             {opt.label}
-          </option>
+          </SelectItem>
         ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-default-400" />
+      </Select>
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
   saveSubIconLibrary,
 } from "@/api";
 import { Button } from "@/shadcn-bridge/heroui/button";
+import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
 import {
   Modal,
   ModalBody,
@@ -254,19 +255,28 @@ export function IconPicker({
         </ModalHeader>
         <div className="flex shrink-0 flex-col gap-2">
           <div className="flex items-center gap-2">
-            <select
+            <Select
               aria-label="图标库"
-              className={`${selectClass} flex-1`}
-              value={library}
-              onChange={(e) => onLibrary(e.target.value)}
+              className="flex-1"
+              selectedKeys={library ? [library] : []}
+              variant="bordered"
+              onSelectionChange={(keys) => {
+                const next = Array.from(keys)[0];
+                if (next != null) {
+                  onLibrary(String(next));
+                }
+              }}
             >
               {libraries.map((l) => (
-                <option key={l.url} value={l.url}>
+                <SelectItem
+                  key={l.url}
+                  textValue={`${l.name}${l.builtin ? "（内置）" : ""}`}
+                >
                   {l.name}
                   {l.builtin ? "（内置）" : ""}
-                </option>
+                </SelectItem>
               ))}
-            </select>
+            </Select>
             {current && !current.builtin && (
               <button
                 aria-label="删除这个图标库"

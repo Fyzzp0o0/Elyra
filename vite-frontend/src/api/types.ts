@@ -31,7 +31,8 @@ export interface TunnelApiItem {
   ipPreference?: string;
   probeTargetHost?: string;
   probeTargetPort?: number;
-  transport?: "adaptive" | "tcp" | "kcp";
+  // 历史值 adaptive/kcp 由后端归一化回落 tcp;新枚举 tcp/ws/wss/quic
+  transport?: "tcp" | "ws" | "wss" | "quic" | "adaptive" | "kcp";
   shape?: boolean;
   poolCfg?: { enabled: boolean; size: number } | null;
   inNodeId?: TunnelChainNodePayload[];
@@ -296,7 +297,8 @@ export interface TunnelMutationPayload {
   ipPreference?: string;
   probeTargetHost?: string;
   probeTargetPort?: number;
-  transport?: "adaptive" | "tcp" | "kcp";
+  // 历史值 adaptive/kcp 由后端归一化回落 tcp;新枚举 tcp/ws/wss/quic
+  transport?: "tcp" | "ws" | "wss" | "quic" | "adaptive" | "kcp";
   shape?: boolean;
   inNodeId?: TunnelChainNodePayload[];
   outNodeId?: TunnelChainNodePayload[];
