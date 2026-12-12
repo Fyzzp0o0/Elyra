@@ -1429,7 +1429,7 @@ export interface TunnelTelemetryItem {
 }
 
 export interface TunnelTelemetryView {
-  hops: { hop: number; conns: number; sent: number; recv: number; rttMs: number; latestMs: number }[];
+  hops: { hop: number; nodeId: number; conns: number; sent: number; recv: number; rttMs: number; latestMs: number }[];
   windows: TunnelTelemetryItem[];
   items: TunnelTelemetryItem[];
 }

@@ -580,12 +580,14 @@ function TelemetryPanel({
   const hopLevels = tunnel.chainNodes ?? [];
   const exitIds = (tunnel.outNodeId ?? []).map((n) => n.nodeId);
 
-  const hopByIndex = new Map(telemetry.hops.map((h) => [h.hop, h]));
+  const hopByKey = new Map(
+    telemetry.hops.map((h) => [`${h.hop}:${h.nodeId}`, h]),
+  );
   const windows = telemetry.windows ?? [];
   const items = telemetry.items ?? [];
 
-  const nodeState = (hopIdx: number) => {
-    const s = hopByIndex.get(hopIdx);
+  const nodeState = (hopIdx: number, nodeId: number) => {
+    const s = hopByKey.get(`${hopIdx}:${nodeId}`);
     if (!s || s.latestMs === 0) {
       return { dot: "bg-default-400", label: "静默" };
     }
@@ -606,21 +608,27 @@ function TelemetryPanel({
             key={`e${id}`}
             className="rounded-lg border border-divider bg-background px-2.5 py-1.5 text-xs"
           >
-            <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-primary" />
+            <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-blue-500" />
             {nameOf(id, `入口 #${id}`)}
           </span>
         ))}
         {hopLevels.map((level, idx) => (
           <span key={`h${idx}`} className="flex items-center gap-2">
             <span className="h-px w-3 bg-divider" />
-            <span className="rounded-lg border border-divider bg-background px-2.5 py-1.5 text-xs">
-              <span
-                className={`mr-1.5 inline-block h-2 w-2 rounded-full ${nodeState(idx).dot}`}
-                title={nodeState(idx).label}
-              />
-              {level.length > 1
-                ? `中继 ${idx + 1}(${level.length})`
-                : nameOf(level[0]?.nodeId ?? 0, `中继 ${idx + 1}`)}
+            {/* 同跳多台机器 = 并行负载,逐台显示各自状态 */}
+            <span className="flex items-center gap-1.5">
+              {level.map((n) => (
+                <span
+                  key={n.nodeId}
+                  className="rounded-lg border border-divider bg-background px-2.5 py-1.5 text-xs"
+                >
+                  <span
+                    className={`mr-1.5 inline-block h-2 w-2 rounded-full ${nodeState(idx, n.nodeId).dot}`}
+                    title={nodeState(idx, n.nodeId).label}
+                  />
+                  {nameOf(n.nodeId, `中继 ${idx + 1}`)}
+                </span>
+              ))}
             </span>
           </span>
         ))}
@@ -628,6 +636,7 @@ function TelemetryPanel({
           <span key={`x${id}`} className="flex items-center gap-2">
             <span className="h-px w-3 bg-divider" />
             <span className="rounded-lg border border-divider bg-background px-2.5 py-1.5 text-xs">
+              <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-default-500" />
               {nameOf(id, `出口 #${id}`)}
             </span>
           </span>
@@ -647,15 +656,13 @@ function TelemetryPanel({
         <div className="mb-2 space-y-1.5">
           {telemetry.hops.map((s) => (
             <div
-              key={s.hop}
+              key={`${s.hop}-${s.nodeId}`}
               className="flex items-center justify-between rounded-lg border border-divider bg-background px-2.5 py-1.5 text-xs"
             >
               <span className="flex items-center gap-2">
                 <span className="inline-block h-2 w-2 rounded-full bg-success" />
                 <span className="font-medium">
-                  {hopLevels[s.hop]?.[0]
-                    ? nameOf(hopLevels[s.hop][0].nodeId, `中继 ${s.hop + 1}`)
-                    : `跳 ${s.hop + 1}`}
+                  {nameOf(s.nodeId, `中继 ${s.hop + 1}`)}
                 </span>
                 <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">
                   {s.conns} 条连接

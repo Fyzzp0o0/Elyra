@@ -97,7 +97,7 @@ func (h *Handler) serveFlowUpload(w http.ResponseWriter, r *http.Request, reliab
 		if err := local.commitFlowUploadBatch(node.ID, &batch, now); err != nil {
 			return err
 		}
-		local.ingestTunnelTelemetry(envelope.Telemetry)
+		local.ingestTunnelTelemetry(node.ID, envelope.Telemetry)
 		return local.recordTunnelMetricsFromForwardBatch(node.ID, batch.forwardTraffic, metas, now.UnixMilli())
 	}
 	applied := true

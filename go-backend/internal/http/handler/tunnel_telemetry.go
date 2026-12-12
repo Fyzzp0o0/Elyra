@@ -26,13 +26,16 @@ type TunnelTelemetryItem struct {
 	Sent uint64 `json:"sent,omitempty"`
 	Recv uint64 `json:"recv,omitempty"`
 	RTT  uint64 `json:"rtt,omitempty"`
+	// NodeID 是上报该遥测的节点(面板按上传来源节点注入)。
+	NodeID int64 `json:"nodeId,omitempty"`
 }
 
-// TunnelHopSummary 是一跳的聚合视图(近 60s)。
+// TunnelHopSummary 是一台机器的聚合视图(近 60s)。
 type TunnelHopSummary struct {
 	Hop      int    `json:"hop"`
-	Conns    int    `json:"conns"` // 活跃连接数(近 60s 去重 cid)
-	Sent     uint64 `json:"sent"`  // 最新一次状态的本跳累计发送
+	NodeID   int64  `json:"nodeId"` // 上报节点(同跳多机负载时区分)
+	Conns    int    `json:"conns"`  // 活跃连接数(近 60s 去重 cid)
+	Sent     uint64 `json:"sent"`   // 最新一次状态的本跳累计发送
 	Recv     uint64 `json:"recv"`
 	RTTMs    uint64 `json:"rttMs"`
 	LatestMs int64  `json:"latestMs"` // 最新状态时间(0=无)
@@ -54,7 +57,7 @@ var (
 )
 
 // ingestTunnelTelemetry 归并一批遥测(按 route 去重相同内容)。
-func (h *Handler) ingestTunnelTelemetry(items []flowUploadTelemetry) {
+func (h *Handler) ingestTunnelTelemetry(nodeID int64, items []flowUploadTelemetry) {
 	if len(items) == 0 {
 		return
 	}
@@ -78,6 +81,7 @@ func (h *Handler) ingestTunnelTelemetry(items []flowUploadTelemetry) {
 		ring = append(ring, TunnelTelemetryItem{
 			Kind: it.Kind, Msg: it.Msg, Time: it.Time,
 			Hop: it.Hop, CID: it.CID, Sent: it.Sent, Recv: it.Recv, RTT: it.RTT,
+			NodeID: nodeID,
 		})
 		if len(ring) > tunnelTelemetryMaxPerTunnel {
 			ring = ring[len(ring)-tunnelTelemetryMaxPerTunnel:]
@@ -121,8 +125,12 @@ func (h *Handler) tunnelTelemetryView(route string) TunnelTelemetryView {
 	items := h.tunnelTelemetry(route)
 	view := TunnelTelemetryView{Items: items, Hops: []TunnelHopSummary{}, Windows: []TunnelTelemetryItem{}}
 	nowMs := telemetryNow()
-	hops := map[int]*TunnelHopSummary{}
-	connSets := map[int]map[uint32]bool{}
+	type hopKey struct {
+		hop  int
+		node int64
+	}
+	hops := map[hopKey]*TunnelHopSummary{}
+	connSets := map[hopKey]map[uint32]bool{}
 	for _, it := range items {
 		switch it.Kind {
 		case "drop-window":
@@ -131,14 +139,15 @@ func (h *Handler) tunnelTelemetryView(route string) TunnelTelemetryView {
 			if nowMs-it.Time > telemetryAliveWindowMs {
 				continue // 静默:不计入活跃
 			}
-			s := hops[it.Hop]
+			k := hopKey{it.Hop, it.NodeID}
+			s := hops[k]
 			if s == nil {
-				s = &TunnelHopSummary{Hop: it.Hop, Sent: it.Sent, Recv: it.Recv, RTTMs: it.RTT, LatestMs: it.Time}
-				hops[it.Hop] = s
-				connSets[it.Hop] = map[uint32]bool{}
+				s = &TunnelHopSummary{Hop: it.Hop, NodeID: it.NodeID, Sent: it.Sent, Recv: it.Recv, RTTMs: it.RTT, LatestMs: it.Time}
+				hops[k] = s
+				connSets[k] = map[uint32]bool{}
 			}
 			if it.CID != 0 {
-				connSets[it.Hop][it.CID] = true
+				connSets[k][it.CID] = true
 			}
 			if it.Time >= s.LatestMs {
 				s.Sent, s.Recv, s.RTTMs, s.LatestMs = it.Sent, it.Recv, it.RTT, it.Time
@@ -146,7 +155,7 @@ func (h *Handler) tunnelTelemetryView(route string) TunnelTelemetryView {
 		}
 	}
 	for _, s := range hops {
-		if cs, ok := connSets[s.Hop]; ok {
+		if cs, ok := connSets[hopKey{s.Hop, s.NodeID}]; ok {
 			s.Conns = len(cs)
 		}
 		if s.Conns == 0 {
@@ -154,6 +163,11 @@ func (h *Handler) tunnelTelemetryView(route string) TunnelTelemetryView {
 		}
 		view.Hops = append(view.Hops, *s)
 	}
-	sort.Slice(view.Hops, func(i, j int) bool { return view.Hops[i].Hop < view.Hops[j].Hop })
+	sort.Slice(view.Hops, func(i, j int) bool {
+		if view.Hops[i].Hop != view.Hops[j].Hop {
+			return view.Hops[i].Hop < view.Hops[j].Hop
+		}
+		return view.Hops[i].NodeID < view.Hops[j].NodeID
+	})
 	return view
 }
