@@ -7,10 +7,7 @@ import {
   getTunnelTelemetry,
   type TunnelTelemetryView,
 } from "@/api";
-import {
-  TunnelTopologyPathRow,
-  type TunnelTopologyPath,
-} from "@/pages/node/tunnel-monitor-view";
+
 import {
   Modal,
   ModalContent,
@@ -551,10 +548,9 @@ export function TunnelDiagnosisModal({
 }
 
 
-// TelemetryPanel — 与「全链路拓扑状态(实时)」同款组件
-// (TunnelTopologyPathRow 原样复用),数据源换成链路遥测(数据面):
-// 每跳显示遥测 RTT(无测量显示「在线」)、活跃连接数;掉包窗口
-// 告警与原始明细保留在下方折叠区。
+// TelemetryPanel — 全链路拓扑(数据面遥测):一条链串起全部层级,
+// 同跳多台机器上下堆叠(画布自动排版同款);每台机器显示状态点 +
+// 延迟/在线 + 连接数;出口作为最后一级一并展示(修复出口段缺失)。
 function TelemetryPanel({
   telemetry,
   tunnel,
@@ -581,91 +577,92 @@ function TelemetryPanel({
   const windows = telemetry.windows ?? [];
   const items = telemetry.items ?? [];
 
-  // 遥测 → 原组件的路径结构:每台机器一条 hop 边。
-  const buildPaths = (): TunnelTopologyPath[] => {
-    const paths: TunnelTopologyPath[] = [];
-    const prevOf = (levelIdx: number): number => {
-      if (levelIdx === 0) return entryIds[0] ?? 0;
-      const prev = hopLevels[levelIdx - 1];
-      return prev?.[0]?.nodeId ?? (entryIds[0] ?? 0);
-    };
-    if (hopLevels.length === 0) {
-      // 无中继跳:入口 → 每台出口机器
-      for (const exit of exitIds) {
-        const s = hopByKey.get(`0:${exit}`);
-        paths.push({
-          key: `exit-${exit}`,
-          hops: [
-            {
-              fromNodeId: entryIds[0] ?? 0,
-              fromNodeName: nameOf(entryIds[0] ?? 0, "入口"),
-              toNodeId: exit,
-              toNodeName: nameOf(exit, `出口 #${exit}`),
-              latency: s?.rttMs ?? 0,
-              loss: 0,
-              connsLabel: s ? `${s.conns} 条连接` : "暂无数据",
-            },
-          ],
-        });
-      }
-      return paths;
-    }
-    // 有中继跳:入口 → 每跳每台机器 → 出口
-    for (let i = 0; i < hopLevels.length; i++) {
-      for (const n of hopLevels[i]) {
-        const s = hopByKey.get(`${i}:${n.nodeId}`);
-        paths.push({
-          key: `hop${i}-${n.nodeId}`,
-          hops: [
-            {
-              fromNodeId: prevOf(i),
-              fromNodeName: i === 0
-                ? nameOf(entryIds[0] ?? 0, "入口")
-                : nameOf(prevOf(i), `中继 ${i}`),
-              toNodeId: n.nodeId,
-              toNodeName: nameOf(n.nodeId, `中继 ${i + 1}`),
-              latency: s?.rttMs ?? 0,
-              loss: 0,
-              connsLabel: s ? `${s.conns} 条连接` : "暂无数据",
-            },
-          ],
-        });
-      }
-    }
-    return paths;
-  };
+  // 链路层级:入口 → 各级中继(chainNodes)→ 出口(最后一级)。
+  // 遥测 hop 序号 = 层级序号(出口同样会上报自身状态)。
+  const levels: { nodeId: number; hop: number }[][] = [
+    ...hopLevels.map((level, idx) => level.map((n) => ({ nodeId: n.nodeId, hop: idx }))),
+    exitIds.map((id) => ({ nodeId: id, hop: hopLevels.length })),
+  ];
 
-  const paths = buildPaths();
+  const machine = (nodeId: number, hop: number) => {
+    const s = hopByKey.get(`${hop}:${nodeId}`);
+    if (!s || s.latestMs === 0) {
+      return { dot: "bg-default-400", label: "暂无数据", sub: "" };
+    }
+    if (windows.length > 0) {
+      return {
+        dot: "bg-warning",
+        label: s.rttMs > 0 ? `${s.rttMs}ms` : "在线",
+        sub: `${s.conns} 条连接`,
+      };
+    }
+    return {
+      dot: "bg-success",
+      label: s.rttMs > 0 ? `${s.rttMs}ms` : "在线",
+      sub: `${s.conns} 条连接`,
+    };
+  };
 
   return (
     <div className="mb-4 rounded-xl border border-divider bg-content1/40 p-3">
-      <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold">
+      <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
         全链路拓扑状态 (实时)
         <span className="text-[10px] font-normal text-default-400">
           数据面自报 · 每 10 秒
         </span>
       </h3>
 
-      {paths.length > 0 ? (
-        <div className="max-h-60 space-y-1 overflow-auto pb-1">
-          {paths.map((path) => (
-            <div
-              key={path.key}
-              className={
-                paths.indexOf(path) === 0
-                  ? "overflow-x-auto"
-                  : "overflow-x-auto border-t border-dashed border-divider/60"
-              }
-            >
-              <TunnelTopologyPathRow path={path} />
-            </div>
-          ))}
+      <div className="overflow-x-auto pb-1">
+        <div className="flex min-w-max items-stretch">
+          {/* 入口(可多台,单列堆叠) */}
+          <span className="flex flex-col justify-center gap-1.5">
+            {entryIds.map((id) => (
+              <span
+                key={`e${id}`}
+                className="shrink-0 rounded-lg border border-divider bg-background px-2.5 py-1.5 text-xs"
+              >
+                <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-blue-500" />
+                <span className="font-medium">{nameOf(id, "入口")}</span>
+              </span>
+            ))}
+          </span>
+
+          {/* 各级:箭头 + 该级机器的上下堆叠 */}
+          {levels.map((level, idx) => {
+            if (level.length === 0) return null;
+            return (
+              <span key={`l${idx}`} className="flex items-center">
+                <span className="flex w-8 shrink-0 flex-col items-center px-0.5">
+                  <span className="h-px w-full bg-default-300" />
+                  <span className="mt-0.5 text-[10px] font-mono text-default-400">
+                    {idx === levels.length - 1 ? "出口" : `跳${idx + 1}`}
+                  </span>
+                </span>
+                <span className="flex flex-col justify-center gap-1.5">
+                  {level.map((m) => {
+                    const st = machine(m.nodeId, m.hop);
+                    return (
+                      <span
+                        key={`${idx}-${m.nodeId}`}
+                        className="shrink-0 rounded-lg border border-divider bg-background px-2.5 py-1 text-xs"
+                      >
+                        <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${st.dot}`} />
+                        <span className="font-medium">
+                          {nameOf(m.nodeId, `节点 ${m.nodeId}`)}
+                        </span>
+                        <span className="ml-1.5 text-[10px] text-default-500">
+                          {st.label}
+                          {st.sub ? ` · ${st.sub}` : ""}
+                        </span>
+                      </span>
+                    );
+                  })}
+                </span>
+              </span>
+            );
+          })}
         </div>
-      ) : (
-        <div className="py-3 text-center text-xs text-default-500">
-          暂无数据面状态(空闲隧道在预建连接心跳上报后显示)
-        </div>
-      )}
+      </div>
 
       {/* 掉包窗口告警 */}
       {windows.length > 0 && (
@@ -700,4 +697,3 @@ function TelemetryPanel({
     </div>
   );
 }
-
