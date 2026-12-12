@@ -96,10 +96,21 @@ func (h *Handler) inboundImport(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}
-	seen := make(map[string]bool)
+	// 只把「仍被引用」的外部入站计入去重:组/订阅删除后留下的
+	// 孤儿入站不应再挡住新导入(此前批量删除后残留孤儿导致
+	// 「已经导入过」误报)。
+	referenced := h.referencedInboundIDs()
+	seen := make(map[string]string) // key → 已存在入站名(用于报错)
 	for _, row := range existing {
-		if isExternalInbound(&row) {
-			seen[externalKey(row.Listen, row.Port)] = true
+		if !isExternalInbound(&row) {
+			continue
+		}
+		if _, ok := referenced[row.ID]; !ok {
+			continue // 孤儿:不参与去重
+		}
+		key := externalKey(row.Listen, row.Port)
+		if _, ok := seen[key]; !ok {
+			seen[key] = row.Name
 		}
 	}
 
@@ -107,11 +118,11 @@ func (h *Handler) inboundImport(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UnixMilli()
 	for _, node := range nodes {
 		key := externalKey(node.Host, node.Port)
-		if seen[key] {
-			res.Errors = append(res.Errors, fmt.Sprintf("%s：%s 已经导入过", node.Name, key))
+		if name, ok := seen[key]; ok {
+			res.Errors = append(res.Errors, fmt.Sprintf("%s：%s 已经导入过(现为「%s」)", node.Name, key, name))
 			continue
 		}
-		seen[key] = true
+		seen[key] = node.Name
 		row, err := externalRow(node, req.RelayOnly, now)
 		row.Tags = tags
 		if err == nil {
@@ -386,4 +397,89 @@ func truncateRunes(s string, n int) string {
 		r = r[:n]
 	}
 	return string(r)
+}
+
+// referencedInboundIDs 返回被组(含 source_all)/订阅(含组间接)/
+// 中继引用的入站 ID 集合。孤儿外部入站(无任何引用)不在其中。
+func (h *Handler) referencedInboundIDs() map[int64]struct{} {
+	out := map[int64]struct{}{}
+	parseIDs := func(raw string) []int64 {
+		var ids []int64
+		for _, s := range strings.Split(raw, ",") {
+			s = strings.TrimSpace(s)
+			if s == "" {
+				continue
+			}
+			if id, err := strconv.ParseInt(s, 10, 64); err == nil {
+				ids = append(ids, id)
+			}
+		}
+		return ids
+	}
+	if relays, err := h.repo.ListInboundRelays(0); err == nil {
+		for _, rel := range relays {
+			out[rel.InboundID] = struct{}{}
+		}
+	}
+	if groups, err := h.repo.ListNodeGroups(); err == nil {
+		groupAll := false
+		for _, g := range groups {
+			if g.SourceAll == 1 {
+				groupAll = true
+			}
+			for _, id := range parseIDs(g.InboundIDs) {
+				out[id] = struct{}{}
+			}
+		}
+		if groupAll {
+			// 有「全部入站」组:所有外部入站均视为被引用
+			if rows, err := h.repo.ListNodeInbounds(); err == nil {
+				for _, row := range rows {
+					if isExternalInbound(&row) {
+						out[row.ID] = struct{}{}
+					}
+				}
+			}
+		}
+	}
+	if subs, err := h.repo.ListSubscriptions(); err == nil {
+		for _, s := range subs {
+			if s.SourceAll == 1 {
+				if rows, err := h.repo.ListNodeInbounds(); err == nil {
+					for _, row := range rows {
+						if isExternalInbound(&row) {
+							out[row.ID] = struct{}{}
+						}
+					}
+				}
+				continue
+			}
+			for _, id := range parseIDs(s.InboundIDs) {
+				out[id] = struct{}{}
+			}
+			for _, gid := range parseIDs(s.GroupIDs) {
+				if groups, err := h.repo.ListNodeGroups(); err == nil {
+					for _, g := range groups {
+						if g.ID != gid {
+							continue
+						}
+						if g.SourceAll == 1 {
+							if rows, err := h.repo.ListNodeInbounds(); err == nil {
+								for _, row := range rows {
+									if isExternalInbound(&row) {
+										out[row.ID] = struct{}{}
+									}
+								}
+							}
+							continue
+						}
+						for _, id := range parseIDs(g.InboundIDs) {
+							out[id] = struct{}{}
+						}
+					}
+				}
+			}
+		}
+	}
+	return out
 }
