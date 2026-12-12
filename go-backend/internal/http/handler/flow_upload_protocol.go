@@ -16,6 +16,18 @@ type flowUploadEnvelope struct {
 	Stream   string     `json:"stream"`
 	Sequence int64      `json:"sequence"`
 	Items    []flowItem `json:"items"`
+	// Telemetry 是 agent 上报的 elyrax 连接级遥测(掉包窗口/逐跳
+	// 状态),按 route 归到对应隧道,面板实时展示。
+	Telemetry []flowUploadTelemetry `json:"telemetry,omitempty"`
+}
+
+// flowUploadTelemetry 是遥测条目(agent 侧 elyrax.TelemetryItem 的
+// 镜像)。
+type flowUploadTelemetry struct {
+	Route string `json:"route"`
+	Kind  string `json:"kind"` // drop-window | hop-status
+	Msg   string `json:"msg"`
+	Time  int64  `json:"time"`
 }
 
 var errInvalidTraffic = errors.New("invalid traffic upload")
@@ -79,6 +91,7 @@ func (h *Handler) serveFlowUpload(w http.ResponseWriter, r *http.Request, reliab
 		if err := local.commitFlowUploadBatch(node.ID, &batch, now); err != nil {
 			return err
 		}
+		local.ingestTunnelTelemetry(envelope.Telemetry)
 		return local.recordTunnelMetricsFromForwardBatch(node.ID, batch.forwardTraffic, metas, now.UnixMilli())
 	}
 	applied := true

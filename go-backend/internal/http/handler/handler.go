@@ -314,6 +314,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/subscription/reset", h.subscriptionReset)
 	mux.HandleFunc("/api/v1/subscription/reset-traffic", h.subscriptionResetTraffic)
 	mux.HandleFunc("/api/v1/subscription/traffic", h.subscriptionTraffic)
+	mux.HandleFunc("/api/v1/tunnel/telemetry", h.tunnelTelemetryAPI)
 	mux.HandleFunc("/api/v1/subscription/ip-activity", h.subscriptionIPActivity)
 	mux.HandleFunc("/api/v1/subscription/source/list", h.remoteSourceList)
 	mux.HandleFunc("/api/v1/subscription/source/save", h.remoteSourceSave)

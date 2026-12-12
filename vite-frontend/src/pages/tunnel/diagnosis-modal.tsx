@@ -1,6 +1,8 @@
+import { useEffect, useState } from "react";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 
 import { Button } from "@/shadcn-bridge/heroui/button";
+import { getTunnelTelemetry } from "@/api";
 import {
   Modal,
   ModalContent,
@@ -47,6 +49,31 @@ export function TunnelDiagnosisModal({
   setDiagnosisLoading,
   setDiagnosisModalOpen,
 }: TunnelDiagnosisModalProps) {
+  const [telemetry, setTelemetry] = useState<
+    { kind: string; msg: string; time: number }[]
+  >([]);
+
+  useEffect(() => {
+    if (!diagnosisModalOpen || !currentDiagnosisTunnel?.id) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await getTunnelTelemetry(currentDiagnosisTunnel.id);
+        if (!cancelled && res.code === 0) {
+          setTelemetry(res.data ?? []);
+        }
+      } catch {
+        // 遥测为增强展示,失败静默
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [diagnosisModalOpen, currentDiagnosisTunnel?.id]);
+
   return (
     <Modal
       classNames={{
@@ -84,6 +111,30 @@ export function TunnelDiagnosisModal({
               )}
             </ModalHeader>
             <ModalBody className="bg-transparent">
+              {telemetry.length > 0 && (
+                <div className="mb-4 rounded-xl border border-divider bg-content1/40 p-3">
+                  <h3 className="mb-2 text-sm font-semibold">链路遥测(数据面)</h3>
+                  <ul className="space-y-1">
+                    {telemetry.map((item, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-start gap-2 text-xs text-default-600"
+                      >
+                        <span
+                          className={
+                            item.kind === "drop-window"
+                              ? "shrink-0 rounded bg-warning/15 px-1.5 py-0.5 text-warning"
+                              : "shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-primary"
+                          }
+                        >
+                          {item.kind === "drop-window" ? "掉包窗口" : "逐跳状态"}
+                        </span>
+                        <span className="break-all">{item.msg}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {diagnosisResult ? (
                 <div className="space-y-4">
                   {diagnosisLoading && (

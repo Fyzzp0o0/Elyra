@@ -1417,6 +1417,11 @@ export const resetInboundTraffic = (id: number) =>
   Network.post("/inbound/reset-traffic", { id });
 export const regenerateInbound = (id: number) =>
   Network.post("/inbound/regenerate", { id });
+export const getTunnelTelemetry = (id: number) =>
+  Network.get<{ kind: string; msg: string; time: number }[]>(
+    `/tunnel/telemetry?id=${id}`,
+  );
+
 export const importInbounds = (
   links: string,
   relayOnly: boolean,
