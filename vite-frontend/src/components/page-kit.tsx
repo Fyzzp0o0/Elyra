@@ -635,7 +635,6 @@ export function ToolbarSelect({
       <Select
         aria-label={ariaLabel}
         selectedKeys={value ? [value] : []}
-        size="sm"
         variant="bordered"
         onSelectionChange={(keys) => {
           const next = Array.from(keys)[0];

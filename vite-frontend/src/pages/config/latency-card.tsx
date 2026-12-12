@@ -1,12 +1,7 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/shadcn-bridge/heroui/button";
-import {
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownTrigger,
-} from "@/shadcn-bridge/heroui/dropdown";
+import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
 import { Input } from "@/shadcn-bridge/heroui/input";
 import { Switch } from "@/shadcn-bridge/heroui/switch";
 import {
@@ -205,25 +200,31 @@ export function LatencySettings({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Dropdown>
-          <DropdownTrigger>
-            <Button isDisabled={full} size="sm" variant="flat">
-              添加预设
-            </Button>
-          </DropdownTrigger>
-          <DropdownMenu aria-label="预设测试点" className="max-h-72 w-44">
+        <div className="w-44 shrink-0">
+          <Select
+            aria-label="添加预设"
+            placeholder="添加预设"
+            selectedKeys={[]}
+            variant="bordered"
+            onSelectionChange={(keys) => {
+              const key = Array.from(keys)[0];
+              if (key == null) {
+                return;
+              }
+              const p = PRESETS.find((item) => item.name === String(key));
+              if (p) {
+                add([p]);
+              }
+            }}
+          >
             {PRESETS.map((p) => (
-              <DropdownItem
-                key={p.name}
-                className={names.has(p.name) ? "opacity-40" : ""}
-                onPress={() => add([p])}
-              >
+              <SelectItem key={p.name} textValue={p.name}>
                 {p.name}
                 {names.has(p.name) ? "（已添加）" : ""}
-              </DropdownItem>
+              </SelectItem>
             ))}
-          </DropdownMenu>
-        </Dropdown>
+          </Select>
+        </div>
         <Button
           isDisabled={full}
           size="sm"

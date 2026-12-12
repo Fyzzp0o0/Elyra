@@ -432,7 +432,6 @@ export function SubFilterBar({
               aria-label={t("按节点组筛选")}
               className="max-w-[11rem]"
               selectedKeys={[String(groupFilter)]}
-              size="sm"
               variant="bordered"
               onSelectionChange={(keys) => {
                 const next = Array.from(keys)[0];
@@ -456,7 +455,6 @@ export function SubFilterBar({
           <Select
             aria-label={t("排序方式")}
             selectedKeys={[sortBy]}
-            size="sm"
             variant="bordered"
             onSelectionChange={(keys) => {
               const next = Array.from(keys)[0];

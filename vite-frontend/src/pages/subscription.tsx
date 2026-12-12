@@ -1143,7 +1143,6 @@ function Editor({
                           selectedKeys={[
                             String(picked[kind] ?? 0),
                           ]}
-                          size="sm"
                           variant="bordered"
                           onSelectionChange={(keys) => {
                             const next = Array.from(keys)[0];

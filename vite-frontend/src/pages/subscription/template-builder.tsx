@@ -489,7 +489,6 @@ export function TemplateBuilder({
                 aria-label={`第 ${i + 1} 条规则去向`}
                 className="max-w-36"
                 selectedKeys={[r.target]}
-                size="sm"
                 variant="bordered"
                 onSelectionChange={(keys) => {
                   const next = Array.from(keys)[0];
@@ -666,7 +665,6 @@ export function TemplateBuilder({
                 <Select
                   aria-label={`策略组 ${i + 1} 类型`}
                   selectedKeys={[g.type]}
-                  size="sm"
                   variant="bordered"
                   onSelectionChange={(keys) => {
                     const next = Array.from(keys)[0];
@@ -836,7 +834,6 @@ export function TemplateBuilder({
           aria-label="未匹配流量（兜底）"
           className="max-w-52"
           selectedKeys={[value.final]}
-          size="sm"
           variant="bordered"
           onSelectionChange={(keys) => {
             const next = Array.from(keys)[0];

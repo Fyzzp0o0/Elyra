@@ -635,7 +635,6 @@ function Editor({
             <Select
               aria-label="用哪个订阅预演"
               selectedKeys={[String(sampleId)]}
-              size="sm"
               variant="bordered"
               onSelectionChange={(keys) => {
                 const next = Array.from(keys)[0];
