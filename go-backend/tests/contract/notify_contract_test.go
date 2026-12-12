@@ -140,10 +140,13 @@ func TestNotifyImportedNodeDownContract(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	kernelContractPost(t, router, admin, "/api/v1/inbound/probe", `{}`)
-	time.Sleep(200 * time.Millisecond)
-	if len(sink.webhook) != 0 {
-		t.Fatal("one failed probe must not alert yet")
+	// 阈值 3:前两轮失败不告警,第三轮触发
+	for i := 0; i < 2; i++ {
+		kernelContractPost(t, router, admin, "/api/v1/inbound/probe", `{}`)
+		time.Sleep(200 * time.Millisecond)
+		if len(sink.webhook) != 0 {
+			t.Fatalf("round %d must not alert yet", i+1)
+		}
 	}
 	kernelContractPost(t, router, admin, "/api/v1/inbound/probe", `{}`)
 	calls := sink.waitWebhook(t, 1)

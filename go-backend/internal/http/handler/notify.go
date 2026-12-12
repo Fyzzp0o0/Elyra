@@ -26,16 +26,18 @@ const (
 )
 
 const (
-	notifyConfigEnabled     = "notify_enabled"
-	notifyConfigEvents      = "notify_events"
-	notifyConfigTGToken     = "notify_telegram_bot_token"
-	notifyConfigTGChatID    = "notify_telegram_chat_id"
-	notifyConfigTGAPIBase   = "notify_telegram_api_base"
-	notifyConfigWebhookURL  = "notify_webhook_url"
-	defaultTelegramAPIBase  = "https://api.telegram.org"
-	notifySendTimeout       = 10 * time.Second
-	notifyExpiryWindow      = 3 * 24 * time.Hour
-	notifyInboundDownStreak = 2
+	notifyConfigEnabled    = "notify_enabled"
+	notifyConfigEvents     = "notify_events"
+	notifyConfigTGToken    = "notify_telegram_bot_token"
+	notifyConfigTGChatID   = "notify_telegram_chat_id"
+	notifyConfigTGAPIBase  = "notify_telegram_api_base"
+	notifyConfigWebhookURL = "notify_webhook_url"
+	defaultTelegramAPIBase = "https://api.telegram.org"
+	notifySendTimeout      = 10 * time.Second
+	notifyExpiryWindow     = 3 * 24 * time.Hour
+	// 连续 3 轮失败(约 9 分钟)才判定故障并告警,避免慢节点的
+	// 间歇性超时造成「节点连不上」反复误报。
+	notifyInboundDownStreak = 3
 )
 
 // nodeOfflineGrace keeps short reconnects (agent restart, upgrade) quiet.

@@ -21,7 +21,9 @@ import (
 
 var (
 	reachProbeInterval = 3 * time.Minute
-	reachProbeTimeout  = 4 * time.Second
+	// 慢节点(跨境 socks5 实测建连 1.8-4s)在 4s 超时下被误判
+	// 连不上;放宽到 8s,慢但可用的节点不再误报。
+	reachProbeTimeout = 8 * time.Second
 )
 
 const reachProbeParallel = 16
