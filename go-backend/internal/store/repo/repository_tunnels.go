@@ -319,6 +319,8 @@ func (r *Repository) ListTunnels() ([]map[string]interface{}, error) {
 			"probeTargetPort": t.ProbeTargetPort,
 			"protocol":        t.Protocol,
 			"transport":       t.Transport,
+			"shape":           t.Shape,
+			"obfs":            t.Obfs,
 			"poolCfg":         poolCfgForList(t.PoolCfg),
 			"inNodeId":        make([]map[string]interface{}, 0),
 			"outNodeId":       make([]map[string]interface{}, 0),

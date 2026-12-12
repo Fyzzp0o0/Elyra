@@ -584,8 +584,10 @@ function TelemetryPanel({
     exitIds.map((id) => ({ nodeId: id, hop: hopLevels.length })),
   ];
 
-  const machine = (nodeId: number, hop: number) => {
-    const s = hopByKey.get(`${hop}:${nodeId}`);
+  // 每台机器的状态 = 它自己上报的 hop=0 遥测(面板已按来源地址
+  // 解析为机器自身的节点 id)。
+  const machine = (nodeId: number) => {
+    const s = hopByKey.get(`0:${nodeId}`);
     if (!s || s.latestMs === 0) {
       return { dot: "bg-default-400", label: "暂无数据", sub: "" };
     }
@@ -640,7 +642,7 @@ function TelemetryPanel({
                 </span>
                 <span className="flex flex-col justify-center gap-1.5">
                   {level.map((m) => {
-                    const st = machine(m.nodeId, m.hop);
+                    const st = machine(m.nodeId);
                     return (
                       <span
                         key={`${idx}-${m.nodeId}`}

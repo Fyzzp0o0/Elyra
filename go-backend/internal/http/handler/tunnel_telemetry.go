@@ -5,9 +5,11 @@
 package handler
 
 import (
+	"net"
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -28,6 +30,8 @@ type TunnelTelemetryItem struct {
 	RTT  uint64 `json:"rtt,omitempty"`
 	// NodeID 是上报该遥测的节点(面板按上传来源节点注入)。
 	NodeID int64 `json:"nodeId,omitempty"`
+	// OriginAddr 是状态来源机器的地址(agent 上报)。
+	OriginAddr string `json:"originAddr,omitempty"`
 }
 
 // TunnelHopSummary 是一台机器的聚合视图(近 60s)。
@@ -81,7 +85,7 @@ func (h *Handler) ingestTunnelTelemetry(nodeID int64, items []flowUploadTelemetr
 		ring = append(ring, TunnelTelemetryItem{
 			Kind: it.Kind, Msg: it.Msg, Time: it.Time,
 			Hop: it.Hop, CID: it.CID, Sent: it.Sent, Recv: it.Recv, RTT: it.RTT,
-			NodeID: nodeID,
+			NodeID: nodeID, OriginAddr: it.OriginAddr,
 		})
 		if len(ring) > tunnelTelemetryMaxPerTunnel {
 			ring = ring[len(ring)-tunnelTelemetryMaxPerTunnel:]
@@ -125,6 +129,40 @@ func (h *Handler) tunnelTelemetryView(route string) TunnelTelemetryView {
 	items := h.tunnelTelemetry(route)
 	view := TunnelTelemetryView{Items: items, Hops: []TunnelHopSummary{}, Windows: []TunnelTelemetryItem{}}
 	nowMs := telemetryNow()
+
+	// 来源地址 → 节点 id(按节点公网 IP 匹配)。
+	addrToNode := map[string]int64{}
+	if nodes, err := h.repo.ListNodes(); err == nil {
+		for _, n := range nodes {
+			var id int64
+			if v, ok := n["id"]; ok {
+				id, _ = v.(int64)
+			}
+			if id == 0 {
+				continue
+			}
+			for _, key := range []string{"serverIp", "serverIpV4", "serverIpV6"} {
+				if v, ok := n[key]; ok {
+					if ip, ok := v.(string); ok && strings.TrimSpace(ip) != "" {
+						addrToNode[strings.TrimSpace(ip)] = id
+					}
+				}
+			}
+		}
+	}
+	resolveOrigin := func(addr string) int64 {
+		if addr == "" {
+			return 0
+		}
+		if host, _, err := net.SplitHostPort(addr); err == nil {
+			addr = host
+		}
+		if id, ok := addrToNode[addr]; ok {
+			return id
+		}
+		return 0
+	}
+
 	type hopKey struct {
 		hop  int
 		node int64
@@ -139,10 +177,14 @@ func (h *Handler) tunnelTelemetryView(route string) TunnelTelemetryView {
 			if nowMs-it.Time > telemetryAliveWindowMs {
 				continue // 静默:不计入活跃
 			}
-			k := hopKey{it.Hop, it.NodeID}
+			originNode := resolveOrigin(it.OriginAddr)
+			if originNode == 0 {
+				originNode = it.NodeID // 旧 agent 无地址:回退上传节点
+			}
+			k := hopKey{it.Hop, originNode}
 			s := hops[k]
 			if s == nil {
-				s = &TunnelHopSummary{Hop: it.Hop, NodeID: it.NodeID, Sent: it.Sent, Recv: it.Recv, RTTMs: it.RTT, LatestMs: it.Time}
+				s = &TunnelHopSummary{Hop: it.Hop, NodeID: originNode, Sent: it.Sent, Recv: it.Recv, RTTMs: it.RTT, LatestMs: it.Time}
 				hops[k] = s
 				connSets[k] = map[uint32]bool{}
 			}
@@ -154,12 +196,10 @@ func (h *Handler) tunnelTelemetryView(route string) TunnelTelemetryView {
 			}
 		}
 	}
-	for _, s := range hops {
-		if cs, ok := connSets[hopKey{s.Hop, s.NodeID}]; ok {
-			s.Conns = len(cs)
-		}
+	for k, s := range hops {
+		s.Conns = len(connSets[k])
 		if s.Conns == 0 {
-			s.Conns = 1 // 无 cid 的旧 agent:至少一条
+			s.Conns = 1
 		}
 		view.Hops = append(view.Hops, *s)
 	}

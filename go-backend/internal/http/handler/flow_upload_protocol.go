@@ -34,6 +34,8 @@ type flowUploadTelemetry struct {
 	Sent uint64 `json:"sent"`
 	Recv uint64 `json:"recv"`
 	RTT  uint64 `json:"rtt"`
+	// OriginAddr 是状态来源机器的地址(面板归因到具体机器)。
+	OriginAddr string `json:"originAddr"`
 }
 
 var errInvalidTraffic = errors.New("invalid traffic upload")
