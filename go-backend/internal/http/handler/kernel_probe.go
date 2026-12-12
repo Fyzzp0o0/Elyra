@@ -431,6 +431,14 @@ func (h *Handler) probeInboundReach(ctx context.Context, ids []int64) (map[int64
 			if errors.Is(err, errPanelNoRoute) && !isExternalInbound(&row) {
 				p = h.probeInboundFromNode(row.NodeID, hosts[row.ID], probePort)
 			}
+			// 外部节点常因供应商限流/接受队列瞬时拒绝:失败再试一次,
+			// 避免慢节点(实测建连 1.8-4s)被单次瞬时失败误判。
+			if isExternalInbound(&row) && err == nil && !p.OK && !p.Skipped && ctx.Err() == nil {
+				time.Sleep(1500 * time.Millisecond)
+				if p2, err2 := probeInboundAt(ctx, &row, hosts[row.ID], probePort); err2 == nil {
+					p = p2
+				}
+			}
 			mu.Lock()
 			results[row.ID] = p
 			mu.Unlock()
