@@ -28,6 +28,12 @@ type flowUploadTelemetry struct {
 	Kind  string `json:"kind"` // drop-window | hop-status
 	Msg   string `json:"msg"`
 	Time  int64  `json:"time"`
+	// hop-status 结构化字段:
+	Hop  int    `json:"hop"`
+	CID  uint32 `json:"cid"`
+	Sent uint64 `json:"sent"`
+	Recv uint64 `json:"recv"`
+	RTT  uint64 `json:"rtt"`
 }
 
 var errInvalidTraffic = errors.New("invalid traffic upload")

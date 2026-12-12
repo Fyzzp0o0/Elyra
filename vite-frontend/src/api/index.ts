@@ -1417,10 +1417,25 @@ export const resetInboundTraffic = (id: number) =>
   Network.post("/inbound/reset-traffic", { id });
 export const regenerateInbound = (id: number) =>
   Network.post("/inbound/regenerate", { id });
+export interface TunnelTelemetryItem {
+  kind: string;
+  msg: string;
+  time: number;
+  hop?: number;
+  cid?: number;
+  sent?: number;
+  recv?: number;
+  rtt?: number;
+}
+
+export interface TunnelTelemetryView {
+  hops: { hop: number; conns: number; sent: number; recv: number; rttMs: number; latestMs: number }[];
+  windows: TunnelTelemetryItem[];
+  items: TunnelTelemetryItem[];
+}
+
 export const getTunnelTelemetry = (id: number) =>
-  Network.get<{ kind: string; msg: string; time: number }[]>(
-    `/tunnel/telemetry?id=${id}`,
-  );
+  Network.get<TunnelTelemetryView>(`/tunnel/telemetry?id=${id}`);
 
 export const importInbounds = (
   links: string,

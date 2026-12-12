@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 
 import { Button } from "@/shadcn-bridge/heroui/button";
-import { getTunnelTelemetry } from "@/api";
+import {
+  getNodeList,
+  getTunnelTelemetry,
+  type TunnelTelemetryView,
+} from "@/api";
 import {
   Modal,
   ModalContent,
@@ -49,9 +53,8 @@ export function TunnelDiagnosisModal({
   setDiagnosisLoading,
   setDiagnosisModalOpen,
 }: TunnelDiagnosisModalProps) {
-  const [telemetry, setTelemetry] = useState<
-    { kind: string; msg: string; time: number }[]
-  >([]);
+  const [telemetry, setTelemetry] = useState<TunnelTelemetryView | null>(null);
+  const [nodeNames, setNodeNames] = useState<Map<number, string>>(new Map());
 
   useEffect(() => {
     if (!diagnosisModalOpen || !currentDiagnosisTunnel?.id) {
@@ -62,10 +65,20 @@ export function TunnelDiagnosisModal({
       try {
         const res = await getTunnelTelemetry(currentDiagnosisTunnel.id);
         if (!cancelled && res.code === 0) {
-          setTelemetry(res.data ?? []);
+          setTelemetry(res.data ?? null);
         }
       } catch {
         // 遥测为增强展示,失败静默
+      }
+      try {
+        const nodes = await getNodeList();
+        if (!cancelled && nodes.code === 0) {
+          setNodeNames(
+            new Map((nodes.data ?? []).map((n) => [n.id, n.name])),
+          );
+        }
+      } catch {
+        // 节点名失败静默
       }
     })();
 
@@ -111,30 +124,11 @@ export function TunnelDiagnosisModal({
               )}
             </ModalHeader>
             <ModalBody className="bg-transparent">
-              {telemetry.length > 0 && (
-                <div className="mb-4 rounded-xl border border-divider bg-content1/40 p-3">
-                  <h3 className="mb-2 text-sm font-semibold">链路遥测(数据面)</h3>
-                  <ul className="space-y-1">
-                    {telemetry.map((item, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-start gap-2 text-xs text-default-600"
-                      >
-                        <span
-                          className={
-                            item.kind === "drop-window"
-                              ? "shrink-0 rounded bg-warning/15 px-1.5 py-0.5 text-warning"
-                              : "shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-primary"
-                          }
-                        >
-                          {item.kind === "drop-window" ? "掉包窗口" : "逐跳状态"}
-                        </span>
-                        <span className="break-all">{item.msg}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              <TelemetryPanel
+                telemetry={telemetry}
+                tunnel={currentDiagnosisTunnel}
+                nodeNames={nodeNames}
+              />
               {diagnosisResult ? (
                 <div className="space-y-4">
                   {diagnosisLoading && (
@@ -559,4 +553,168 @@ export function TunnelDiagnosisModal({
       </ModalContent>
     </Modal>
   );
+}
+
+
+// TelemetryPanel — 链路遥测展示(方案 A+C):链路存活条 +
+// 每跳聚合卡 + 掉包窗口告警 + 可折叠原始明细。
+function TelemetryPanel({
+  telemetry,
+  tunnel,
+  nodeNames,
+}: {
+  telemetry: TunnelTelemetryView | null;
+  tunnel: Tunnel | null;
+  nodeNames: Map<number, string>;
+}) {
+  const [showRaw, setShowRaw] = useState(false);
+
+  if (!telemetry || !tunnel) {
+    return null;
+  }
+  const nameOf = (nodeId: number, fallback: string) =>
+    nodeNames.get(nodeId) ?? fallback;
+
+  // 链结构:入口 → 各级中继(每级 = 一跳)→ 出口
+  const entryIds = (tunnel.inNodeId ?? []).map((n) => n.nodeId);
+  const hopLevels = tunnel.chainNodes ?? [];
+  const exitIds = (tunnel.outNodeId ?? []).map((n) => n.nodeId);
+
+  const hopByIndex = new Map(telemetry.hops.map((h) => [h.hop, h]));
+  const windows = telemetry.windows ?? [];
+  const items = telemetry.items ?? [];
+
+  const nodeState = (hopIdx: number) => {
+    const s = hopByIndex.get(hopIdx);
+    if (!s || s.latestMs === 0) {
+      return { dot: "bg-default-400", label: "静默" };
+    }
+    if (windows.length > 0) {
+      return { dot: "bg-warning", label: "告警" };
+    }
+    return { dot: "bg-success", label: `${s.conns} 条连接` };
+  };
+
+  return (
+    <div className="mb-4 rounded-xl border border-divider bg-content1/40 p-3">
+      <h3 className="mb-2 text-sm font-semibold">链路遥测(数据面)</h3>
+
+      {/* 链路存活条 */}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {entryIds.map((id) => (
+          <span
+            key={`e${id}`}
+            className="rounded-lg border border-divider bg-background px-2.5 py-1.5 text-xs"
+          >
+            <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-primary" />
+            {nameOf(id, `入口 #${id}`)}
+          </span>
+        ))}
+        {hopLevels.map((level, idx) => (
+          <span key={`h${idx}`} className="flex items-center gap-2">
+            <span className="h-px w-3 bg-divider" />
+            <span className="rounded-lg border border-divider bg-background px-2.5 py-1.5 text-xs">
+              <span
+                className={`mr-1.5 inline-block h-2 w-2 rounded-full ${nodeState(idx).dot}`}
+                title={nodeState(idx).label}
+              />
+              {level.length > 1
+                ? `中继 ${idx + 1}(${level.length})`
+                : nameOf(level[0]?.nodeId ?? 0, `中继 ${idx + 1}`)}
+            </span>
+          </span>
+        ))}
+        {exitIds.map((id) => (
+          <span key={`x${id}`} className="flex items-center gap-2">
+            <span className="h-px w-3 bg-divider" />
+            <span className="rounded-lg border border-divider bg-background px-2.5 py-1.5 text-xs">
+              {nameOf(id, `出口 #${id}`)}
+            </span>
+          </span>
+        ))}
+      </div>
+
+      {/* 掉包窗口告警 */}
+      {windows.length > 0 && (
+        <div className="mb-2 flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-xs text-warning">
+          <span>⚠</span>
+          <span>{windows[0].msg}</span>
+        </div>
+      )}
+
+      {/* 每跳聚合卡 */}
+      {telemetry.hops.length > 0 && (
+        <div className="mb-2 space-y-1.5">
+          {telemetry.hops.map((s) => (
+            <div
+              key={s.hop}
+              className="flex items-center justify-between rounded-lg border border-divider bg-background px-2.5 py-1.5 text-xs"
+            >
+              <span className="flex items-center gap-2">
+                <span className="inline-block h-2 w-2 rounded-full bg-success" />
+                <span className="font-medium">
+                  {hopLevels[s.hop]?.[0]
+                    ? nameOf(hopLevels[s.hop][0].nodeId, `中继 ${s.hop + 1}`)
+                    : `跳 ${s.hop + 1}`}
+                </span>
+                <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">
+                  {s.conns} 条连接
+                </span>
+              </span>
+              <span className="text-default-500">
+                累计 ↑{fmtBytes(s.sent)} ↓{fmtBytes(s.recv)}
+                {s.rttMs > 0 ? ` · RTT ${s.rttMs}ms` : ""} ·{" "}
+                {fmtAgo(s.latestMs)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 原始明细 */}
+      {items.length > 0 && (
+        <button
+          className="text-xs text-primary"
+          type="button"
+          onClick={() => setShowRaw((v) => !v)}
+        >
+          {showRaw ? "▾" : "▸"} 原始明细({items.length} 条)
+        </button>
+      )}
+      {showRaw && (
+        <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto">
+          {items.map((item, idx) => (
+            <li
+              key={idx}
+              className="flex items-start gap-2 text-xs text-default-600"
+            >
+              <span
+                className={
+                  item.kind === "drop-window"
+                    ? "shrink-0 rounded bg-warning/15 px-1.5 py-0.5 text-warning"
+                    : "shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-primary"
+                }
+              >
+                {item.kind === "drop-window" ? "掉包窗口" : "逐跳状态"}
+              </span>
+              <span className="break-all">{item.msg}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function fmtBytes(n: number): string {
+  if (n >= 1 << 30) return `${(n / (1 << 30)).toFixed(1)}G`;
+  if (n >= 1 << 20) return `${(n / (1 << 20)).toFixed(1)}M`;
+  if (n >= 1 << 10) return `${(n / (1 << 10)).toFixed(0)}K`;
+  return `${n}B`;
+}
+
+function fmtAgo(ms: number): string {
+  const d = Date.now() - ms;
+  if (d < 60_000) return `${Math.max(1, Math.round(d / 1000))} 秒前`;
+  return `${Math.round(d / 60_000)} 分钟前`;
 }

@@ -6,6 +6,7 @@ package handler
 
 import (
 	"net/http"
+	"sort"
 	"strconv"
 	"sync"
 	"time"
@@ -20,7 +21,32 @@ type TunnelTelemetryItem struct {
 	Kind string `json:"kind"` // drop-window | hop-status
 	Msg  string `json:"msg"`
 	Time int64  `json:"time"`
+	Hop  int    `json:"hop,omitempty"`
+	CID  uint32 `json:"cid,omitempty"`
+	Sent uint64 `json:"sent,omitempty"`
+	Recv uint64 `json:"recv,omitempty"`
+	RTT  uint64 `json:"rtt,omitempty"`
 }
+
+// TunnelHopSummary 是一跳的聚合视图(近 60s)。
+type TunnelHopSummary struct {
+	Hop      int    `json:"hop"`
+	Conns    int    `json:"conns"` // 活跃连接数(近 60s 去重 cid)
+	Sent     uint64 `json:"sent"`  // 最新一次状态的本跳累计发送
+	Recv     uint64 `json:"recv"`
+	RTTMs    uint64 `json:"rttMs"`
+	LatestMs int64  `json:"latestMs"` // 最新状态时间(0=无)
+}
+
+// TunnelTelemetryView 是 API 输出。
+type TunnelTelemetryView struct {
+	Hops    []TunnelHopSummary    `json:"hops"`
+	Windows []TunnelTelemetryItem `json:"windows"`
+	Items   []TunnelTelemetryItem `json:"items"`
+}
+
+// 活跃判定窗口:状态超过该时长视为静默。
+const telemetryAliveWindowMs = 60_000
 
 var (
 	tunnelTelemetryMu      sync.Mutex
@@ -49,7 +75,10 @@ func (h *Handler) ingestTunnelTelemetry(items []flowUploadTelemetry) {
 		if dup {
 			continue
 		}
-		ring = append(ring, TunnelTelemetryItem{Kind: it.Kind, Msg: it.Msg, Time: it.Time})
+		ring = append(ring, TunnelTelemetryItem{
+			Kind: it.Kind, Msg: it.Msg, Time: it.Time,
+			Hop: it.Hop, CID: it.CID, Sent: it.Sent, Recv: it.Recv, RTT: it.RTT,
+		})
 		if len(ring) > tunnelTelemetryMaxPerTunnel {
 			ring = ring[len(ring)-tunnelTelemetryMaxPerTunnel:]
 		}
@@ -83,5 +112,48 @@ func (h *Handler) tunnelTelemetryAPI(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("隧道ID无效"))
 		return
 	}
-	response.WriteJSON(w, response.OK(h.tunnelTelemetry(tunnelRuleID(id))))
+	response.WriteJSON(w, response.OK(h.tunnelTelemetryView(tunnelRuleID(id))))
+}
+
+// tunnelTelemetryView 聚合遥测:近 60s 内每跳的活跃连接数与最新
+// 计数、掉包窗口告警、以及原始明细(最新在前)。
+func (h *Handler) tunnelTelemetryView(route string) TunnelTelemetryView {
+	items := h.tunnelTelemetry(route)
+	view := TunnelTelemetryView{Items: items, Hops: []TunnelHopSummary{}, Windows: []TunnelTelemetryItem{}}
+	nowMs := telemetryNow()
+	hops := map[int]*TunnelHopSummary{}
+	connSets := map[int]map[uint32]bool{}
+	for _, it := range items {
+		switch it.Kind {
+		case "drop-window":
+			view.Windows = append(view.Windows, it)
+		case "hop-status":
+			if nowMs-it.Time > telemetryAliveWindowMs {
+				continue // 静默:不计入活跃
+			}
+			s := hops[it.Hop]
+			if s == nil {
+				s = &TunnelHopSummary{Hop: it.Hop, Sent: it.Sent, Recv: it.Recv, RTTMs: it.RTT, LatestMs: it.Time}
+				hops[it.Hop] = s
+				connSets[it.Hop] = map[uint32]bool{}
+			}
+			if it.CID != 0 {
+				connSets[it.Hop][it.CID] = true
+			}
+			if it.Time >= s.LatestMs {
+				s.Sent, s.Recv, s.RTTMs, s.LatestMs = it.Sent, it.Recv, it.RTT, it.Time
+			}
+		}
+	}
+	for _, s := range hops {
+		if cs, ok := connSets[s.Hop]; ok {
+			s.Conns = len(cs)
+		}
+		if s.Conns == 0 {
+			s.Conns = 1 // 无 cid 的旧 agent:至少一条
+		}
+		view.Hops = append(view.Hops, *s)
+	}
+	sort.Slice(view.Hops, func(i, j int) bool { return view.Hops[i].Hop < view.Hops[j].Hop })
+	return view
 }
