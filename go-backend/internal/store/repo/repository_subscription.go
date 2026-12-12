@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strconv"
+	"strings"
 	"time"
 
 	"go-backend/internal/store/model"
@@ -420,6 +422,121 @@ func (r *Repository) ApplySubscriptionCounterSamples(nodeID int64, epoch string,
 			Columns: []clause.Column{{Name: "subscription_id"}, {Name: "hour"}},
 			DoUpdates: clause.Assignments(map[string]interface{}{
 				// The first new bucket can overlap an existing legacy hour.
+				"bucket_minutes": gorm.Expr("CASE WHEN subscription_traffic.bucket_minutes > excluded.bucket_minutes THEN subscription_traffic.bucket_minutes ELSE excluded.bucket_minutes END"),
+				"upload_bytes":   gorm.Expr("subscription_traffic.upload_bytes + excluded.upload_bytes"),
+				"download_bytes": gorm.Expr("subscription_traffic.download_bytes + excluded.download_bytes"),
+			}),
+		}).Create(&hourly).Error
+	})
+}
+
+// ApplySubscriptionTrafficFromForwards attributes forward service traffic
+// (from the flow upload) to the subscriptions whose inbounds sit behind
+// those forwards. nftables per-user counters were removed from the agent,
+// so the forward's service bytes are the subscription's usage.
+func (r *Repository) ApplySubscriptionTrafficFromForwards(deltas []InboundForwardTrafficDelta, now time.Time) error {
+	if r == nil || r.db == nil || len(deltas) == 0 {
+		return nil
+	}
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		var relays []model.NodeInboundRelay
+		if err := tx.Find(&relays).Error; err != nil {
+			return err
+		}
+		byForward := make(map[int64][]int64, len(relays))
+		for _, rel := range relays {
+			byForward[rel.ForwardID] = append(byForward[rel.ForwardID], rel.InboundID)
+		}
+		if len(byForward) == 0 {
+			return nil
+		}
+		var subs []model.Subscription
+		if err := tx.Find(&subs).Error; err != nil {
+			return err
+		}
+		byInbound := make(map[int64][]int64, len(subs))
+		for _, s := range subs {
+			if s.SourceAll == 1 {
+				// SourceAll 订阅包含全部入站:用哨兵 id=-1 表示全局
+				byInbound[-1] = append(byInbound[-1], s.ID)
+				continue
+			}
+			for _, idStr := range strings.Split(s.InboundIDs, ",") {
+				idStr = strings.TrimSpace(idStr)
+				if idStr == "" {
+					continue
+				}
+				id, err := strconv.ParseInt(idStr, 10, 64)
+				if err != nil {
+					continue
+				}
+				byInbound[id] = append(byInbound[id], s.ID)
+			}
+		}
+		if len(byInbound) == 0 {
+			return nil
+		}
+		up := map[int64]int64{}
+		down := map[int64]int64{}
+		for _, d := range deltas {
+			if d.BytesIn == 0 && d.BytesOut == 0 {
+				continue
+			}
+			// 无中继映射的转发不属于任何入站,跳过(含 SourceAll:
+			// 其语义是「全部入站」,不含无入站的转发)。
+			inboundIDs := byForward[d.ForwardID]
+			if len(inboundIDs) == 0 {
+				continue
+			}
+			seen := map[int64]bool{}
+			for _, inboundID := range inboundIDs {
+				for _, subID := range byInbound[inboundID] {
+					if !seen[subID] {
+						seen[subID] = true
+						up[subID] += d.BytesIn
+						down[subID] += d.BytesOut
+					}
+				}
+			}
+			for _, subID := range byInbound[-1] { // SourceAll 订阅
+				if !seen[subID] {
+					seen[subID] = true
+					up[subID] += d.BytesIn
+					down[subID] += d.BytesOut
+				}
+			}
+		}
+		if len(up) == 0 && len(down) == 0 {
+			return nil
+		}
+		hour := now.UnixMilli() - now.UnixMilli()%int64(15*time.Minute/time.Millisecond)
+		ids := make([]int64, 0, len(up)+len(down))
+		seenIDs := map[int64]bool{}
+		for id := range up {
+			seenIDs[id] = true
+		}
+		for id := range down {
+			seenIDs[id] = true
+		}
+		for id := range seenIDs {
+			ids = append(ids, id)
+		}
+		var hourly []model.SubscriptionTraffic
+		for _, id := range ids {
+			if err := tx.Model(&model.Subscription{}).Where("id = ?", id).Updates(map[string]interface{}{
+				"upload_bytes":   gorm.Expr("upload_bytes + ?", up[id]),
+				"download_bytes": gorm.Expr("download_bytes + ?", down[id]),
+			}).Error; err != nil {
+				return err
+			}
+			hourly = append(hourly, model.SubscriptionTraffic{
+				SubscriptionID: id, Hour: hour, BucketMinutes: 15,
+				UploadBytes: up[id], DownloadBytes: down[id],
+			})
+		}
+		return tx.Clauses(clause.OnConflict{
+			Columns: []clause.Column{{Name: "subscription_id"}, {Name: "hour"}},
+			DoUpdates: clause.Assignments(map[string]interface{}{
 				"bucket_minutes": gorm.Expr("CASE WHEN subscription_traffic.bucket_minutes > excluded.bucket_minutes THEN subscription_traffic.bucket_minutes ELSE excluded.bucket_minutes END"),
 				"upload_bytes":   gorm.Expr("subscription_traffic.upload_bytes + excluded.upload_bytes"),
 				"download_bytes": gorm.Expr("subscription_traffic.download_bytes + excluded.download_bytes"),

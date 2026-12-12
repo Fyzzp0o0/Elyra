@@ -108,6 +108,11 @@ func (h *Handler) commitFlowUploadBatch(nodeID int64, batch *flowUploadBatch, no
 	if err := h.repo.ApplyInboundTrafficFromForwards(inboundDeltas); err != nil {
 		return err
 	}
+	// 订阅流量:转发服务字节按「转发→入站→订阅」归属到订阅的
+	// 用量(内核用户计数器已随 nft 移除,这是订阅流量的唯一来源)。
+	if err := h.repo.ApplySubscriptionTrafficFromForwards(inboundDeltas, now); err != nil {
+		return err
+	}
 	ids := make([]int64, 0, len(shares))
 	for id := range shares {
 		ids = append(ids, id)
