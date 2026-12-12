@@ -8,6 +8,10 @@ import {
   type TunnelTelemetryView,
 } from "@/api";
 import {
+  TunnelTopologyPathRow,
+  type TunnelTopologyPath,
+} from "@/pages/node/tunnel-monitor-view";
+import {
   Modal,
   ModalContent,
   ModalHeader,
@@ -547,9 +551,10 @@ export function TunnelDiagnosisModal({
 }
 
 
-// TelemetryPanel — 全链路拓扑状态(实时):数据面遥测驱动的
-// 拓扑视图(替代原探测驱动的「隧道质量」):节点 + 跳间实时 RTT +
-// 每台机器的连接数与流量,同跳多台上下堆叠。
+// TelemetryPanel — 与「全链路拓扑状态(实时)」同款组件
+// (TunnelTopologyPathRow 原样复用),数据源换成链路遥测(数据面):
+// 每跳显示遥测 RTT(无测量显示「在线」)、活跃连接数;掉包窗口
+// 告警与原始明细保留在下方折叠区。
 function TelemetryPanel({
   telemetry,
   tunnel,
@@ -576,127 +581,99 @@ function TelemetryPanel({
   const windows = telemetry.windows ?? [];
   const items = telemetry.items ?? [];
 
-  // 一台机器的状态:活跃(绿,含 RTT)/ 告警(黄)/ 静默(灰)
-  const machine = (hopIdx: number, nodeId: number) => {
-    const s = hopByKey.get(`${hopIdx}:${nodeId}`);
-    if (!s || s.latestMs === 0) {
-      return { dot: "bg-default-400", rtt: 0, conns: 0, stale: true };
+  // 遥测 → 原组件的路径结构:每台机器一条 hop 边。
+  const buildPaths = (): TunnelTopologyPath[] => {
+    const paths: TunnelTopologyPath[] = [];
+    const prevOf = (levelIdx: number): number => {
+      if (levelIdx === 0) return entryIds[0] ?? 0;
+      const prev = hopLevels[levelIdx - 1];
+      return prev?.[0]?.nodeId ?? (entryIds[0] ?? 0);
+    };
+    if (hopLevels.length === 0) {
+      // 无中继跳:入口 → 每台出口机器
+      for (const exit of exitIds) {
+        const s = hopByKey.get(`0:${exit}`);
+        paths.push({
+          key: `exit-${exit}`,
+          hops: [
+            {
+              fromNodeId: entryIds[0] ?? 0,
+              fromNodeName: nameOf(entryIds[0] ?? 0, "入口"),
+              toNodeId: exit,
+              toNodeName: nameOf(exit, `出口 #${exit}`),
+              latency: s?.rttMs ?? 0,
+              loss: 0,
+              connsLabel: s ? `${s.conns} 条连接` : undefined,
+              errorMessage: s ? undefined : "无状态",
+            },
+          ],
+        });
+      }
+      return paths;
     }
-    if (windows.length > 0) {
-      return { dot: "bg-warning", rtt: s.rttMs, conns: s.conns, stale: false };
+    // 有中继跳:入口 → 每跳每台机器 → 出口
+    for (let i = 0; i < hopLevels.length; i++) {
+      for (const n of hopLevels[i]) {
+        const s = hopByKey.get(`${i}:${n.nodeId}`);
+        paths.push({
+          key: `hop${i}-${n.nodeId}`,
+          hops: [
+            {
+              fromNodeId: prevOf(i),
+              fromNodeName: i === 0
+                ? nameOf(entryIds[0] ?? 0, "入口")
+                : nameOf(prevOf(i), `中继 ${i}`),
+              toNodeId: n.nodeId,
+              toNodeName: nameOf(n.nodeId, `中继 ${i + 1}`),
+              latency: s?.rttMs ?? 0,
+              loss: 0,
+              connsLabel: s ? `${s.conns} 条连接` : undefined,
+              errorMessage: s ? undefined : "无状态",
+            },
+          ],
+        });
+      }
     }
-    return { dot: "bg-success", rtt: s.rttMs, conns: s.conns, stale: false };
+    return paths;
   };
 
-  const chip = (name: string, dot: string, sub: string, title: string) => (
-    <span
-      className="rounded-lg border border-divider bg-background px-2.5 py-1 text-xs"
-      title={title}
-    >
-      <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${dot}`} />
-      <span className="font-medium">{name}</span>
-      {sub ? (
-        <span className="ml-1.5 text-[10px] text-default-500">{sub}</span>
-      ) : null}
-    </span>
-  );
-
-  // 跳间连线 + RTT 标签(与旧「全链路拓扑状态」同语言)
-  const hopLink = (hopIdx: number, nodeId: number) => {
-    const m = machine(hopIdx, nodeId);
-    const rttColor = m.stale
-      ? "text-default-400"
-      : m.dot === "bg-warning"
-        ? "text-warning"
-        : "text-success";
-    return (
-      <div className="flex min-w-[64px] shrink-0 flex-col items-center px-1">
-        <span className={`text-[10px] font-mono leading-none ${rttColor}`}>
-          {m.stale ? "—" : m.rtt > 0 ? `${m.rtt}ms` : "在线"}
-        </span>
-        <div className="relative h-[2px] w-full bg-default-200">
-          <span className="absolute -right-1 -top-[3px] h-2 w-2 rounded-full bg-default-400" />
-        </div>
-      </div>
-    );
-  };
+  const paths = buildPaths();
 
   return (
     <div className="mb-4 rounded-xl border border-divider bg-content1/40 p-3">
-      <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+      <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold">
         全链路拓扑状态 (实时)
         <span className="text-[10px] font-normal text-default-400">
           数据面自报 · 每 10 秒
         </span>
       </h3>
 
-      {/* 拓扑主行:入口 → 各级中继(上下堆叠)→ 出口 */}
-      <div className="flex min-w-max items-center gap-1 overflow-x-auto pb-1">
-        {entryIds.map((id) => (
-          <span key={`e${id}`} className="flex items-center gap-1">
-            {chip(nameOf(id, `入口 #${id}`), "bg-blue-500", "", "入口")}
-            <span className="h-px w-4 bg-divider" />
-          </span>
-        ))}
-        {hopLevels.map((level, idx) => (
-          <span key={`h${idx}`} className="flex items-center gap-1">
-            {hopLink(idx, level[0]?.nodeId ?? 0)}
-            <span className="flex flex-col gap-1.5">
-              {level.map((n) => {
-                const m = machine(idx, n.nodeId);
-                return chip(
-                  nameOf(n.nodeId, `中继 ${idx + 1}`),
-                  m.dot,
-                  m.conns > 0 ? `${m.conns}条` : "",
-                  m.stale
-                    ? "60 秒内无状态"
-                    : `${m.conns} 条连接 · RTT ${m.rtt}ms`,
-                );
-              })}
-            </span>
-          </span>
-        ))}
-        {exitIds.length > 0 && (
-          <span className="flex items-center gap-1">
-            <span className="h-px w-4 bg-divider" />
-            <span className="flex flex-col gap-1.5">
-              {exitIds.map((id) =>
-                chip(nameOf(id, `出口 #${id}`), "bg-default-500", "", "出口"),
-              )}
-            </span>
-          </span>
-        )}
-      </div>
+      {paths.length > 0 ? (
+        <div className="max-h-60 space-y-1 overflow-auto pb-1">
+          {paths.map((path) => (
+            <div
+              key={path.key}
+              className={
+                paths.indexOf(path) === 0
+                  ? "overflow-x-auto"
+                  : "overflow-x-auto border-t border-dashed border-divider/60"
+              }
+            >
+              <TunnelTopologyPathRow path={path} />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="py-3 text-center text-xs text-default-500">
+          暂无数据面状态(空闲隧道在预建连接心跳上报后显示)
+        </div>
+      )}
 
       {/* 掉包窗口告警 */}
       {windows.length > 0 && (
         <div className="mt-2 flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-xs text-warning">
           <span>⚠</span>
           <span>{windows[0].msg}</span>
-        </div>
-      )}
-
-      {/* 每台机器流量明细 */}
-      {telemetry.hops.length > 0 && (
-        <div className="mt-2 space-y-1">
-          {telemetry.hops.map((s) => (
-            <div
-              key={`${s.hop}-${s.nodeId}`}
-              className="flex items-center justify-between rounded-lg border border-divider bg-background px-2.5 py-1 text-xs"
-            >
-              <span className="flex items-center gap-2">
-                <span className="inline-block h-2 w-2 rounded-full bg-success" />
-                <span>{nameOf(s.nodeId, `中继 ${s.hop + 1}`)}</span>
-                <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">
-                  {s.conns} 条连接
-                </span>
-              </span>
-              <span className="text-default-500">
-                流量 ↑{fmtBytes(s.sent)} ↓{fmtBytes(s.recv)}
-                {s.rttMs > 0 ? ` · RTT ${s.rttMs}ms` : ""} · {fmtAgo(s.latestMs)}
-              </span>
-            </div>
-          ))}
         </div>
       )}
 
@@ -726,15 +703,3 @@ function TelemetryPanel({
   );
 }
 
-function fmtBytes(n: number): string {
-  if (n >= 1 << 30) return `${(n / (1 << 30)).toFixed(1)}G`;
-  if (n >= 1 << 20) return `${(n / (1 << 20)).toFixed(1)}M`;
-  if (n >= 1 << 10) return `${(n / (1 << 10)).toFixed(0)}K`;
-  return `${n}B`;
-}
-
-function fmtAgo(ms: number): string {
-  const d = Date.now() - ms;
-  if (d < 60_000) return `${Math.max(1, Math.round(d / 1000))} 秒前`;
-  return `${Math.round(d / 60_000)} 分钟前`;
-}

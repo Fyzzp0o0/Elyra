@@ -555,9 +555,10 @@ const parseTunnelQualityChainDetails = (
 
 type TunnelTopologyHop = TunnelQualityHopApiItem & {
   errorMessage?: string;
+  connsLabel?: string;
 };
 
-interface TunnelTopologyPath {
+export interface TunnelTopologyPath {
   key: string;
   hops: TunnelTopologyHop[];
   alternativeNodeIndex?: number;
@@ -672,7 +673,7 @@ const buildTunnelTopologyPaths = (
   return paths;
 };
 
-function TunnelTopologyPathRow({ path }: { path: TunnelTopologyPath }) {
+export function TunnelTopologyPathRow({ path }: { path: TunnelTopologyPath }) {
   return (
     <div className="flex min-w-max items-center py-2">
       {path.hops.map((hop, index) => {
@@ -704,7 +705,9 @@ function TunnelTopologyPathRow({ path }: { path: TunnelTopologyPath }) {
                 className={`mb-1 text-[10px] font-mono leading-none ${colorClass}`}
               >
                 {hop.latency >= 0 && !hop.errorMessage
-                  ? `${hop.latency.toFixed(0)}ms`
+                  ? hop.latency > 0
+                    ? `${hop.latency.toFixed(0)}ms`
+                    : "在线"
                   : "超时"}
               </span>
               <div
@@ -717,7 +720,11 @@ function TunnelTopologyPathRow({ path }: { path: TunnelTopologyPath }) {
               <span
                 className={`mt-1.5 text-[10px] font-mono leading-none ${hop.errorMessage || hop.loss > 0 ? "text-warning" : "text-default-400"}`}
               >
-                {hop.errorMessage ? "探测失败" : `${hop.loss.toFixed(0)}% 丢包`}
+                {hop.errorMessage
+                  ? "探测失败"
+                  : hop.connsLabel
+                    ? hop.connsLabel
+                    : `${hop.loss.toFixed(0)}% 丢包`}
               </span>
             </div>
             <TopologyNodeChip
@@ -732,7 +739,7 @@ function TunnelTopologyPathRow({ path }: { path: TunnelTopologyPath }) {
   );
 }
 
-function TopologyNodeChip({
+export function TopologyNodeChip({
   name,
   isAlternative = false,
   borderColor = "",
