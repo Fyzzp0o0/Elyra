@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ChevronDownIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon } from "lucide-react";
 
 import { FieldContainer, extractText, type FieldMetaProps } from "./shared";
 
@@ -161,7 +161,7 @@ export function Select<T>({
   items,
   label,
   onChange,
-  onClick,
+  onClick: _onClick,
   onSelectionChange,
   placeholder,
   selectedKeys,
@@ -231,7 +231,6 @@ export function Select<T>({
   }, [isDisabled]);
 
   const selectedArray = Array.from(selected);
-  const singleValue = selectedArray[0] ?? "";
   const optionLabelMap = React.useMemo(() => {
     return new Map(options.map((option) => [option.key, option.label]));
   }, [options]);
@@ -262,30 +261,75 @@ export function Select<T>({
     onSelectionChange?.(next);
   };
 
-  const handleChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    onChange?.(event);
+  void onChange;
+  void _onClick;
 
-    if (!onSelectionChange) {
-      return;
+  const renderSingleListbox = () => {
+    if (!isExpanded) {
+      return null;
     }
 
-    if (selectionMode === "multiple") {
-      const values = Array.from(event.target.selectedOptions).map(
-        (option) => option.value,
-      );
+    const placementClasses =
+      dropdownPlacement === "top" ? "bottom-full mb-1" : "top-full mt-1";
 
-      onSelectionChange(new Set(values));
+    return (
+      <div
+        ref={listboxRef}
+        className={cn(
+          "absolute left-0 z-50 w-full space-y-1 overflow-y-auto rounded-md border border-divider bg-background p-2 shadow-md max-h-56 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]",
+          placementClasses,
+        )}
+        id={`${generatedId}-listbox`}
+        role="listbox"
+      >
+        {options.length === 0 ? (
+          <div
+            className={cn("px-2 py-1 text-default-500", textSizeClass(size))}
+          >
+            {t("暂无可选项")}
+          </div>
+        ) : (
+          options.map((option) => {
+            const optionDisabled = isDisabled || disabled.has(option.key);
+            const optionSelected = selected.has(option.key);
 
-      return;
-    }
-
-    if (!event.target.value) {
-      onSelectionChange(new Set());
-
-      return;
-    }
-
-    onSelectionChange(new Set([event.target.value]));
+            return (
+              <button
+                key={option.key}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left",
+                  optionDisabled
+                    ? "cursor-not-allowed opacity-60"
+                    : "cursor-pointer hover:bg-default-100",
+                  optionSelected ? "bg-default-100" : "",
+                )}
+                disabled={optionDisabled}
+                type="button"
+                onClick={() => {
+                  if (optionDisabled) {
+                    return;
+                  }
+                  onSelectionChange?.(new Set([option.key]));
+                  setIsExpanded(false);
+                }}
+              >
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 truncate text-foreground",
+                    textSizeClass(size),
+                  )}
+                >
+                  {option.label}
+                </span>
+                {optionSelected ? (
+                  <CheckIcon className="h-4 w-4 flex-shrink-0 text-primary" />
+                ) : null}
+              </button>
+            );
+          })
+        )}
+      </div>
+    );
   };
 
   const renderMultipleListbox = () => {
@@ -405,43 +449,46 @@ export function Select<T>({
           {renderMultipleListbox()}
         </div>
       ) : (
-        <div className="relative w-full">
-          <select
-            aria-invalid={isInvalid}
+        <div ref={containerRef} className={cn("relative w-full", className)}>
+          <button
+            aria-controls={`${generatedId}-listbox`}
+            aria-expanded={isExpanded}
+            aria-haspopup="listbox"
             aria-label={label ? undefined : ariaLabel}
             className={cn(
-              "w-full appearance-none rounded-md border border-input bg-background py-0 pl-3 pr-9 text-foreground transition-[border-color,box-shadow] duration-150 focus:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 dark:[color-scheme:dark]",
+              "flex w-full min-w-0 items-center gap-2 overflow-hidden rounded-md border border-input bg-background px-3 py-2 text-left transition-[border-color,box-shadow] duration-150 focus:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25",
               isInvalid
                 ? "border-danger focus-visible:border-danger focus-visible:ring-danger/20"
                 : "",
+              isDisabled ? "cursor-not-allowed opacity-60" : "",
               sizeClass(size),
               classNames?.trigger,
-              className,
             )}
             disabled={isDisabled}
             id={generatedId}
-            required={isRequired}
-            value={singleValue}
-            onChange={handleChange}
-            onClick={onClick}
+            type="button"
+            onClick={() => setIsExpanded((prev) => !prev)}
           >
-            {/* Native pickers list every option: the placeholder only stands
-              in while nothing is chosen. */}
-            {singleValue === "" && !options.some((o) => o.key === "") && (
-              <option value="">{placeholder ?? t("请选择")}</option>
-            )}
-            {options.map((option) => (
-              <option
-                key={option.key}
-                className="bg-background text-foreground"
-                disabled={disabled.has(option.key)}
-                value={option.key}
-              >
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <ChevronDownIcon className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-default-400" />
+            <span
+              className={cn(
+                "block min-w-0 flex-1 truncate",
+                textSizeClass(size),
+                selectedArray.length > 0
+                  ? "text-foreground"
+                  : "text-default-500",
+              )}
+              title={selectedArray.length > 0 ? selectedFullText : undefined}
+            >
+              {selectedText}
+            </span>
+            <ChevronDownIcon
+              className={cn(
+                "h-4 w-4 flex-shrink-0 text-default-500 transition-transform",
+                isExpanded ? "rotate-180" : "rotate-0",
+              )}
+            />
+          </button>
+          {renderSingleListbox()}
         </div>
       )}
     </FieldContainer>
