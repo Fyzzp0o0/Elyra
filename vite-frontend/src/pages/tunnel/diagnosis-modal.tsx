@@ -603,8 +603,7 @@ function TelemetryPanel({
               toNodeName: nameOf(exit, `出口 #${exit}`),
               latency: s?.rttMs ?? 0,
               loss: 0,
-              connsLabel: s ? `${s.conns} 条连接` : undefined,
-              errorMessage: s ? undefined : "无状态",
+              connsLabel: s ? `${s.conns} 条连接` : "暂无数据",
             },
           ],
         });
@@ -627,8 +626,7 @@ function TelemetryPanel({
               toNodeName: nameOf(n.nodeId, `中继 ${i + 1}`),
               latency: s?.rttMs ?? 0,
               loss: 0,
-              connsLabel: s ? `${s.conns} 条连接` : undefined,
-              errorMessage: s ? undefined : "无状态",
+              connsLabel: s ? `${s.conns} 条连接` : "暂无数据",
             },
           ],
         });
