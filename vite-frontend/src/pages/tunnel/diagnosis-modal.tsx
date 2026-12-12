@@ -615,8 +615,9 @@ function TelemetryPanel({
         {hopLevels.map((level, idx) => (
           <span key={`h${idx}`} className="flex items-center gap-2">
             <span className="h-px w-3 bg-divider" />
-            {/* 同跳多台机器 = 并行负载,逐台显示各自状态 */}
-            <span className="flex items-center gap-1.5">
+            {/* 同跳多台机器 = 并行负载,逐台显示各自状态;
+                上下堆叠,与画布自动排版一致 */}
+            <span className="flex flex-col gap-1.5">
               {level.map((n) => (
                 <span
                   key={n.nodeId}
