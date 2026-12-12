@@ -59,9 +59,10 @@ func (h *Handler) inboundImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Links     string   `json:"links"`
-		RelayOnly bool     `json:"relayOnly"`
-		Tags      []string `json:"tags"`
+		Links          string   `json:"links"`
+		RelayOnly      bool     `json:"relayOnly"`
+		Tags           []string `json:"tags"`
+		AllowDuplicate bool     `json:"allowDuplicate"`
 	}
 	if err := decodeJSON(r.Body, &req); err != nil {
 		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
@@ -99,18 +100,20 @@ func (h *Handler) inboundImport(w http.ResponseWriter, r *http.Request) {
 	// 只把「仍被引用」的外部入站计入去重:组/订阅删除后留下的
 	// 孤儿入站不应再挡住新导入(此前批量删除后残留孤儿导致
 	// 「已经导入过」误报)。
-	referenced := h.referencedInboundIDs()
 	seen := make(map[string]string) // key → 已存在入站名(用于报错)
-	for _, row := range existing {
-		if !isExternalInbound(&row) {
-			continue
-		}
-		if _, ok := referenced[row.ID]; !ok {
-			continue // 孤儿:不参与去重
-		}
-		key := externalKey(row.Listen, row.Port)
-		if _, ok := seen[key]; !ok {
-			seen[key] = row.Name
+	if !req.AllowDuplicate {
+		referenced := h.referencedInboundIDs()
+		for _, row := range existing {
+			if !isExternalInbound(&row) {
+				continue
+			}
+			if _, ok := referenced[row.ID]; !ok {
+				continue // 孤儿:不参与去重
+			}
+			key := externalKey(row.Listen, row.Port)
+			if _, ok := seen[key]; !ok {
+				seen[key] = row.Name
+			}
 		}
 	}
 

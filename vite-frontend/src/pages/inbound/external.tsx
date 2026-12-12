@@ -78,6 +78,7 @@ export function ImportModal({
   const [manual, setManual] = useState<ManualNode>(emptyManualNode);
   const [tags, setTags] = useState<string[]>([]);
   const [links, setLinks] = useState("");
+  const [allowDuplicate, setAllowDuplicate] = useState(false);
   const [relayOnly, setRelayOnly] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -171,7 +172,7 @@ export function ImportModal({
     }
     setSaving(true);
     try {
-      const res = await importInbounds(text, relayOnly, tags);
+      const res = await importInbounds(text, relayOnly, tags, allowDuplicate);
       const failed = res.data?.errors ?? [];
 
       setErrors(failed);
@@ -314,6 +315,13 @@ export function ImportModal({
               onChange={setTags}
             />
           )}
+          <Checkbox
+            isSelected={allowDuplicate}
+            onValueChange={setAllowDuplicate}
+          >
+            允许导入重复地址(同 IP:端口 的节点也保留,用于同名机器
+            不同线路的场景)
+          </Checkbox>
           <Checkbox isSelected={relayOnly} onValueChange={setRelayOnly}>
             <span className="text-sm">
               只通过我的转发访问（订阅里不放直连，只放中转线路）

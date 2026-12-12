@@ -1421,11 +1421,13 @@ export const importInbounds = (
   links: string,
   relayOnly: boolean,
   tags: string[] = [],
+  allowDuplicate = false,
 ) =>
   Network.post<{ created: number[]; errors: string[] }>("/inbound/import", {
     links,
     relayOnly,
     tags,
+    allowDuplicate,
   });
 export const setInboundTags = (ids: number[], tags: string[]) =>
   Network.post("/inbound/tags", { ids, tags });
