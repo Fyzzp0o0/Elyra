@@ -121,6 +121,9 @@ export function TunnelDiagnosisModal({
                       ? "端口转发"
                       : "隧道转发"}
                   </span>
+                  <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
+                    传输:{transportLabel(currentDiagnosisTunnel.transport)}
+                  </span>
                 </div>
               )}
             </ModalHeader>
@@ -698,4 +701,19 @@ function TelemetryPanel({
       )}
     </div>
   );
+}
+
+function transportLabel(transport?: string): string {
+  switch (transport) {
+    case "quic":
+      return "QUIC(UDP)";
+    case "ws":
+      return "WebSocket";
+    case "wss":
+      return "WSS(WebSocket+TLS)";
+    case "tcp":
+      return "仅TCP";
+    default:
+      return transport || "仅TCP";
+  }
 }
