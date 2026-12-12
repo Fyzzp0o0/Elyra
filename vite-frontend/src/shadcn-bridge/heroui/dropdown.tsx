@@ -99,12 +99,15 @@ export function DropdownTrigger({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <span
-      className="inline-flex max-w-full"
+    <button
+      aria-expanded={ctx.isExpanded}
+      aria-haspopup="menu"
+      className="inline-flex max-w-full items-center border-0 bg-transparent p-0 text-left"
+      type="button"
       onClick={() => ctx.setIsExpanded(!ctx.isExpanded)}
     >
       {children}
-    </span>
+    </button>
   );
 }
 
