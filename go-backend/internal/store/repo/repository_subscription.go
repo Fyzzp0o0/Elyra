@@ -454,23 +454,75 @@ func (r *Repository) ApplySubscriptionTrafficFromForwards(deltas []InboundForwar
 		if err := tx.Find(&subs).Error; err != nil {
 			return err
 		}
-		byInbound := make(map[int64][]int64, len(subs))
-		for _, s := range subs {
-			if s.SourceAll == 1 {
-				// SourceAll 订阅包含全部入站:用哨兵 id=-1 表示全局
-				byInbound[-1] = append(byInbound[-1], s.ID)
-				continue
+		var groups []model.NodeGroup
+		if err := tx.Find(&groups).Error; err != nil {
+			return err
+		}
+		groupByID := make(map[int64]model.NodeGroup, len(groups))
+		for _, g := range groups {
+			groupByID[g.ID] = g
+		}
+		groupAllInbounds := map[int64]bool{}
+		for _, g := range groups {
+			if g.SourceAll == 1 {
+				groupAllInbounds[g.ID] = true
 			}
-			for _, idStr := range strings.Split(s.InboundIDs, ",") {
+		}
+		byInbound := make(map[int64][]int64, len(subs))
+		appendInbound := func(subID, inboundID int64) {
+			for _, existing := range byInbound[inboundID] {
+				if existing == subID {
+					return
+				}
+			}
+			byInbound[inboundID] = append(byInbound[inboundID], subID)
+		}
+		parseIDs := func(raw string) []int64 {
+			var out []int64
+			for _, idStr := range strings.Split(raw, ",") {
 				idStr = strings.TrimSpace(idStr)
 				if idStr == "" {
 					continue
 				}
 				id, err := strconv.ParseInt(idStr, 10, 64)
-				if err != nil {
+				if err == nil {
+					out = append(out, id)
+				}
+			}
+			return out
+		}
+		for _, s := range subs {
+			if s.SourceAll == 1 {
+				// SourceAll 订阅包含全部入站:用哨兵 id=-1 表示全局
+				appendInbound(s.ID, -1)
+				continue
+			}
+			seen := map[int64]bool{}
+			for _, id := range parseIDs(s.InboundIDs) {
+				if !seen[id] {
+					seen[id] = true
+					appendInbound(s.ID, id)
+				}
+			}
+			// 节点组间接引用:订阅 → 组 → 组内入站
+			for _, gid := range parseIDs(s.GroupIDs) {
+				g, ok := groupByID[gid]
+				if !ok {
 					continue
 				}
-				byInbound[id] = append(byInbound[id], s.ID)
+				if g.SourceAll == 1 {
+					if !seen[-1] {
+						seen[-1] = true
+						appendInbound(s.ID, -1)
+					}
+					continue
+				}
+				for _, id := range parseIDs(g.InboundIDs) {
+					if !seen[id] {
+						seen[id] = true
+						appendInbound(s.ID, id)
+					}
+				}
 			}
 		}
 		if len(byInbound) == 0 {

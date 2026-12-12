@@ -62,3 +62,44 @@ func TestApplySubscriptionTrafficFromForwards(t *testing.T) {
 		t.Fatalf("subscription_traffic rows = %d, want 2", len(rows))
 	}
 }
+
+// TestSubscriptionTrafficViaNodeGroup:订阅经节点组间接引用入站
+// (现网形态:订阅 group_ids → 组 inbound_ids → 中继 → 转发)。
+func TestSubscriptionTrafficViaNodeGroup(t *testing.T) {
+	r, err := Open(filepath.Join(t.TempDir(), "sub_group.db"))
+	if err != nil {
+		t.Fatalf("Open() error = %v", err)
+	}
+	defer r.Close()
+
+	inb := &model.NodeInbound{
+		ID: 803, NodeID: 1, Name: "inb", Protocol: "vless", Listen: "0.0.0.0", Port: 443, Enabled: 1,
+	}
+	if err := r.db.Create(inb).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := r.db.Create(&model.NodeInboundRelay{InboundID: 803, ForwardID: 903, Name: "rel", Managed: 1}).Error; err != nil {
+		t.Fatal(err)
+	}
+	grp := &model.NodeGroup{ID: 301, Name: "g1", InboundIDs: "803"}
+	if err := r.db.Create(grp).Error; err != nil {
+		t.Fatal(err)
+	}
+	sub := &model.Subscription{ID: 503, Name: "s3", Token: "tok-sub-grp", Kind: "own", GroupIDs: "301"}
+	if err := r.db.Create(sub).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	if err := r.ApplySubscriptionTrafficFromForwards([]InboundForwardTrafficDelta{
+		{ForwardID: 903, BytesIn: 700, BytesOut: 900},
+	}, time.Now()); err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	var got model.Subscription
+	if err := r.db.First(&got, 503).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got.UploadBytes != 700 || got.DownloadBytes != 900 {
+		t.Fatalf("group-linked sub bytes = %d/%d, want 700/900", got.UploadBytes, got.DownloadBytes)
+	}
+}
