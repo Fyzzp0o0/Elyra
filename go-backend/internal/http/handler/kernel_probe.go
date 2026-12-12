@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -203,7 +204,7 @@ func panelNoRoute(err error) bool {
 		errors.Is(err, syscall.EAFNOSUPPORT)
 }
 
-func probeInboundAt(ctx context.Context, host string, port int) (reachProbe, error) {
+func probeInboundAt(ctx context.Context, row *model.NodeInbound, host string, port int) (reachProbe, error) {
 	now := time.Now()
 	if host == "" {
 		return reachProbe{Skipped: true, CheckedAt: now.UnixMilli()}, nil
@@ -215,12 +216,114 @@ func probeInboundAt(ctx context.Context, host string, port int) (reachProbe, err
 		}
 		return reachProbe{Error: probeErrorText(err), CheckedAt: time.Now().UnixMilli()}, nil
 	}
-	_ = conn.Close()
+	defer conn.Close()
+	// 外部 socks5 入站:TCP 通不代表可用,继续验证 SOCKS5 握手
+	// (方法协商 + 用户名密码认证 + CONNECT 1.1.1.1:443),避免
+	// 凭据错误或服务异常的节点被误判为可用。
+	if row != nil && isExternalInbound(row) && strings.EqualFold(row.Protocol, "socks5") {
+		u, pw := "", ""
+		if p := importedProxy(row); p != nil {
+			str := func(k string) string {
+				if v, ok := p[k]; ok {
+					if s, ok := v.(string); ok {
+						return strings.TrimSpace(s)
+					}
+				}
+				return ""
+			}
+			u, pw = str("username"), str("password")
+		}
+		if err := socks5Verify(ctx, conn, u, pw); err != nil {
+			return reachProbe{Error: probeErrorText(err), CheckedAt: time.Now().UnixMilli()}, nil
+		}
+	}
 	latency := time.Since(now).Milliseconds()
 	if latency < 1 {
 		latency = 1
 	}
 	return reachProbe{OK: true, LatencyMs: latency, CheckedAt: time.Now().UnixMilli()}, nil
+}
+
+// socks5Verify performs a full SOCKS5 handshake (RFC 1928) plus a CONNECT
+// to 1.1.1.1:443, verifying method negotiation, optional username/password
+// authentication and the node's egress capability.
+func socks5Verify(ctx context.Context, conn net.Conn, username, password string) error {
+	const stepTimeout = 6 * time.Second
+	step := func(fn func() error) error {
+		done := make(chan error, 1)
+		go func() { done <- fn() }()
+		select {
+		case err := <-done:
+			return err
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(stepTimeout):
+			return errors.New("socks5 握手超时")
+		}
+	}
+	readFull := func(buf []byte) error {
+		_, err := io.ReadFull(conn, buf)
+		return err
+	}
+	_ = conn.SetDeadline(time.Now().Add(stepTimeout + 2*time.Second))
+	defer conn.SetDeadline(time.Time{})
+
+	// 方法协商:no-auth + 用户名密码
+	if err := step(func() error {
+		_, err := conn.Write([]byte{0x05, 0x02, 0x00, 0x02})
+		return err
+	}); err != nil {
+		return fmt.Errorf("socks5 无法写入协商请求: %w", err)
+	}
+	var reply [2]byte
+	if err := step(func() error { return readFull(reply[:]) }); err != nil {
+		return fmt.Errorf("socks5 协商无响应: %w", err)
+	}
+	if reply[0] != 0x05 {
+		return errors.New("socks5 协议版本不符")
+	}
+	switch reply[1] {
+	case 0x00: // 无认证
+	case 0x02: // 用户名密码
+		if err := step(func() error {
+			if len(username) > 255 || len(password) > 255 {
+				return errors.New("socks5 凭据过长")
+			}
+			buf := []byte{0x01, byte(len(username))}
+			buf = append(buf, username...)
+			buf = append(buf, byte(len(password)))
+			buf = append(buf, password...)
+			_, err := conn.Write(buf)
+			return err
+		}); err != nil {
+			return fmt.Errorf("socks5 无法发送凭据: %w", err)
+		}
+		var authReply [2]byte
+		if err := step(func() error { return readFull(authReply[:]) }); err != nil {
+			return fmt.Errorf("socks5 认证无响应: %w", err)
+		}
+		if authReply[1] != 0x00 {
+			return errors.New("socks5 用户名或密码错误")
+		}
+	default:
+		return errors.New("socks5 不支持可用的认证方式")
+	}
+
+	// CONNECT 1.1.1.1:443 验证出站能力
+	if err := step(func() error {
+		_, err := conn.Write([]byte{0x05, 0x01, 0x00, 0x01, 1, 1, 1, 1, 0x01, 0xBB})
+		return err
+	}); err != nil {
+		return fmt.Errorf("socks5 无法发起连接: %w", err)
+	}
+	var connReply [4]byte
+	if err := step(func() error { return readFull(connReply[:]) }); err != nil {
+		return fmt.Errorf("socks5 连接无响应: %w", err)
+	}
+	if connReply[1] != 0x00 {
+		return errors.New("socks5 节点无法出站连接目标")
+	}
+	return nil
 }
 
 // probeInboundFromNode is the fallback when the panel cannot route to a
@@ -312,7 +415,7 @@ func (h *Handler) probeInboundReach(ctx context.Context, ids []int64) (map[int64
 			defer wg.Done()
 			defer func() { <-sem }()
 			probePort := effectiveSharePort(&row)
-			p, err := probeInboundAt(ctx, hosts[row.ID], probePort)
+			p, err := probeInboundAt(ctx, &row, hosts[row.ID], probePort)
 			if errors.Is(err, errPanelNoRoute) && !isExternalInbound(&row) {
 				p = h.probeInboundFromNode(row.NodeID, hosts[row.ID], probePort)
 			}

@@ -110,7 +110,11 @@ func (h *Handler) inboundImport(w http.ResponseWriter, r *http.Request) {
 			if _, ok := referenced[row.ID]; !ok {
 				continue // 孤儿:不参与去重
 			}
-			key := externalKey(row.Listen, row.Port)
+			u, pw := "", ""
+			if p := importedProxy(&row); p != nil {
+				u, pw = proxyCreds(p)
+			}
+			key := externalKeyWithCreds(row.Listen, row.Port, u, pw)
 			if _, ok := seen[key]; !ok {
 				seen[key] = row.Name
 			}
@@ -120,9 +124,10 @@ func (h *Handler) inboundImport(w http.ResponseWriter, r *http.Request) {
 	res := externalImportResult{Created: []int64{}, Errors: append([]string{}, parseErrs...)}
 	now := time.Now().UnixMilli()
 	for _, node := range nodes {
-		key := externalKey(node.Host, node.Port)
+		u, pw := proxyCreds(node.Proxy)
+		key := externalKeyWithCreds(node.Host, node.Port, u, pw)
 		if name, ok := seen[key]; ok {
-			res.Errors = append(res.Errors, fmt.Sprintf("%s：%s 已经导入过(现为「%s」)", node.Name, key, name))
+			res.Errors = append(res.Errors, fmt.Sprintf("%s：%s 已经导入过(现为「%s」)", node.Name, externalKey(node.Host, node.Port), name))
 			continue
 		}
 		seen[key] = node.Name
@@ -339,6 +344,25 @@ func (h *Handler) inboundExternalUpdate(w http.ResponseWriter, r *http.Request) 
 
 func externalKey(host string, port int) string {
 	return net.JoinHostPort(strings.ToLower(host), strconv.Itoa(port))
+}
+
+// externalKeyWithCreds 在地址之外加入用户名/密码:同地址不同凭据
+// 是不同节点(同一台机器上的不同线路)。
+func externalKeyWithCreds(host string, port int, username, password string) string {
+	return externalKey(host, port) + "|" + username + "\x00" + password
+}
+
+// proxyCreds 提取 Mihomo schema 里的用户名/密码。
+func proxyCreds(p kernel.Proxy) (string, string) {
+	str := func(k string) string {
+		if v, ok := p[k]; ok {
+			if s, ok := v.(string); ok {
+				return strings.TrimSpace(s)
+			}
+		}
+		return ""
+	}
+	return str("username"), str("password")
 }
 
 func containsMethod(method string) bool {
