@@ -986,7 +986,9 @@ export default function InboundPage() {
       : running
         ? probe
           ? item.external
-            ? `可连接 · ${probe.latencyMs} ms`
+            ? `可连接 · ${probe.latencyMs} ms${
+                probe.warning ? ` · ${probe.warning}` : ""
+              }`
             : "可连接"
           : "运行中"
         : item.enabled

@@ -695,6 +695,7 @@ export interface NodePortMuxSavePayload {
 export interface InboundProbe {
   ok: boolean;
   skipped?: boolean;
+  warning?: string;
   latencyMs?: number;
   /** Packet loss over the probe's samples, when made by a node agent. */
   lossPct?: number;

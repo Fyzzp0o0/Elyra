@@ -37,6 +37,7 @@ type reachProbe struct {
 	Skipped   bool   `json:"skipped,omitempty"`
 	LatencyMs int64  `json:"latencyMs,omitempty"`
 	Error     string `json:"error,omitempty"`
+	Warning   string `json:"warning,omitempty"`
 	CheckedAt int64  `json:"checkedAt"`
 	// From is where the check ran when not from the panel server.
 	From string `json:"from,omitempty"`
@@ -233,8 +234,14 @@ func probeInboundAt(ctx context.Context, row *model.NodeInbound, host string, po
 			}
 			u, pw = str("username"), str("password")
 		}
-		if err := socks5Verify(ctx, conn, u, pw); err != nil {
+		if warn, err := socks5Verify(ctx, conn, u, pw); err != nil {
 			return reachProbe{Error: probeErrorText(err), CheckedAt: time.Now().UnixMilli()}, nil
+		} else if warn != "" {
+			latency := time.Since(now).Milliseconds()
+			if latency < 1 {
+				latency = 1
+			}
+			return reachProbe{OK: true, LatencyMs: latency, Warning: warn, CheckedAt: time.Now().UnixMilli()}, nil
 		}
 	}
 	latency := time.Since(now).Milliseconds()
@@ -247,7 +254,9 @@ func probeInboundAt(ctx context.Context, row *model.NodeInbound, host string, po
 // socks5Verify performs a full SOCKS5 handshake (RFC 1928) plus a CONNECT
 // to 1.1.1.1:443, verifying method negotiation, optional username/password
 // authentication and the node's egress capability.
-func socks5Verify(ctx context.Context, conn net.Conn, username, password string) error {
+// socks5Verify 校验握手与凭据;CONNECT 出站失败降级为警告返回
+// (很多节点限制出站目标,不能因此判定不可用)。
+func socks5Verify(ctx context.Context, conn net.Conn, username, password string) (string, error) {
 	const stepTimeout = 6 * time.Second
 	step := func(fn func() error) error {
 		done := make(chan error, 1)
@@ -273,14 +282,14 @@ func socks5Verify(ctx context.Context, conn net.Conn, username, password string)
 		_, err := conn.Write([]byte{0x05, 0x02, 0x00, 0x02})
 		return err
 	}); err != nil {
-		return fmt.Errorf("socks5 无法写入协商请求: %w", err)
+		return "", fmt.Errorf("socks5 无法写入协商请求: %w", err)
 	}
 	var reply [2]byte
 	if err := step(func() error { return readFull(reply[:]) }); err != nil {
-		return fmt.Errorf("socks5 协商无响应: %w", err)
+		return "", fmt.Errorf("socks5 协商无响应: %w", err)
 	}
 	if reply[0] != 0x05 {
-		return errors.New("socks5 协议版本不符")
+		return "", errors.New("socks5 协议版本不符")
 	}
 	switch reply[1] {
 	case 0x00: // 无认证
@@ -296,17 +305,17 @@ func socks5Verify(ctx context.Context, conn net.Conn, username, password string)
 			_, err := conn.Write(buf)
 			return err
 		}); err != nil {
-			return fmt.Errorf("socks5 无法发送凭据: %w", err)
+			return "", fmt.Errorf("socks5 无法发送凭据: %w", err)
 		}
 		var authReply [2]byte
 		if err := step(func() error { return readFull(authReply[:]) }); err != nil {
-			return fmt.Errorf("socks5 认证无响应: %w", err)
+			return "", fmt.Errorf("socks5 认证无响应: %w", err)
 		}
 		if authReply[1] != 0x00 {
-			return errors.New("socks5 用户名或密码错误")
+			return "", errors.New("socks5 用户名或密码错误")
 		}
 	default:
-		return errors.New("socks5 不支持可用的认证方式")
+		return "", errors.New("socks5 不支持可用的认证方式")
 	}
 
 	// CONNECT 1.1.1.1:443 验证出站能力
@@ -314,16 +323,17 @@ func socks5Verify(ctx context.Context, conn net.Conn, username, password string)
 		_, err := conn.Write([]byte{0x05, 0x01, 0x00, 0x01, 1, 1, 1, 1, 0x01, 0xBB})
 		return err
 	}); err != nil {
-		return fmt.Errorf("socks5 无法发起连接: %w", err)
+		return "", fmt.Errorf("socks5 无法发起连接: %w", err)
 	}
 	var connReply [4]byte
 	if err := step(func() error { return readFull(connReply[:]) }); err != nil {
-		return fmt.Errorf("socks5 连接无响应: %w", err)
+		return "", fmt.Errorf("socks5 连接无响应: %w", err)
 	}
 	if connReply[1] != 0x00 {
-		return errors.New("socks5 节点无法出站连接目标")
+		// 出站被节点策略限制(常见):仅警告,不判不可用
+		return "socks5 出站连接 1.1.1.1:443 被拒绝(可能限制了出站目标)", nil
 	}
-	return nil
+	return "", nil
 }
 
 // probeInboundFromNode is the fallback when the panel cannot route to a
