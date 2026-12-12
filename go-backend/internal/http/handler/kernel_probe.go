@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"bytes"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -256,8 +258,16 @@ func probeInboundAt(ctx context.Context, row *model.NodeInbound, host string, po
 // socks5Verify performs a full SOCKS5 handshake (RFC 1928) plus a CONNECT
 // to 1.1.1.1:443, verifying method negotiation, optional username/password
 // authentication and the node's egress capability.
-// socks5Verify 校验握手与凭据;CONNECT 出站失败降级为警告返回
-// (很多节点限制出站目标,不能因此判定不可用)。
+// socks5VerifyTarget 与 socks5VerifyTLSConfig 可被测试替换。
+var (
+	socks5VerifyTarget    = "1.1.1.1:443"
+	socks5VerifyTLSConfig = &tls.Config{ServerName: "1.1.1.1", MinVersion: tls.VersionTLS12}
+)
+
+// socks5Verify 校验握手与凭据,并在 CONNECT 之后通过隧道发一个
+// 真实 HTTPS 请求验证数据通路(与 IP 质量探测脚本同原理:数据
+// 真的能往返才算测活)。CONNECT 被拒 / TLS / HTTP 失败降级为
+// 警告返回(很多节点限制出站目标,不能因此判定不可用)。
 func socks5Verify(ctx context.Context, conn net.Conn, username, password string) (string, error) {
 	const stepTimeout = 6 * time.Second
 	step := func(fn func() error) error {
@@ -320,7 +330,7 @@ func socks5Verify(ctx context.Context, conn net.Conn, username, password string)
 		return "", errors.New("socks5 不支持可用的认证方式")
 	}
 
-	// CONNECT 1.1.1.1:443 验证出站能力
+	// CONNECT 到验证目标
 	if err := step(func() error {
 		_, err := conn.Write([]byte{0x05, 0x01, 0x00, 0x01, 1, 1, 1, 1, 0x01, 0xBB})
 		return err
@@ -331,9 +341,47 @@ func socks5Verify(ctx context.Context, conn net.Conn, username, password string)
 	if err := step(func() error { return readFull(connReply[:]) }); err != nil {
 		return "", fmt.Errorf("socks5 连接无响应: %w", err)
 	}
+	// 应答是变长的:按 atyp 排空剩余绑定地址字节,否则残留字节
+	// 会污染后续 TLS 握手。
+	switch connReply[3] {
+	case 0x01:
+		_ = step(func() error { return readFull(make([]byte, 4+2)) })
+	case 0x03:
+		var lb [1]byte
+		_ = step(func() error { return readFull(lb[:]) })
+		_ = step(func() error { return readFull(make([]byte, int(lb[0])+2)) })
+	case 0x04:
+		_ = step(func() error { return readFull(make([]byte, 16+2)) })
+	}
 	if connReply[1] != 0x00 {
 		// 出站被节点策略限制(常见):仅警告,不判不可用
-		return "socks5 出站连接 1.1.1.1:443 被拒绝(可能限制了出站目标)", nil
+		return "socks5 出站连接被拒绝(可能限制了出站目标)", nil
+	}
+
+	// 隧道内真实 HTTPS 请求:验证数据真的能往返(测活的关键一步)。
+	verifyTLS := func() error {
+		tlsConn := tls.Client(conn, socks5VerifyTLSConfig)
+		if err := tlsConn.Handshake(); err != nil {
+			return fmt.Errorf("TLS 握手失败: %w", err)
+		}
+		host := strings.TrimSuffix(socks5VerifyTarget, ":443")
+		req := "GET / HTTP/1.1\r\nHost: " + host + "\r\nUser-Agent: elyra-probe/1\r\nConnection: close\r\n\r\n"
+		if _, err := tlsConn.Write([]byte(req)); err != nil {
+			return fmt.Errorf("写入请求失败: %w", err)
+		}
+		head := make([]byte, 12)
+		if _, err := io.ReadFull(tlsConn, head); err != nil {
+			return fmt.Errorf("读取响应失败: %w", err)
+		}
+		if !bytes.HasPrefix(head, []byte("HTTP/1.")) {
+			return errors.New("响应不是 HTTP")
+		}
+		_ = tlsConn.Close()
+		return nil
+	}
+	if err := step(verifyTLS); err != nil {
+		// 数据通路不通(可能 MITM 或目标过滤):仅警告,不判不可用
+		return fmt.Sprintf("socks5 出站数据通路异常(%v)", err), nil
 	}
 	return "", nil
 }
