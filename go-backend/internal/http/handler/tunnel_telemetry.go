@@ -58,6 +58,9 @@ const telemetryAliveWindowMs = 60_000
 var (
 	tunnelTelemetryMu      sync.Mutex
 	tunnelTelemetryByRoute = map[string][]TunnelTelemetryItem{}
+	// stickyWindows:每路由最近一条掉包窗口告警,独立于环形缓冲
+	// (状态洪泛不会把它挤出)。
+	stickyWindows = map[string]TunnelTelemetryItem{}
 )
 
 // ingestTunnelTelemetry 归并一批遥测(按 route 去重相同内容)。
@@ -69,6 +72,12 @@ func (h *Handler) ingestTunnelTelemetry(nodeID int64, items []flowUploadTelemetr
 	defer tunnelTelemetryMu.Unlock()
 	for _, it := range items {
 		if it.Route == "" {
+			continue
+		}
+		if it.Kind == "drop-window" {
+			stickyWindows[it.Route] = TunnelTelemetryItem{
+				Kind: it.Kind, Msg: it.Msg, Time: it.Time,
+			}
 			continue
 		}
 		ring := tunnelTelemetryByRoute[it.Route]
@@ -128,6 +137,9 @@ func (h *Handler) tunnelTelemetryAPI(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) tunnelTelemetryView(route string) TunnelTelemetryView {
 	items := h.tunnelTelemetry(route)
 	view := TunnelTelemetryView{Items: items, Hops: []TunnelHopSummary{}, Windows: []TunnelTelemetryItem{}}
+	if w, ok := stickyWindows[route]; ok {
+		view.Windows = append(view.Windows, w)
+	}
 	nowMs := telemetryNow()
 
 	// 来源地址 → 节点 id(按节点公网 IP 匹配)。

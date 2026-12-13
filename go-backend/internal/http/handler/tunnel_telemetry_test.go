@@ -17,15 +17,19 @@ func TestIngestTunnelTelemetryDedupAndCap(t *testing.T) {
 		{Route: "rule-9", Kind: "drop-window", Msg: "clean"},
 	})
 	got := h.tunnelTelemetry("rule-6")
-	if len(got) != 3 {
-		t.Fatalf("rule-6 telemetry = %d entries, want 3 (重复已去重)", len(got))
+	// 掉包窗口走粘性槽,环形缓冲只剩逐跳状态(重复已去重)
+	if len(got) != 2 {
+		t.Fatalf("rule-6 telemetry = %d entries, want 2(窗口入粘性槽)", len(got))
+	}
+	if w, ok := stickyWindows["rule-6"]; !ok || w.Kind != "drop-window" {
+		t.Fatal("掉包窗口应进入粘性槽")
 	}
 	// 最新在前
 	if got[0].Msg != "hop=1 sent=3 recv=4" {
 		t.Fatalf("latest first = %q", got[0].Msg)
 	}
-	if len(h.tunnelTelemetry("rule-9")) != 1 {
-		t.Fatal("rule-9 telemetry missing")
+	if w, ok := stickyWindows["rule-9"]; !ok || w.Kind != "drop-window" {
+		t.Fatal("rule-9 掉包窗口应进入粘性槽")
 	}
 	// 聚合视图:按 (hop,node) 分组
 	view := h.tunnelTelemetryView("rule-6")
