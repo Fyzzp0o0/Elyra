@@ -1,7 +1,6 @@
 package repo
 
 import (
-	"database/sql"
 	"errors"
 	"strings"
 
@@ -112,27 +111,6 @@ func (r *Repository) DeleteNftRuleBindingsByForward(forwardID int64) error {
 		return errors.New("repository not initialized")
 	}
 	return r.db.Where("forward_id = ?", forwardID).Delete(&model.NftRuleBinding{}).Error
-}
-
-func (r *Repository) GetNodeForwardMode(nodeID int64) (string, error) {
-	if r == nil || r.db == nil {
-		return "", errors.New("repository not initialized")
-	}
-	return r.GetNodeForwardModeTx(r.db, nodeID)
-}
-
-func (r *Repository) GetNodeForwardModeTx(tx *gorm.DB, nodeID int64) (string, error) {
-	if tx == nil {
-		return "", errors.New("database unavailable")
-	}
-	var row struct {
-		ForwardMode sql.NullString `gorm:"column:forward_mode"`
-	}
-	err := tx.Model(&model.Node{}).Select("forward_mode").Where("id = ?", nodeID).First(&row).Error
-	if err != nil {
-		return "", normalizeNotFoundErr(err)
-	}
-	return defaultNodeForwardMode(row.ForwardMode.String), nil
 }
 
 func normalizeForwardProxyProtocol(legacy, receive, send int) (int, int) {

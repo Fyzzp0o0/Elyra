@@ -36,7 +36,6 @@ type Handler struct {
 	healthCheck *health.Checker
 
 	quotaControlMu sync.Mutex
-	quotaPauseAcks map[int64]time.Time
 	forwardPortMu  sync.Mutex
 	peerResourceMu sync.Mutex
 	captchaMu      sync.Mutex

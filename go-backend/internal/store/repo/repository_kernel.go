@@ -365,32 +365,6 @@ func (r *Repository) NodeForwardOrTunnelPortRangeOccupant(nodeID int64, lo, hi i
 	return "", nil
 }
 
-// NodePortRangeOccupant reports what listens on any port in [lo, hi] of a
-// node: an inbound, a port mux, a forward or a tunnel ("" when free).
-func (r *Repository) NodePortRangeOccupant(nodeID int64, lo, hi int, excludeInboundID int64) (string, error) {
-	if r == nil || r.db == nil {
-		return "", errors.New("repository not initialized")
-	}
-	var count int64
-	q := r.db.Model(&model.NodeInbound{}).Where("node_id = ? AND ((port BETWEEN ? AND ?) OR (mux_port BETWEEN ? AND ?))", nodeID, lo, hi, lo, hi)
-	if excludeInboundID > 0 {
-		q = q.Where("id <> ?", excludeInboundID)
-	}
-	if err := q.Count(&count).Error; err != nil {
-		return "", err
-	}
-	if count > 0 {
-		return "其他节点服务", nil
-	}
-	if err := r.db.Model(&model.NodePortMux{}).Where("node_id = ? AND enabled = 1 AND port BETWEEN ? AND ?", nodeID, lo, hi).Count(&count).Error; err != nil {
-		return "", err
-	}
-	if count > 0 {
-		return "端口复用", nil
-	}
-	return r.NodeForwardOrTunnelPortRangeOccupant(nodeID, lo, hi)
-}
-
 // ApplyInboundCounterSamples converts cumulative counters into traffic deltas.
 // A sample whose epoch differs from the stored one, or whose value went
 // backwards, belongs to a fresh counter and counts from zero.
