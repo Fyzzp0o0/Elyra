@@ -524,11 +524,6 @@ func (h *Handler) federationRuntimeCommand(w http.ResponseWriter, r *http.Reques
 	response.WriteJSON(w, response.OK(result))
 }
 
-type federationForwardServiceBinding struct {
-	Name string
-	Port int
-}
-
 func extractFederationServiceEntries(data interface{}) []map[string]interface{} {
 	if data == nil {
 		return nil

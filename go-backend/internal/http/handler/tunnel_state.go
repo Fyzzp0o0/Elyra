@@ -120,7 +120,8 @@ type tunnelCreateState struct {
 	// Secret is the tunnel key material for secure/securex tunnels,
 	// generated at creation and preserved on updates.
 	Secret string
-	// Transport is the link transport: "adaptive" (default) / "tcp" / "kcp".
+	// Transport is the link transport: "tcp" (default) / "quic" / "ws" / "wss"
+	// (normalization only accepts quic/ws/wss; legacy adaptive/kcp fall back to tcp).
 	Transport string
 	// Shape enables light traffic shaping (padding + pacing) on every hop.
 	Shape bool

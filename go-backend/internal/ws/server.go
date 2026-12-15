@@ -856,7 +856,7 @@ func startKeepalive(cw *connWrap, done <-chan struct{}, validate func() bool) {
 func randomNodeSecret() string {
 	buf := make([]byte, 16)
 	if _, err := crand.Read(buf); err != nil {
-		panic(fmt.Sprintf("secure: entropy source failed: %v", err))
+		panic(fmt.Sprintf("elyra: entropy source failed: %v", err))
 	}
 	return hex.EncodeToString(buf)
 }

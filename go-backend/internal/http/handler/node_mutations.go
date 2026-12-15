@@ -600,12 +600,6 @@ func (h *Handler) uninstallNodeAgent(node *model.Node) nodeDeleteResult {
 	warn := func(format string, args ...interface{}) {
 		result.Warnings = append(result.Warnings, node.Name+"："+fmt.Sprintf(format, args...))
 	}
-	// nftables forwards are applied over SSH by the panel, not by the agent.
-	if _, err := h.repo.GetNodeSSHConfig(node.ID); err == nil {
-		if err := h.clearNftablesNode(node.ID); err != nil {
-			warn("清理 nftables 转发规则失败：%v", err)
-		}
-	}
 	if h.wsServer != nil && h.wsServer.IsNodeOnline(node.ID) {
 		_, err := h.wsServer.SendCommand(node.ID, "UninstallAgent", nil, 15*time.Second)
 		if err == nil {

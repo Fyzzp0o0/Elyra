@@ -140,19 +140,7 @@ func (h *Handler) redeployNode(nodeID int64) map[string]interface{} {
 		failed := make([]interface{}, 0)
 		for _, tunnelID := range tunnelIDs {
 			name, _ := h.repo.GetTunnelName(tunnelID)
-			if nftMode, entryNodeIDs, modeErr := h.tunnelUsesNftables(tunnelID); modeErr != nil {
-				failed = append(failed, map[string]interface{}{"id": tunnelID, "name": name, "error": modeErr.Error()})
-				continue
-			} else if nftMode {
-				if len(entryNodeIDs) == 0 {
-					failed = append(failed, map[string]interface{}{"id": tunnelID, "name": name, "error": "nftables 转发缺少入口服务器"})
-					continue
-				}
-				if rErr := h.reconcileNftablesNodeByRequest(entryNodeIDs[0]); rErr != nil {
-					failed = append(failed, map[string]interface{}{"id": tunnelID, "name": name, "error": rErr.Error()})
-					continue
-				}
-			} else if dErr := h.redeployTunnelAndForwards(tunnelID); dErr != nil {
+			if dErr := h.redeployTunnelAndForwards(tunnelID); dErr != nil {
 				failed = append(failed, map[string]interface{}{"id": tunnelID, "name": name, "error": dErr.Error()})
 				continue
 			}

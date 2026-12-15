@@ -24,19 +24,6 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 	if err != nil {
 		return nil, err
 	}
-	nftMode, entryNodeIDs, err := h.tunnelUsesNftables(forward.TunnelID)
-	if err != nil {
-		return nil, err
-	}
-	if nftMode {
-		if err := h.validateNftablesForwardRequest(tunnel, forward.RemoteAddr, entryNodeIDs); err != nil {
-			return nil, err
-		}
-		if len(entryNodeIDs) == 0 {
-			return nil, errors.New("nftables 转发缺少入口服务器")
-		}
-		return nil, h.syncNftablesNode(entryNodeIDs[0])
-	}
 	ports, err := h.listForwardPorts(forward.ID)
 	if err != nil {
 		return nil, err
@@ -238,13 +225,6 @@ func buildForwardServiceDeleteNames(bases []string) []string {
 func (h *Handler) controlForwardServices(forward *forwardRecord, commandType string, tolerateNotFound bool) error {
 	if h == nil || forward == nil {
 		return errors.New("invalid forward control context")
-	}
-	usesNFT, nodes, err := h.tunnelUsesNftables(forward.TunnelID)
-	if err != nil {
-		return err
-	}
-	if usesNFT {
-		return h.controlNftablesForward(forward, nodes, commandType)
 	}
 	ports, err := h.listForwardPorts(forward.ID)
 	if err != nil {
