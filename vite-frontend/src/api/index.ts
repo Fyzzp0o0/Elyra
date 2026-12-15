@@ -419,7 +419,6 @@ export const deleteForward = (id: number) =>
 export const forceDeleteForward = (id: number) =>
   Network.post("/forward/force-delete", { id }, { timeout: 120 * 1000 });
 
-// 转发服务控制操作 - 通过Java后端接口
 export const pauseForwardService = (forwardId: number) =>
   Network.post("/forward/pause", { id: forwardId }, { timeout: 120 * 1000 });
 export const resumeForwardService = (forwardId: number) =>
@@ -1618,6 +1617,3 @@ export interface PublicStatus {
   };
 }
 
-// ---------------------------------------------------------------- status page themes
-
-/** A status page theme as the panel lists it (theme.json plus state). */

@@ -679,8 +679,6 @@ export const EN_DICT: Record<string, string> = {
     "(legacy installs keep their path); do not run alongside the script-installed agent.",
   "面板一键升级会替换数据目录里的程序并自动重启容器；拉取新镜像后重建容器同样可完成升级。":
     "One-click upgrades replace the binary in the data directory and restart the container; pulling a new image works too.",
-  "用于 nftables 流量统计与白名单；开启服务器调优会额外追加":
-    "is used for nftables traffic metering and whitelists; Kernel Tuning also adds",
   "。": ".",
   自动创建: "Automatically creates",
   "并设置 600 权限；启动前会自动替换已存在的 elyra-agent 容器。":

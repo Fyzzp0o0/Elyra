@@ -1,6 +1,9 @@
+import type { SVGProps } from "react";
 import * as React from "react";
 
-import { IconSvgProps } from "@/types";
+type IconSvgProps = SVGProps<SVGSVGElement> & {
+  size?: number;
+};
 
 /**
  * The brand mark: three waves, no background (app icons in public/ put
