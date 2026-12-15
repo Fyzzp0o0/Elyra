@@ -35,17 +35,16 @@ type Handler struct {
 	metrics     *metrics.IngestionService
 	healthCheck *health.Checker
 
-	quotaControlMu    sync.Mutex
-	quotaPauseAcks    map[int64]time.Time
-	forwardPortMu     sync.Mutex
-	nftablesControlMu sync.Mutex
-	peerResourceMu    sync.Mutex
-	captchaMu         sync.Mutex
-	captchaTokens     map[string]int64
-	passkeyMu         sync.Mutex
-	passkeyPending    map[string]passkeyCeremony
-	githubMu          sync.Mutex
-	githubPending     map[string]githubState
+	quotaControlMu sync.Mutex
+	quotaPauseAcks map[int64]time.Time
+	forwardPortMu  sync.Mutex
+	peerResourceMu sync.Mutex
+	captchaMu      sync.Mutex
+	captchaTokens  map[string]int64
+	passkeyMu      sync.Mutex
+	passkeyPending map[string]passkeyCeremony
+	githubMu       sync.Mutex
+	githubPending  map[string]githubState
 
 	jobsMu          sync.Mutex
 	jobsCancel      context.CancelFunc
@@ -280,9 +279,6 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/node/rollback", h.nodeRollback)
 	mux.HandleFunc("/api/v1/node/tune", h.nodeTune)
 	mux.HandleFunc("/api/v1/node/releases", h.listReleases)
-	mux.HandleFunc("/api/v1/node/nftables/test", h.nodeNftablesTest)
-	mux.HandleFunc("/api/v1/node/nftables/reconcile", h.nodeNftablesReconcile)
-	mux.HandleFunc("/api/v1/node/nftables/clear", h.nodeNftablesClear)
 	mux.HandleFunc("/api/v1/node/port-mux/get", h.nodePortMuxGet)
 	mux.HandleFunc("/api/v1/node/port-mux/list", h.nodePortMuxList)
 	mux.HandleFunc("/api/v1/node/port-mux/save", h.nodePortMuxSave)

@@ -309,15 +309,6 @@ func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRe
 	if len(entryNodes) == 0 {
 		return 0, errors.New("隧道没有入口服务器")
 	}
-	isNftTunnel, _, err := h.tunnelUsesNftables(tunnel.ID)
-	if err != nil {
-		return 0, err
-	}
-	if isNftTunnel {
-		if err := h.validateNftablesForwardRequest(tunnel, remoteAddr, entryNodes); err != nil {
-			return 0, err
-		}
-	}
 	var (
 		forwardID int64
 		createErr error
@@ -369,13 +360,6 @@ func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRe
 		_ = h.deleteForwardByID(forwardID)
 		return 0, err
 	}
-	if isNftTunnel {
-		if err := h.reconcileNftablesNodeByRequest(entryNodes[0]); err != nil {
-			_ = h.deleteForwardByID(forwardID)
-			return 0, err
-		}
-		return forwardID, nil
-	}
 	if err := h.syncForwardServices(created, "UpdateService", true); err != nil {
 		_ = h.deleteForwardByID(forwardID)
 		return 0, err
@@ -386,21 +370,11 @@ func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRe
 // removeForwardWithServices mirrors forwardDelete for a forward the panel
 // manages on behalf of an inbound.
 func (h *Handler) removeForwardWithServices(forward *forwardRecord) error {
-	var nftNodeID int64
-	if nftMode, entryNodeIDs, err := h.tunnelUsesNftables(forward.TunnelID); err != nil {
-		return err
-	} else if nftMode {
-		if len(entryNodeIDs) > 0 {
-			nftNodeID = entryNodeIDs[0]
-		}
-	} else if err := h.controlForwardServices(forward, "DeleteService", true); err != nil {
+	if err := h.controlForwardServices(forward, "DeleteService", true); err != nil {
 		return err
 	}
 	if err := h.deleteForwardByID(forward.ID); err != nil {
 		return err
-	}
-	if nftNodeID > 0 {
-		return h.reconcileNftablesNodeByRequest(nftNodeID)
 	}
 	return nil
 }

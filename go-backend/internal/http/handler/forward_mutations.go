@@ -47,17 +47,6 @@ func (h *Handler) forwardCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	entryNodes, _ := h.tunnelEntryNodeIDs(tunnelID)
-	isNftTunnel, _, err := h.tunnelUsesNftables(tunnelID)
-	if err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	if isNftTunnel {
-		if err := h.validateNftablesForwardRequest(tunnel, remoteAddr, entryNodes); err != nil {
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
-			return
-		}
-	}
 	inIp := strings.TrimSpace(asString(req["inIp"]))
 	if inIp != "" && len(entryNodes) > 1 {
 		response.WriteJSON(w, response.ErrDefault("多入口隧道的转发不支持自定义监听IP"))
@@ -189,17 +178,6 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 	remoteAddr := strings.TrimSpace(asString(req["remoteAddr"]))
 	if remoteAddr == "" {
 		remoteAddr = forward.RemoteAddr
-	}
-	isNftTunnel, entryNodes, err := h.tunnelUsesNftables(tunnelID)
-	if err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	if isNftTunnel {
-		if err := h.validateNftablesForwardRequest(tunnel, remoteAddr, entryNodes); err != nil {
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
-			return
-		}
 	}
 	strategy := strings.TrimSpace(asString(req["strategy"]))
 	if strategy == "" {
@@ -360,29 +338,13 @@ func (h *Handler) forwardDelete(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}
-	var nftNodeID int64
-	if nftMode, entryNodeIDs, modeErr := h.tunnelUsesNftables(forward.TunnelID); modeErr != nil {
-		response.WriteJSON(w, response.Err(-2, modeErr.Error()))
-		return
-	} else if nftMode {
-		if len(entryNodeIDs) == 0 {
-			response.WriteJSON(w, response.ErrDefault("nftables 转发缺少入口服务器"))
-			return
-		}
-		nftNodeID = entryNodeIDs[0]
-	} else if err := h.controlForwardServices(forward, "DeleteService", true); err != nil {
+	if err := h.controlForwardServices(forward, "DeleteService", true); err != nil {
 		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
 	if err := h.deleteForwardByID(id); err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
-	}
-	if nftNodeID > 0 {
-		if err := h.reconcileNftablesNodeByRequest(nftNodeID); err != nil {
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
-			return
-		}
 	}
 	response.WriteJSON(w, response.OKEmpty())
 }
@@ -392,7 +354,7 @@ func (h *Handler) forwardForceDelete(w http.ResponseWriter, r *http.Request) {
 	if id <= 0 {
 		return
 	}
-	forward, _, _, err := h.resolveForwardAccess(r, id)
+	_, _, _, err := h.resolveForwardAccess(r, id)
 	if err != nil {
 		if errors.Is(err, errForwardNotFound) {
 			response.WriteJSON(w, response.ErrDefault("转发不存在"))
@@ -409,12 +371,6 @@ func (h *Handler) forwardForceDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = h.repo.DeleteNftRuleBindingsByForward(id)
-	if nftMode, entryNodeIDs, modeErr := h.tunnelUsesNftables(forward.TunnelID); modeErr == nil && nftMode && len(entryNodeIDs) > 0 {
-		if err := h.reconcileNftablesNodeByRequest(entryNodeIDs[0]); err != nil {
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
-			return
-		}
-	}
 	response.WriteJSON(w, response.OKEmpty())
 }
 
@@ -562,19 +518,7 @@ func (h *Handler) forwardBatchDelete(w http.ResponseWriter, r *http.Request) {
 			failures = appendBatchFailure(failures, id, "", accessErr)
 			continue
 		}
-		var nftNodeID int64
-		if nftMode, entryNodeIDs, modeErr := h.tunnelUsesNftables(forward.TunnelID); modeErr != nil {
-			f++
-			failures = appendBatchFailure(failures, id, forward.Name, modeErr)
-			continue
-		} else if nftMode {
-			if len(entryNodeIDs) == 0 {
-				f++
-				failures = appendBatchFailureReason(failures, id, forward.Name, "nftables 转发缺少入口服务器")
-				continue
-			}
-			nftNodeID = entryNodeIDs[0]
-		} else if err := h.controlForwardServices(forward, "DeleteService", true); err != nil {
+		if err := h.controlForwardServices(forward, "DeleteService", true); err != nil {
 			f++
 			failures = appendBatchFailure(failures, id, forward.Name, err)
 			continue
@@ -583,13 +527,6 @@ func (h *Handler) forwardBatchDelete(w http.ResponseWriter, r *http.Request) {
 			f++
 			failures = appendBatchFailure(failures, id, forward.Name, err)
 			continue
-		}
-		if nftNodeID > 0 {
-			if err := h.reconcileNftablesNodeByRequest(nftNodeID); err != nil {
-				f++
-				failures = appendBatchFailure(failures, id, forward.Name, err)
-				continue
-			}
 		}
 		s++
 	}
@@ -694,24 +631,6 @@ func (h *Handler) forwardBatchRedeploy(w http.ResponseWriter, r *http.Request) {
 		if accessErr != nil {
 			f++
 			failures = appendBatchFailure(failures, id, "", accessErr)
-			continue
-		}
-		if nftMode, entryNodeIDs, modeErr := h.tunnelUsesNftables(forward.TunnelID); modeErr != nil {
-			f++
-			failures = appendBatchFailure(failures, id, forward.Name, modeErr)
-			continue
-		} else if nftMode {
-			if len(entryNodeIDs) == 0 {
-				f++
-				failures = appendBatchFailureReason(failures, id, forward.Name, "nftables 转发缺少入口服务器")
-				continue
-			}
-			if err := h.reconcileNftablesNodeByRequest(entryNodeIDs[0]); err != nil {
-				f++
-				failures = appendBatchFailure(failures, id, forward.Name, err)
-			} else {
-				s++
-			}
 			continue
 		}
 		if err := h.syncForwardServices(forward, "UpdateService", true); err != nil {
