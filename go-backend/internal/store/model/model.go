@@ -316,7 +316,8 @@ type Tunnel struct {
 	TrafficRatio float64 `gorm:"column:traffic_ratio;not null;default:1.0"`
 	Type         int     `gorm:"not null"`
 	Protocol     string  `gorm:"type:varchar(10);not null;default:'tls'"`
-	// Transport 是链路传输:adaptive(默认,竞速+质量切换)/tcp/kcp。
+	// Transport 是链路传输:tcp(默认)/quic/ws/wss(面板归一化只认
+	// quic/ws/wss,历史 adaptive/kcp 已移除并回落 tcp)。
 	Transport string `gorm:"type:varchar(10);not null;default:'tcp'"`
 	// Shape 开启轻档特征弱化(包长填充 + 恒速整形),每跳生效。
 	Shape bool `gorm:"column:shape;not null;default:false"`

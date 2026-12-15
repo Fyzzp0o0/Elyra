@@ -58,7 +58,8 @@ func validateTunnelProtocol(protocol string) error {
 }
 
 // tunnelCodecMetadata returns the metadata keys for a tunnel protocol.
-// ElyraX → elyrax.secret/elyrax.route;legacy → secure.secret/secure.ruleId.
+// ElyraX → elyrax.secret/elyrax.route(legacy 协议经 normalizeTunnelProtocol
+// 归一化后进入此路径,无独立 legacy 分支)。
 func tunnelCodecMetadata(protocol string) (secretKey, routeKey string, ok bool) {
 	p := strings.ToLower(strings.TrimSpace(protocol))
 	switch p {
@@ -68,12 +69,11 @@ func tunnelCodecMetadata(protocol string) (secretKey, routeKey string, ok bool) 
 	return "", "", false
 }
 
-// newTunnelSecret returns the hex encoding of 32 random bytes, matching
-// the verified key material requirements (SecureX needs exactly 32 bytes).
+// newTunnelSecret returns the hex encoding of 32 random bytes.
 func newTunnelSecret() string {
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {
-		panic(fmt.Sprintf("secure: entropy source failed: %v", err))
+		panic(fmt.Sprintf("elyra: entropy source failed: %v", err))
 	}
 	return hex.EncodeToString(buf)
 }
@@ -84,9 +84,9 @@ func tunnelRuleID(tunnelID int64) string {
 	return fmt.Sprintf("rule-%d", tunnelID)
 }
 
-// validateTunnelSecretForRuntime rejects secure/securex tunnel runtimes
-// whose key material is missing: a redeploy with an empty secret would be
-// rejected by the agent after wiping the previous runtime.
+// validateTunnelSecretForRuntime rejects tunnel runtimes whose key material
+// is missing: a redeploy with an empty secret would be rejected by the agent
+// after wiping the previous runtime.
 func validateTunnelSecretForRuntime(state *tunnelCreateState) error {
 	if state == nil {
 		return nil
