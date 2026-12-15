@@ -328,6 +328,9 @@ func seedData(db *gorm.DB) {
 	now := time.Now().UnixMilli()
 	for name, value := range map[string]string{
 		"hide_footer_brand": "false",
+		// 新部署默认开启验证码开关:Turnstile 密钥未配置时登录回退为无
+		// 验证码(见 handler.captchaEnabled),配好密钥即自动生效。
+		"captcha_enabled": "true",
 	} {
 		cfg := model.ViteConfig{Name: name, Value: value, Time: now}
 		db.Where("name = ?", name).FirstOrCreate(&cfg)

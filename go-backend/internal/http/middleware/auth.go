@@ -71,6 +71,10 @@ func JWT(opts AuthOptions) func(http.Handler) http.Handler {
 					response.WriteJSON(w, response.Err(401, "无效的token或token已过期"))
 					return
 				}
+				if claims.DefaultPasswordPending && !allowsBeforePasswordChange(r.URL.Path) {
+					response.WriteJSON(w, response.Err(403, "请先修改默认管理员密码"))
+					return
+				}
 			}
 
 			if claims.RoleID != 0 && !allowsNonAdmin(r.URL.Path) {
@@ -82,6 +86,28 @@ func JWT(opts AuthOptions) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// allowsBeforePasswordChange is the minimal API surface reachable while the
+// seeded admin still uses the well-known default password: changing the
+// password, reading the public boot config and logging in.
+func allowsBeforePasswordChange(path string) bool {
+	if strings.HasPrefix(path, "/api/v1/public/") {
+		return true
+	}
+	switch path {
+	case "/api/v1/user/updatePassword",
+		"/api/v1/config/get",
+		"/api/v1/user/login",
+		"/api/v1/user/login/methods",
+		"/api/v1/user/passkey/status",
+		"/api/v1/user/github/status",
+		"/api/v1/user/package",
+		"/api/v1/captcha/check",
+		"/api/v1/captcha/verify":
+		return true
+	}
+	return false
 }
 
 func allowsNonAdmin(path string) bool {

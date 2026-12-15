@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -172,4 +173,82 @@ func assertCodeMsg(t *testing.T, rec *httptest.ResponseRecorder, expectedCode in
 	if out.Code != expectedCode || out.Msg != expectedMsg {
 		t.Fatalf("expected (%d,%q), got (%d,%q)", expectedCode, expectedMsg, out.Code, out.Msg)
 	}
+}
+
+// TestDefaultPasswordGateContracts locks every business API for a token
+// issued while the seeded admin still used the well-known default password
+// (SEC-001 / ELYRA-001 fix). The flag is signed into the JWT payload, so it
+// cannot be cleared client-side.
+func TestDefaultPasswordGateContracts(t *testing.T) {
+	secret := "unit-test-secret"
+
+	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		response.WriteJSON(w, response.OK("pass"))
+	})
+	authState := func(userID int64) (*auth.UserAuthState, error) {
+		return &auth.UserAuthState{ID: userID, RoleID: 0, Status: 1, PasswordChangedAt: 0}, nil
+	}
+	wrapped := middleware.JWT(middleware.AuthOptions{JWTSecret: secret, GetUserAuthState: authState})(next)
+
+	pendingToken, err := auth.GenerateTokenWithFlags(1, "admin_user", 0, secret, time.Now(), true)
+	if err != nil {
+		t.Fatalf("generate pending token: %v", err)
+	}
+	clearedToken, err := auth.GenerateTokenWithFlags(1, "admin_user", 0, secret, time.Now(), false)
+	if err != nil {
+		t.Fatalf("generate cleared token: %v", err)
+	}
+
+	t.Run("business API is blocked while pending", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/tunnel/list", nil)
+		req.Header.Set("Authorization", pendingToken)
+		res := httptest.NewRecorder()
+		wrapped.ServeHTTP(res, req)
+		assertCodeMsg(t, res, 403, "请先修改默认管理员密码")
+	})
+
+	t.Run("password change stays reachable", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/user/updatePassword", nil)
+		req.Header.Set("Authorization", pendingToken)
+		res := httptest.NewRecorder()
+		wrapped.ServeHTTP(res, req)
+		assertCode(t, res, 0)
+	})
+
+	t.Run("public config stays reachable", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/config/get", nil)
+		req.Header.Set("Authorization", pendingToken)
+		res := httptest.NewRecorder()
+		wrapped.ServeHTTP(res, req)
+		assertCode(t, res, 0)
+	})
+
+	t.Run("token without the flag is unrestricted", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/tunnel/list", nil)
+		req.Header.Set("Authorization", clearedToken)
+		res := httptest.NewRecorder()
+		wrapped.ServeHTTP(res, req)
+		assertCode(t, res, 0)
+	})
+
+	t.Run("flag is signed into the payload", func(t *testing.T) {
+		// Tamper with the payload segment: the HMAC no longer matches, so the
+		// token must be rejected outright — the dpc flag cannot be forged.
+		parts := strings.Split(pendingToken, ".")
+		if len(parts) != 3 {
+			t.Fatalf("token segments = %d, want 3", len(parts))
+		}
+		payload := []byte(parts[1])
+		if payload[len(payload)-1] == 'A' {
+			payload[len(payload)-1] = 'B'
+		} else {
+			payload[len(payload)-1] = 'A'
+		}
+		forged := parts[0] + "." + string(payload) + "." + parts[2]
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/tunnel/list", nil)
+		req.Header.Set("Authorization", forged)
+		res := httptest.NewRecorder()
+		wrapped.ServeHTTP(res, req)
+		assertCodeMsg(t, res, 401, "无效的token或token已过期")
+	})
 }

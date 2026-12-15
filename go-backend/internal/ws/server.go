@@ -811,6 +811,11 @@ func (s *Server) validateAdminSession(userID int64, claims auth.Claims) bool {
 	if err != nil || state == nil || state.Status != 1 || state.RoleID != claims.RoleID || claims.IatMs <= state.PasswordChangedAt {
 		return false
 	}
+	if claims.DefaultPasswordPending {
+		// The token was issued while the seeded admin still used the default
+		// password: no admin WS session until the password is changed.
+		return false
+	}
 	return true
 }
 

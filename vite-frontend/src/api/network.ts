@@ -73,6 +73,21 @@ function isTokenExpired(response: ApiResponse<unknown>) {
   );
 }
 
+// 默认管理员口令未修改:后端以 403 强制改密。
+function requiresPasswordChange(response: ApiResponse<unknown>) {
+  return (
+    response &&
+    response.code === 403 &&
+    response.msg === "请先修改默认管理员密码"
+  );
+}
+
+function handlePasswordChangeRequired() {
+  if (window.location.pathname !== "/change-password") {
+    window.location.href = "/change-password";
+  }
+}
+
 const Network = {
   get: function <T = unknown>(
     path: string = "",
@@ -99,6 +114,9 @@ const Network = {
           // 检查是否token失效
           if (isTokenExpired(response.data)) {
             handleTokenExpired();
+          }
+          if (requiresPasswordChange(response.data)) {
+            handlePasswordChangeRequired();
           }
 
           resolve(response.data);
@@ -153,6 +171,9 @@ const Network = {
           // 检查是否token失效
           if (isTokenExpired(response.data)) {
             handleTokenExpired();
+          }
+          if (requiresPasswordChange(response.data)) {
+            handlePasswordChangeRequired();
           }
 
           resolve(response.data);
