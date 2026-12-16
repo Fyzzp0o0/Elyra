@@ -430,6 +430,10 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("请求失败"))
 		return
 	}
+	// 修复(ELYRA-027):口令登录按 IP 限流(默认 30 次/分钟,可配置关闭)。
+	if h.rejectLoginRateLimited(w, r) {
+		return
+	}
 
 	var req loginRequest
 	if err := decodeJSON(r.Body, &req); err != nil {

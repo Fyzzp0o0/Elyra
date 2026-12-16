@@ -281,6 +281,10 @@ func (h *Handler) passkeyLoginBegin(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("请求失败"))
 		return
 	}
+	// 修复(ELYRA-027):Passkey 登录面按 IP 限流。
+	if h.rejectLoginRateLimited(w, r) {
+		return
+	}
 	wa, origin := passkeyConfig()
 	if wa == nil {
 		response.WriteJSON(w, response.ErrDefault("通行证密钥未配置"))
