@@ -54,7 +54,7 @@ func (h *Handler) nodeCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := h.repo.CreateNode(
 		name,
-		randomToken(16),
+		randomToken(32), // 修复(ELYRA-023):节点 secret 与隧道同级 32B(64 hex)
 		serverIP,
 		nullableText(asString(req["serverIpV4"])),
 		nullableText(asString(req["serverIpV6"])),
