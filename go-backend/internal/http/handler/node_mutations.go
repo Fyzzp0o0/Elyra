@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -594,6 +595,9 @@ func (s *nodeBatchDeleteResult) add(r nodeDeleteResult) {
 // purge=true hard-deletes everything including the traffic history.
 func (h *Handler) deleteNode(id int64, uninstall, purge bool) (nodeDeleteResult, error) {
 	var result nodeDeleteResult
+	// 修复(CROSS-005):删除前收集引用该节点的隧道;级联删除其链行后,
+	// 清洗其余节点上的旧运行时并按新拓扑重推,避免入口节点持续引用死节点。
+	tunnelIDs, _ := h.repo.ListTunnelIDsByChainNode(id)
 	if uninstall {
 		node, err := h.repo.GetNodeByID(id)
 		if err != nil {
@@ -604,10 +608,21 @@ func (h *Handler) deleteNode(id int64, uninstall, purge bool) (nodeDeleteResult,
 		}
 	}
 	if purge {
-		return result, h.deleteNodeByID(id)
+		if err := h.deleteNodeByID(id); err != nil {
+			return result, err
+		}
+	} else {
+		if _, err := h.repo.ArchiveNodeCascade(id, "delete"); err != nil {
+			return result, err
+		}
 	}
-	_, err := h.repo.ArchiveNodeCascade(id, "delete")
-	return result, err
+	for _, tunnelID := range tunnelIDs {
+		h.cleanupTunnelRuntime(tunnelID)
+		if err := h.redeployTunnelAndForwards(tunnelID); err != nil {
+			log.Printf("删除节点 %d 后重推隧道 %d 失败(将随重连对账重试): %v", id, tunnelID, err)
+		}
+	}
+	return result, nil
 }
 
 func (h *Handler) uninstallNodeAgent(node *model.Node) nodeDeleteResult {

@@ -57,3 +57,50 @@ func TestTunnelUpdatePartialFailureKeepsHealthyNodeRuntime(t *testing.T) {
 		t.Fatalf("rollback must not delete the healthy node runtime, got %d delete commands", n)
 	}
 }
+
+// TestDeleteNodeRepushesAffectedTunnels guards CROSS-005: deleting a node
+// must clean the old runtime off the remaining nodes and re-push the tunnel
+// with the corrected topology, instead of leaving entry nodes referencing a
+// dead node.
+func TestDeleteNodeRepushesAffectedTunnels(t *testing.T) {
+	a := newCleanupAgent(t) // node 1 online
+	h := a.h
+	r := h.repo
+
+	if err := r.DB().Create(&model.Node{ID: 2, Name: "exit", Secret: "exit-secret-2", ServerIP: "198.51.100.2", Port: "31000-31010", Status: 1}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := r.DB().Create(&model.Node{ID: 3, Name: "exit2", Secret: "exit-secret-3", ServerIP: "198.51.100.3", Port: "31000-31010", Status: 1}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := r.DB().Create(&model.Tunnel{
+		ID: 42, Name: "t", Type: 2, Status: 1, Protocol: "elyrax", Transport: "tcp",
+		InIP:   sql.NullString{String: "127.0.0.1", Valid: true},
+		Secret: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []model.ChainTunnel{
+		{TunnelID: 42, NodeID: 1, ChainType: "1"},
+		{TunnelID: 42, NodeID: 2, ChainType: "3", Port: sql.NullInt64{Int64: 31001, Valid: true}},
+		{TunnelID: 42, NodeID: 3, ChainType: "3", Port: sql.NullInt64{Int64: 31002, Valid: true}},
+	} {
+		c := row
+		if err := r.DB().Create(&c).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := h.deleteNode(2, false, false); err != nil {
+		t.Fatalf("deleteNode: %v", err)
+	}
+	if node, err := r.GetNodeByID(2); err == nil && node != nil {
+		t.Fatalf("node 2 must be gone, got %+v", node)
+	}
+	if n := len(a.commandsOfType("DeleteChains")); n == 0 {
+		t.Fatal("remaining entry node must receive DeleteChains for the stale topology")
+	}
+	if n := len(a.commandsOfType("AddChains")) + len(a.commandsOfType("UpdateChains")); n == 0 {
+		t.Fatal("remaining entry node must receive the re-pushed chain")
+	}
+}
