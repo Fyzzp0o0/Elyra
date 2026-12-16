@@ -320,6 +320,11 @@ func (h *Handler) gistUpload(ctx context.Context, force bool) (gistUploadResult,
 
 func (h *Handler) gistUploadLocked(ctx context.Context, cfg map[string]string, token string, force bool, now int64) (gistUploadResult, error) {
 	password := cfg[gistConfigPassword]
+	// 修复(ELYRA-054):Gist 为远端明文托管,未设置密码时禁止上传
+	// (fail-closed),提示管理员先配置 Gist 备份密码。
+	if strings.TrimSpace(password) == "" {
+		return gistUploadResult{}, errText("请先设置 Gist 备份密码:未加密的备份不允许上传到 GitHub Gist")
+	}
 	content, hash, err := h.gistBackupContent(password)
 	if err != nil {
 		return gistUploadResult{}, err
