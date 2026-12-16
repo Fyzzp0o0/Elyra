@@ -542,13 +542,12 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		if oldTunnel != nil && oldTunnel.Type == 2 {
 			applyRuntime = h.applyTunnelRuntimeUpsert
 		}
-		createdChains, createdServices, applyErr := applyRuntime(runtimeState)
+		_, _, applyErr := applyRuntime(runtimeState)
 		if applyErr != nil {
-			updateProtocol := TunnelProtocolElyraX
-			if len(runtimeState.InNodes) > 0 && strings.TrimSpace(runtimeState.InNodes[0].Protocol) != "" {
-				updateProtocol = strings.TrimSpace(runtimeState.InNodes[0].Protocol)
-			}
-			h.rollbackTunnelRuntime(createdChains, createdServices, id, updateProtocol)
+			// 修复(ELYRA-004/T-007):更新路径不再"回滚=对已成功节点发 Delete"
+			// ——那会把部分成功放大为全隧道停摆。现在保留已成功节点的新运行时;
+			// 离线/超时类失败由重连全量对账(onNodeOnline redeploy)补推并报成功,
+			// 其它失败如实报错,管理员重试保存即可(UpdateChains/UpdateService 幂等)。
 			applyErr = errors.Join(applyErr, h.cleanupFederationRuntime(id))
 			if len(federationReleaseRefs) == 0 && shouldDeferTunnelRuntimeApplyError(applyErr) {
 				response.WriteJSON(w, response.OKEmpty())
