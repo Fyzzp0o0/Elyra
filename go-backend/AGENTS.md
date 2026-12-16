@@ -25,7 +25,12 @@ Admin API for Elyra. Go + net/http + GORM (SQLite/PostgreSQL).
 - **Repository pattern**: handlers call repo methods, never `repo.DB()` directly.
 - **GORM**: `TableName()` on every model (GORM pluralizes by default).
 - **GORM tags**: no `type:jsonb` or `type:serial` (SQLite incompatible).
-- **SQLite**: `MaxOpenConns(1)`, WAL mode, `busy_timeout=5000`.
+- **SQLite**: `MaxOpenConns(1)`, WAL mode, `busy_timeout=5000`。
+  - 单连接是**刻意设计**(ELYRA-014 结论固化,2026-12-17):SQLite 写并发
+    由 WAL+单写者约束决定,多连接不增加吞吐;单连接消除锁竞争,代价是
+    所有事务串行——热路径已做摊销(订阅拉取修剪 1/16、流量计数 CASE 批量、
+    监控窗口查询走复合索引)。规模化部署(>32 节点)建议评估 PostgreSQL
+    (`DB_TYPE=postgres`),连接池/并发模型已就绪。
 - **Schema**: created via migrations (`currentSchemaVersion` in `repository_migrations.go`) plus `prepareSQLiteLegacyColumns` for pre-existing `node` / `tunnel` / `forward` tables. Never edit historical migrations.
 - **PostgreSQL**: set `DB_TYPE=postgres` and `DATABASE_URL` env vars.
 - **Config**: all from environment variables (`SERVER_ADDR`, `PANEL_DEPLOY_DIR`, …).
