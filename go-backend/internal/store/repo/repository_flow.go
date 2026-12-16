@@ -2,6 +2,7 @@ package repo
 
 import (
 	"errors"
+	"fmt"
 	"go-backend/internal/store/model"
 	"sort"
 	"strings"
@@ -299,32 +300,62 @@ func applyFlowUploadDeltasTx(tx *gorm.DB, deltas []FlowUploadCounterDelta, now t
 		return err
 	}
 
-	for _, forwardID := range sortedFlowUploadTargetIDs(forwardTotals) {
-		total := forwardTotals[forwardID]
-		if err := tx.Model(&model.Forward{}).Where("id = ?", forwardID).UpdateColumns(map[string]interface{}{
-			"in_flow":  gorm.Expr("in_flow + ?", total[0]),
-			"out_flow": gorm.Expr("out_flow + ?", total[1]),
-		}).Error; err != nil {
-			return err
-		}
+	// 修复(ELYRA-035):原实现每目标一行 UPDATE(语句数线性于节点服务数),
+	// 现按表聚合为 CASE 批量更新(每表一条语句,按 300 目标分块适配
+	// SQLite 参数上限)。
+	if err := applyFlowDeltaUpdatesTx(tx, "forward", "id", forwardTotals); err != nil {
+		return err
 	}
-	for _, userID := range sortedFlowUploadTargetIDs(userTotals) {
-		total := userTotals[userID]
-		if err := tx.Model(&model.User{}).Where("id = ?", userID).UpdateColumns(map[string]interface{}{
-			"in_flow":  gorm.Expr("in_flow + ?", total[0]),
-			"out_flow": gorm.Expr("out_flow + ?", total[1]),
-		}).Error; err != nil {
-			return err
-		}
+	if err := applyFlowDeltaUpdatesTx(tx, "user", "id", userTotals); err != nil {
+		return err
 	}
-	for _, userTunnelID := range sortedFlowUploadTargetIDs(userTunnelTotals) {
-		total := userTunnelTotals[userTunnelID]
-		if err := tx.Model(&model.UserTunnel{}).Where("id = ?", userTunnelID).UpdateColumns(map[string]interface{}{
-			"in_flow":  gorm.Expr("in_flow + ?", total[0]),
-			"out_flow": gorm.Expr("out_flow + ?", total[1]),
-		}).Error; err != nil {
+	if err := applyFlowDeltaUpdatesTx(tx, "user_tunnel", "id", userTunnelTotals); err != nil {
+		return err
+	}
+	return nil
+}
+
+// applyFlowDeltaUpdatesTx applies counter deltas with one UPDATE per chunk:
+// in_flow += CASE id ... END, out_flow += CASE id ... END, WHERE id IN (...).
+const flowDeltaChunk = 300
+
+func applyFlowDeltaUpdatesTx(tx *gorm.DB, table, idCol string, totals map[int64][2]int64) error {
+	ids := sortedFlowUploadTargetIDs(totals)
+	for start := 0; start < len(ids); start += flowDeltaChunk {
+		end := start + flowDeltaChunk
+		if end > len(ids) {
+			end = len(ids)
+		}
+		chunk := ids[start:end]
+		var inCase, outCase strings.Builder
+		args := make([]interface{}, 0, len(chunk)*4+len(chunk))
+		for _, id := range chunk {
+			total := totals[id]
+			inCase.WriteString("WHEN ? THEN ? ")
+			outCase.WriteString("WHEN ? THEN ? ")
+			args = append(args, id, total[0], id, total[1])
+		}
+		// inCase/outCase 依次绑定:两段 args 顺序追加,SQL 顺序一致。
+		for _, id := range chunk {
+			args = append(args, id)
+		}
+		sql := fmt.Sprintf(
+			"UPDATE %s SET in_flow = in_flow + (CASE %s %s ELSE 0 END), out_flow = out_flow + (CASE %s %s ELSE 0 END) WHERE %s IN (%s)",
+			table, idCol, inCase.String(), idCol, outCase.String(), idCol, placeholders(len(chunk)))
+		if err := tx.Exec(sql, args...).Error; err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func placeholders(n int) string {
+	var b strings.Builder
+	for i := 0; i < n; i++ {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		b.WriteString("?")
+	}
+	return b.String()
 }
