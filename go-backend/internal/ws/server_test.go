@@ -404,3 +404,23 @@ func TestNodeSecretFromRequest(t *testing.T) {
 		t.Fatalf("legacy bootstrap header = %q", got)
 	}
 }
+
+// TestAdminOutboxDropsOldest guards ELYRA-009: the admin broadcast queue is
+// bounded and drops the oldest message on overflow, so a slow consumer can
+// never block the broadcast loop.
+func TestAdminOutboxDropsOldest(t *testing.T) {
+	cw := &connWrap{outbox: make(chan []byte, 2)}
+	cw.enqueueAdminMessage([]byte("m1"))
+	cw.enqueueAdminMessage([]byte("m2"))
+	cw.enqueueAdminMessage([]byte("m3")) // 溢出:丢 m1
+	first := string(<-cw.outbox)
+	second := string(<-cw.outbox)
+	if first != "m2" || second != "m3" {
+		t.Fatalf("outbox = %q,%q want m2,m3", first, second)
+	}
+	select {
+	case extra := <-cw.outbox:
+		t.Fatalf("unexpected extra message %q", extra)
+	default:
+	}
+}
