@@ -584,7 +584,10 @@ func buildTunnelDialerConfigWithTransportAndAddr(protocol, secret, ruleID, trans
 		if obfs {
 			md["elyrax.obfs"] = true
 		}
-		if poolCfg.Enabled && (transport == "tcp" || transport == "ws" || transport == "wss" || transport == "quic") && !shape {
+		// 修复(CROSS-015):池仅对纯 TCP 单路生效(与 Agent 生效条件一致)。
+		// Agent 对 shape/ws/wss/quic 强制关池(dialer.go poolOn=false),
+		// 此前面板仍下发 elyrax.pool=on 属无效元数据(死配置下发)。
+		if poolCfg.Enabled && transport == "tcp" && !shape {
 			md["elyrax.pool"] = "on"
 			md["elyrax.pool.size"] = poolCfg.Size
 			if strings.TrimSpace(addr) != "" {
