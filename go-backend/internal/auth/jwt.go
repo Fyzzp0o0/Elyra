@@ -50,8 +50,8 @@ func GenerateTokenWithFlags(userID int64, username string, roleID int, secret st
 		Exp:                    now.Add(expireTime).Unix(),
 		User:                   username,
 		DefaultPasswordPending: defaultPasswordPending,
-		Name:   username,
-		RoleID: roleID,
+		Name:                   username,
+		RoleID:                 roleID,
 	}
 
 	headerPart, err := encodeJSON(header)
