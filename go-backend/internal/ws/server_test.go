@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -301,5 +302,45 @@ func TestRealtimeSessionGetsLatestNodeMetricOnConnect(t *testing.T) {
 		if strings.Contains(string(raw), `"type":"metric"`) {
 			t.Fatalf("expected no metric replay after the node went offline, got %s", raw)
 		}
+	}
+}
+
+// TestCheckOriginConfigGated guards ELYRA-007: with cors_origins configured,
+// handshakes must come from the same host or the allowlist; without config
+// (historical default) and for headerless clients everything stays allowed.
+func TestCheckOriginConfigGated(t *testing.T) {
+	r, err := repo.Open(filepath.Join(t.TempDir(), "origin.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	server := NewServer(r, "test-jwt-secret")
+
+	req := func(origin, host string) *http.Request {
+		q := httptest.NewRequest("GET", "http://"+host+"/system-info", nil)
+		q.Header.Set("Origin", origin)
+		return q
+	}
+
+	// 未配置:全放行(历史行为)。
+	if !server.upgrader.CheckOrigin(req("https://evil.example.net", "panel.local")) {
+		t.Fatal("default (no config) must allow all origins")
+	}
+
+	if err := r.UpsertConfig("cors_origins", "https://panel.example.com", time.Now().UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	if !server.upgrader.CheckOrigin(req("https://panel.example.com", "panel.local")) {
+		t.Fatal("whitelisted origin must pass")
+	}
+	if !server.upgrader.CheckOrigin(req("https://panel.local", "panel.local")) {
+		t.Fatal("same-host origin must pass")
+	}
+	if server.upgrader.CheckOrigin(req("https://evil.example.net", "panel.local")) {
+		t.Fatal("disallowed origin must be rejected")
+	}
+	noOrigin := httptest.NewRequest("GET", "http://panel.local/system-info", nil)
+	if !server.upgrader.CheckOrigin(noOrigin) {
+		t.Fatal("headerless clients (agents/CLI) must stay allowed")
 	}
 }

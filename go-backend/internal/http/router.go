@@ -21,6 +21,6 @@ func NewRouter(h *handler.Handler, jwtSecret string, webDir string) http.Handler
 	wrapped := middleware.Recover(mux)
 	wrapped = middleware.JWT(middleware.AuthOptions{JWTSecret: jwtSecret, GetUserAuthState: h.GetUserAuthState})(wrapped)
 	wrapped = middleware.RequestLog(wrapped)
-	wrapped = middleware.CORS(wrapped)
+	wrapped = middleware.CORSWithAllowlist(wrapped, h.CorsOriginAllowlist)
 	return wrapped
 }

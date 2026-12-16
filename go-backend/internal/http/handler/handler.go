@@ -1453,3 +1453,32 @@ func (h *Handler) reconcileAllKernelsAfterImport(result *repo.ImportResult, back
 		}
 	}()
 }
+
+// corsAllowlistCache 缓存 cors_origins 白名单(30s TTL),避免每请求查库。
+var corsAllowlistCache = struct {
+	sync.Mutex
+	at    time.Time
+	value []string
+}{}
+
+// CorsOriginAllowlist 供 CORS 中间件与 WS CheckOrigin 使用:返回配置的
+// 跨域白名单(逗号分隔);未配置返回 nil(保持历史全放行)。
+func (h *Handler) CorsOriginAllowlist() []string {
+	corsAllowlistCache.Lock()
+	defer corsAllowlistCache.Unlock()
+	if time.Since(corsAllowlistCache.at) < 30*time.Second {
+		return corsAllowlistCache.value
+	}
+	var list []string
+	if h != nil && h.repo != nil {
+		if cfg, err := h.repo.GetConfigByName("cors_origins"); err == nil && cfg != nil {
+			for _, entry := range strings.Split(cfg.Value, ",") {
+				if entry = strings.TrimSpace(entry); entry != "" {
+					list = append(list, entry)
+				}
+			}
+		}
+	}
+	corsAllowlistCache.value, corsAllowlistCache.at = list, time.Now()
+	return list
+}

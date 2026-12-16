@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -220,7 +221,36 @@ func NewServer(repo *repo.Repository, jwtSecret string) *Server {
 		repo:      repo,
 		jwtSecret: jwtSecret,
 		upgrader: websocket.Upgrader{
-			CheckOrigin: func(r *http.Request) bool { return true },
+			// 修复(ELYRA-007):配置 cors_origins 白名单时按 Origin 校验,
+			// 未配置保持历史全放行(兼容旧客户端)。
+			CheckOrigin: func(r *http.Request) bool {
+				if repo == nil {
+					return true
+				}
+				cfg, err := repo.GetConfigByName("cors_origins")
+				if err != nil || cfg == nil {
+					return true
+				}
+				origin := strings.TrimSpace(r.Header.Get("Origin"))
+				host := r.Host
+				if origin == "" {
+					// 无 Origin 头的非浏览器客户端(agent/CLI)不受 CORS 约束。
+					return true
+				}
+				u, err := url.Parse(origin)
+				if err != nil {
+					return false
+				}
+				if strings.EqualFold(u.Host, host) {
+					return true
+				}
+				for _, entry := range strings.Split(cfg.Value, ",") {
+					if entry = strings.TrimSpace(entry); entry != "" && entry == origin {
+						return true
+					}
+				}
+				return false
+			},
 		},
 		admins:        make(map[*adminSession]struct{}),
 		nodes:         make(map[int64]*nodeSession),
