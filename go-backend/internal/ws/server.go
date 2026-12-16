@@ -282,15 +282,36 @@ const nodeSecretHeader = "X-Elyra-Secret"
 // registration (agent 1.2.0+).
 const nodeBootstrapHeader = "X-Elyra-Bootstrap"
 
+// 修复(ELYRA-021):品牌迁移(5.7.0 前)Agent 使用的旧协议头。面板先升级时
+// 旧 agent 若只带旧头,没有回退会永久 403——保留旧头回退打破升级顺序依赖。
+const (
+	legacyNodeSecretHeader    = "X-Flyx-Secret"
+	legacyNodeBootstrapHeader = "X-Flyx-Bootstrap"
+)
+
+func nodeSecretFromRequest(r *http.Request) string {
+	if v := strings.TrimSpace(r.Header.Get(nodeSecretHeader)); v != "" {
+		return v
+	}
+	if v := strings.TrimSpace(r.Header.Get(legacyNodeSecretHeader)); v != "" {
+		return v
+	}
+	// 兼容旧版 Agent(1.0.0 及更早):secret 在查询参数中。
+	return strings.TrimSpace(r.URL.Query().Get("secret"))
+}
+
+func nodeBootstrapFromRequest(r *http.Request) string {
+	if v := strings.TrimSpace(r.Header.Get(nodeBootstrapHeader)); v != "" {
+		return v
+	}
+	return strings.TrimSpace(r.Header.Get(legacyNodeBootstrapHeader))
+}
+
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	typeVal := query.Get("type")
-	secret := strings.TrimSpace(r.Header.Get(nodeSecretHeader))
-	if secret == "" {
-		// 兼容旧版 Agent(1.0.0 及更早):secret 在查询参数中。
-		secret = query.Get("secret")
-	}
-	bootstrap := strings.TrimSpace(r.Header.Get(nodeBootstrapHeader))
+	secret := nodeSecretFromRequest(r)
+	bootstrap := nodeBootstrapFromRequest(r)
 
 	if typeVal == "1" {
 		// 一次性引导注册(Agent 1.2.0+):Token 换取长期 Secret。

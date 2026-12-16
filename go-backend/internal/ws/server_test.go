@@ -378,3 +378,29 @@ func TestDecryptIfNeeded(t *testing.T) {
 		t.Fatalf("wrong-key ciphertext must fall back to raw text, got %q", got)
 	}
 }
+
+// TestNodeSecretFromRequestGuards ELYRA-021: the legacy X-Flyx-* headers
+// still authenticate, so a panel-first upgrade no longer locks pre-5.7.0
+// agents out with permanent 403.
+func TestNodeSecretFromRequest(t *testing.T) {
+	req := httptest.NewRequest("GET", "http://panel.local/system-info?type=1", nil)
+	req.Header.Set("X-Flyx-Secret", "legacy-secret")
+	if got := nodeSecretFromRequest(req); got != "legacy-secret" {
+		t.Fatalf("legacy secret header = %q", got)
+	}
+	req2 := httptest.NewRequest("GET", "http://panel.local/system-info?type=1&secret=query-secret", nil)
+	if got := nodeSecretFromRequest(req2); got != "query-secret" {
+		t.Fatalf("query secret = %q", got)
+	}
+	req3 := httptest.NewRequest("GET", "http://panel.local/system-info?type=1", nil)
+	req3.Header.Set("X-Elyra-Secret", "new-secret")
+	req3.Header.Set("X-Flyx-Secret", "legacy-secret")
+	if got := nodeSecretFromRequest(req3); got != "new-secret" {
+		t.Fatalf("new header must win: %q", got)
+	}
+	req4 := httptest.NewRequest("GET", "http://panel.local/system-info?type=1", nil)
+	req4.Header.Set("X-Flyx-Bootstrap", "legacy-token")
+	if got := nodeBootstrapFromRequest(req4); got != "legacy-token" {
+		t.Fatalf("legacy bootstrap header = %q", got)
+	}
+}
