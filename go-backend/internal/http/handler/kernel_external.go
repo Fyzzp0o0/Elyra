@@ -382,6 +382,7 @@ func (h *Handler) retargetRelays(row *model.NodeInbound) []string {
 		return []string{err.Error()}
 	}
 	var problems []string
+	nodes := make(map[int64]*model.Node)
 	for _, rel := range relays {
 		if !rel.ForwardExists || rel.Managed != 1 {
 			continue
@@ -394,7 +395,7 @@ func (h *Handler) retargetRelays(row *model.NodeInbound) []string {
 		if err != nil || tunnel == nil {
 			continue
 		}
-		target, err := h.relayTarget(row, tunnel)
+		target, err := h.relayTarget(row, tunnel, nodes)
 		if err != nil {
 			problems = append(problems, rel.Name+": "+err.Error())
 			continue
