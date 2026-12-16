@@ -39,7 +39,9 @@ import {
 import { Spinner } from "@/shadcn-bridge/heroui/spinner";
 import { siteConfig } from "@/config/site";
 
-const REFRESH_MS = 10_000;
+// 修复(ELYRA-041):公开状态页 10s 轮询上调至 15s,与面板可见轮询
+// 基线一致;后端 statusPageCache 已把单次请求成本压到静态文件级。
+const REFRESH_MS = 15_000;
 const VIEW_KEY = "elyra-status:view";
 
 type View = "cards" | "list";
