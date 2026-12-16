@@ -3,6 +3,7 @@ package handler
 import (
 	"database/sql"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -102,5 +103,37 @@ func TestDeleteNodeRepushesAffectedTunnels(t *testing.T) {
 	}
 	if n := len(a.commandsOfType("AddChains")) + len(a.commandsOfType("UpdateChains")); n == 0 {
 		t.Fatal("remaining entry node must receive the re-pushed chain")
+	}
+}
+
+// TestTunnelCreateFailureLeavesNoGhostRecord guards ELYRA-017: when the
+// federation apply fails AND the cleanup release also fails, the local
+// tunnel record must still be deleted — a "create failed" must never leave
+// a ghost tunnel behind.
+func TestTunnelCreateFailureLeavesNoGhostRecord(t *testing.T) {
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		http.Error(w, "peer unavailable", http.StatusServiceUnavailable)
+	}))
+	defer remote.Close()
+	r, h := consumerCleanupFixture(t, remote.URL)
+	if err := r.DB().Create(&model.Node{ID: 2, Name: "entry", Secret: "entry", ServerIP: "127.0.0.2", Port: "31000-31010", Status: 1}).Error; err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	h.tunnelCreate(rec, httptest.NewRequest("POST", "/api/v1/tunnel/create",
+		strings.NewReader(`{"name":"ghost-t","type":2,"inNodeId":[{"nodeId":2}],"outNodeId":[{"nodeId":1,"port":31002}]}`)))
+	var payload response.R
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Code == 0 {
+		t.Fatalf("create with failing remote exit must fail, got %+v", payload)
+	}
+	var cnt int64
+	if err := r.DB().Table("tunnel").Where("name = ?", "ghost-t").Count(&cnt).Error; err != nil {
+		t.Fatal(err)
+	}
+	if cnt != 0 {
+		t.Fatalf("ghost tunnel record remains: %d", cnt)
 	}
 }

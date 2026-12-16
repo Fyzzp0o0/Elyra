@@ -175,8 +175,12 @@ func (h *Handler) tunnelCreate(w http.ResponseWriter, r *http.Request) {
 			h.rollbackTunnelRuntime(createdChains, createdServices, tunnelID, tunnelProtocol)
 			if cleanupErr := h.cleanupFederationRuntime(tunnelID); cleanupErr != nil {
 				applyErr = errors.Join(applyErr, cleanupErr)
-			} else {
-				_ = h.deleteTunnelByID(tunnelID)
+			}
+			// 修复(ELYRA-017):本地隧道记录无论联邦清理成败都删除——
+			// 旧逻辑在联邦清理失败时保留 DB 记录,留下"创建失败但存在"的幽灵隧道;
+			// 联邦侧清理失败由释放重试/后续对账兜底。
+			if delErr := h.deleteTunnelByID(tunnelID); delErr != nil {
+				applyErr = errors.Join(applyErr, delErr)
 			}
 			response.WriteJSON(w, response.ErrDefault(applyErr.Error()))
 			return
