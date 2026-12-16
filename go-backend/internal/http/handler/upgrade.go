@@ -558,6 +558,9 @@ func (h *Handler) onNodeOnline(nodeID int64) {
 		return // The next connection will resume any pending reconciliation.
 	}
 	h.clearNodeMigratePending(nodeID)
+	// CROSS-001:节点离线期间编辑的协议开关(http/tls/socks)在此补发,
+	// 成功后回写 DB 并清除待生效标记。
+	h.applyPendingNodeProtocol(nodeID)
 	go func() {
 		h.reconcileNodeKernels(nodeID)
 		// Probe once the kernels are restored: earlier, the node's ports
