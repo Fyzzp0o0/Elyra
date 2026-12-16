@@ -338,15 +338,9 @@ func (r *Repository) GetServiceMonitorResultsByTimeRange(monitorID int64, startM
 
 // GetLatestServiceMonitorResults returns the newest result per monitor_id.
 // This is intended for list rendering (avoid N+1 queries).
-func (r *Repository) GetLatestServiceMonitorResults() ([]model.ServiceMonitorResult, error) {
-	if r == nil || r.db == nil {
-		return nil, nil
-	}
-
-	var results []model.ServiceMonitorResult
-
-	// Prefer a window-function query (works on modern SQLite + Postgres).
-	q1 := `
+// serviceMonitorWindowSQL 是每 1s 监控调度的窗口查询(ELYRA-011):
+// 由 (monitor_id, timestamp, id) 复合索引倒序满足。
+const serviceMonitorWindowSQL = `
 		SELECT id, monitor_id, node_id, timestamp, success, latency_ms, status_code, error_message
 		FROM (
 			SELECT *, ROW_NUMBER() OVER (PARTITION BY monitor_id ORDER BY timestamp DESC, id DESC) AS rn
@@ -355,6 +349,16 @@ func (r *Repository) GetLatestServiceMonitorResults() ([]model.ServiceMonitorRes
 		WHERE rn = 1
 		ORDER BY monitor_id ASC
 	`
+
+func (r *Repository) GetLatestServiceMonitorResults() ([]model.ServiceMonitorResult, error) {
+	if r == nil || r.db == nil {
+		return nil, nil
+	}
+
+	var results []model.ServiceMonitorResult
+
+	// Prefer a window-function query (works on modern SQLite + Postgres).
+	q1 := serviceMonitorWindowSQL
 	if err := r.db.Raw(q1).Scan(&results).Error; err == nil {
 		return results, nil
 	}

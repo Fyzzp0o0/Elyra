@@ -424,3 +424,20 @@ func TestAdminOutboxDropsOldest(t *testing.T) {
 	default:
 	}
 }
+
+// TestAdminEnqueueNeverBlocksOnSocket guards ELYRA-009 (量化):广播投递
+// 只做入队/丢最旧,不触碰 socket——即使无写协程消费,10k 次投递也在
+// 毫秒级完成(旧实现每次广播对慢连接可阻塞至多 5s 写超时)。
+func TestAdminEnqueueNeverBlocksOnSocket(t *testing.T) {
+	cw := &connWrap{outbox: make(chan []byte, 2)} // 无 startAdminOutbox:满队列
+	start := time.Now()
+	const n = 10000
+	for i := 0; i < n; i++ {
+		cw.enqueueAdminMessage([]byte("xxxxxxxx"))
+	}
+	elapsed := time.Since(start)
+	t.Logf("%d enqueues with saturated outbox: %s", n, elapsed.Round(time.Microsecond))
+	if elapsed > 100*time.Millisecond {
+		t.Fatalf("enqueue path too slow: %s", elapsed)
+	}
+}
