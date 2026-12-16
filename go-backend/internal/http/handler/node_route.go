@@ -252,7 +252,7 @@ func routePointFrom(t latencyTarget, data map[string]interface{}, err error) rou
 	if err != nil {
 		msg := err.Error()
 		switch {
-		case strings.Contains(msg, "未知命令"):
+		case strings.Contains(msg, "未知命令") || strings.Contains(msg, "unsupported_command"):
 			p.Error = "服务器 agent 版本过旧，升级后可检测回程"
 		case strings.Contains(msg, "NET_RAW"):
 			p.Error = "服务器没有 root / NET_RAW 权限"

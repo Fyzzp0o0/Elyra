@@ -210,3 +210,12 @@ func (h *Handler) sendRemoteNodeCommandWithTimeout(node *nodeRecord, commandType
 	}
 	return result, nil
 }
+
+// isUnsupportedCommandResult 修复(CROSS-008):版本探测优先按结构化
+// errorCode 判定,agent 文案"未知命令…"保留为旧 agent 兼容。
+func isUnsupportedCommandResult(res ws.CommandResult) bool {
+	if res.ErrorCode == "unsupported_command" {
+		return true
+	}
+	return strings.Contains(res.Message, "未知命令")
+}

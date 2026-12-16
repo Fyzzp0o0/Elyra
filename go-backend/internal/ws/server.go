@@ -62,6 +62,7 @@ type commandResponse struct {
 	Message   string          `json:"message"`
 	Data      json.RawMessage `json:"data,omitempty"`
 	RequestID string          `json:"requestId,omitempty"`
+	ErrorCode string          `json:"errorCode,omitempty"`
 }
 
 type pendingRequest struct {
@@ -82,6 +83,8 @@ type CommandResult struct {
 	Success bool                   `json:"success"`
 	Message string                 `json:"message"`
 	Data    map[string]interface{} `json:"data,omitempty"`
+	// ErrorCode 修复(CROSS-008):agent 结构化错误码,判定优先于文案。
+	ErrorCode string `json:"errorCode,omitempty"`
 }
 
 type Server struct {
@@ -733,9 +736,10 @@ func (s *Server) tryResolvePending(nodeID int64, message string) {
 	}
 
 	result := CommandResult{
-		Type:    resp.Type,
-		Success: resp.Success,
-		Message: resp.Message,
+		Type:      resp.Type,
+		Success:   resp.Success,
+		Message:   resp.Message,
+		ErrorCode: resp.ErrorCode,
 	}
 	if len(resp.Data) > 0 {
 		var data map[string]interface{}

@@ -643,7 +643,7 @@ func (h *Handler) uninstallNodeAgent(node *model.Node) nodeDeleteResult {
 			result.Uninstall = nodeUninstallDone
 			return result
 		}
-		if strings.Contains(err.Error(), "未知命令") {
+		if strings.Contains(err.Error(), "未知命令") || strings.Contains(err.Error(), "unsupported_command") {
 			warn("agent 版本过旧，不支持自动卸载，请在服务器上手动卸载")
 			result.Uninstall = nodeUninstallUnsupported
 			return result
