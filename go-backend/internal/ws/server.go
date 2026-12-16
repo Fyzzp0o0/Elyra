@@ -322,19 +322,25 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if typeVal == "1" {
 		// 一次性引导注册(Agent 1.2.0+):Token 换取长期 Secret。
+		// 修复(CROSS-003 方案 A):换密后保留 5 分钟幂等窗口——同 token
+		// 重放返回同一 newSecret;窗口内旧 secret 仍可认证;过期后
+		// token 视为已消费(403),不再出现"响应丢失→永久失联"。
 		if bootstrap != "" {
 			node, err := s.repo.GetNodeByBootstrapToken(bootstrap)
 			if err != nil || node == nil {
-				// 修复(CROSS-024):WS 鉴权失败此前完全静默,排障无法区分
-				// "旧 agent 永久 403"与"探测扫描";现在记录来源与类型。
 				log.Printf("ws auth failed: bootstrap register token rejected from=%s", r.RemoteAddr)
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
 			newSecret := randomNodeSecret()
-			if err := s.repo.RotateNodeSecretAndClearToken(node.ID, newSecret); err != nil {
-				http.Error(w, "internal error", http.StatusInternalServerError)
+			exchange, err := s.repo.RedeemNodeBootstrapToken(node, bootstrap, newSecret)
+			if err != nil {
+				log.Printf("ws auth failed: bootstrap redeem rejected from=%s err=%v", r.RemoteAddr, err)
+				http.Error(w, "forbidden", http.StatusForbidden)
 				return
+			}
+			if exchange != nil {
+				newSecret = exchange.NewSecret
 			}
 			respHeader := http.Header{nodeSecretHeader: []string{newSecret}}
 			s.handleNodeWithHeader(w, r, node.ID, newSecret, respHeader)
