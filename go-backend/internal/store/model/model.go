@@ -1150,7 +1150,9 @@ type ServiceMonitor struct {
 func (ServiceMonitor) TableName() string { return "service_monitor" }
 
 type ServiceMonitorResult struct {
-	ID           int64   `gorm:"primaryKey;autoIncrement" json:"id"`
+	// 修复(ELYRA-011):ID 加入 (monitor_id, timestamp) 复合索引尾部——
+	// 使每 1s 的窗口函数取最新结果可按索引倒序扫描,避免全表扫描+排序。
+	ID           int64   `gorm:"primaryKey;autoIncrement;index:idx_monitor_result_monitor_time,priority:3" json:"id"`
 	MonitorID    int64   `gorm:"column:monitor_id;not null;index:idx_monitor_result_monitor_time,priority:1" json:"monitorId"`
 	NodeID       int64   `gorm:"column:node_id;not null;index" json:"nodeId"`
 	Timestamp    int64   `gorm:"not null;index:idx_monitor_result_monitor_time,priority:2" json:"timestamp"`

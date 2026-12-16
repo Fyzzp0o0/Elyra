@@ -726,7 +726,7 @@ func friendlyMuxCommandError(err error) error {
 	if err == nil {
 		return nil
 	}
-	if strings.Contains(err.Error(), "未知命令类型") && strings.Contains(err.Error(), "KernelMuxApply") {
+	if (strings.Contains(err.Error(), "未知命令类型") || strings.Contains(err.Error(), "unsupported_command")) && strings.Contains(err.Error(), "KernelMuxApply") {
 		return errors.New("节点 Agent 版本过旧，暂不支持 443 端口复用，请先在服务器管理页升级节点")
 	}
 	return err

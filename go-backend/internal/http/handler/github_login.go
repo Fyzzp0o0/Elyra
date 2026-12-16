@@ -270,6 +270,11 @@ func (h *Handler) githubLoginFinish(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("请求失败"))
 		return
 	}
+	// 修复(ELYRA-027):GitHub 登录面按 IP 限流(回调为一次性 code,
+	// 限流只影响枚举/重放尝试)。
+	if h.rejectLoginRateLimited(w, r) {
+		return
+	}
 	clientID, secret, ok := h.githubOAuthConfig()
 	if !ok {
 		response.WriteJSON(w, response.ErrDefault("GitHub 登录未开启"))

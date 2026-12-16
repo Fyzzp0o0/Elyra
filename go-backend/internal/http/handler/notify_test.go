@@ -48,29 +48,47 @@ func setupNotifyHandler(t *testing.T) (*Handler, *repo.Repository, func() []noti
 }
 
 func TestNodeOfflineNotifyIsDebounced(t *testing.T) {
+	// 修复(CI -race 偶发失败):原 50ms 宽限在 race 重负载下会被真实时钟
+	// 延迟击穿。改为 1s 宽限 + 轮询等待,保证时序确定性(语义不变:
+	// 宽限内重连静默、持续掉线只报一次、恢复补报)。
 	old := nodeOfflineGrace
-	nodeOfflineGrace = 50 * time.Millisecond
+	nodeOfflineGrace = time.Second
 	t.Cleanup(func() { nodeOfflineGrace = old })
 	h, r, sent := setupNotifyHandler(t)
 	nodeID := mustCreateLatencyNode(t, r, "offline-test", 0, 0)
 
+	waitCount := func(want int) []notifyMessage {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			msgs := sent()
+			if len(msgs) >= want {
+				return msgs
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		return sent()
+	}
+
 	// A quick reconnect within the grace period stays silent.
 	h.notifyNodeOffline(nodeID)
 	h.notifyNodeOnline(nodeID)
+	time.Sleep(200 * time.Millisecond)
 	if msgs := sent(); len(msgs) != 0 {
 		t.Fatalf("short reconnect must not notify: %v", msgs)
 	}
 
 	h.notifyNodeOffline(nodeID)
-	if msgs := sent(); len(msgs) != 1 || msgs[0].Title != "服务器掉线" || msgs[0].Event != notifyEventNodeOffline {
+	if msgs := waitCount(1); len(msgs) != 1 || msgs[0].Title != "服务器掉线" || msgs[0].Event != notifyEventNodeOffline {
 		t.Fatalf("offline alert: %v", msgs)
 	}
 	h.notifyNodeOffline(nodeID)
+	time.Sleep(1500 * time.Millisecond)
 	if msgs := sent(); len(msgs) != 1 {
 		t.Fatalf("an ongoing outage must alert once: %v", msgs)
 	}
 	h.notifyNodeOnline(nodeID)
-	if msgs := sent(); len(msgs) != 2 || msgs[1].Title != "服务器恢复在线" {
+	if msgs := waitCount(2); len(msgs) != 2 || msgs[1].Title != "服务器恢复在线" {
 		t.Fatalf("recovery alert: %v", msgs)
 	}
 }

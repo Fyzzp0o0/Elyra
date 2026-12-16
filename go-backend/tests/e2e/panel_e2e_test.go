@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"go-backend/internal/security"
 )
 
 const e2eEnvBase = "ELYRA_E2E_BASE"
@@ -189,6 +191,55 @@ func TestPanelE2EChain(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("node disappeared from list")
+	}
+
+	// 8. 流量上报 v2 闭环(ELYRA-052 扩充):用 bootstrap 换回的节点
+	// secret 走 X-Elyra-Secret 头(无 query,验证 CROSS-006),AES 信封
+	// 加密 → /flow/upload/v2 → ack 确认 stream/sequence。
+	nodeSecret := resp.Header.Get("X-Elyra-Secret")
+	if nodeSecret == "" {
+		t.Fatal("bootstrap response missing X-Elyra-Secret header")
+	}
+	streamHex := "0123456789abcdef0123456789abcdef" // 16B → 32 hex
+	env, _ := json.Marshal(map[string]interface{}{
+		"stream": streamHex, "sequence": 1, "items": []interface{}{},
+	})
+	crypto, err := security.NewAESCrypto(nodeSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cipher, err := crypto.Encrypt(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]interface{}{
+		"encrypted": true, "data": cipher, "timestamp": time.Now().Unix(),
+	})
+	req, err := http.NewRequest(http.MethodPost, base+"/flow/upload/v2", bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Elyra-Secret", nodeSecret)
+	client := http.DefaultClient
+	if strings.HasPrefix(base, "https://") {
+		client = &http.Client{Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, // #nosec G402 仅 CI 自签面板
+		}}
+	}
+	upResp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("flow upload v2: %v", err)
+	}
+	defer upResp.Body.Close()
+	var ack struct {
+		Stream   string `json:"stream"`
+		Sequence int64  `json:"sequence"`
+		Error    string `json:"error"`
+	}
+	_ = json.NewDecoder(upResp.Body).Decode(&ack)
+	if upResp.StatusCode != http.StatusOK || ack.Stream != streamHex || ack.Sequence != 1 || ack.Error != "" {
+		t.Fatalf("flow upload v2 ack = %d %+v", upResp.StatusCode, ack)
 	}
 }
 

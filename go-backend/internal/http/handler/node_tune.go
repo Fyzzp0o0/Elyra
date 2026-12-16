@@ -75,7 +75,7 @@ func (h *Handler) nodeTune(w http.ResponseWriter, r *http.Request) {
 	res, err := h.sendNodeCommandWithTimeout(req.ID, command, data, nodeTuneTimeout, false, false)
 	if err != nil {
 		msg := err.Error()
-		if strings.Contains(msg, "未知命令类型") {
+		if strings.Contains(msg, "未知命令类型") || strings.Contains(msg, "unsupported_command") {
 			msg = "服务器 agent 版本过旧，不支持此调优操作，请先升级服务器 Agent"
 		}
 		response.WriteJSON(w, response.Err(-2, fmt.Sprintf("调优失败: %s", msg)))

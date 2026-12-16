@@ -2,8 +2,11 @@ package handler
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"go-backend/internal/http/response"
 )
@@ -42,5 +45,33 @@ func TestSubStoreClientIP(t *testing.T) {
 	req.RemoteAddr = "[2001:db8::1]:9999"
 	if got := subStoreClientIP(req); got != "2001:db8::1" {
 		t.Fatalf("client IP = %q, want 2001:db8::1", got)
+	}
+}
+
+// TestLoginRateLimit guards ELYRA-027: password login is rate limited per
+// IP by default, and the limit can be disabled via config.
+func TestLoginRateLimit(t *testing.T) {
+	// 隔离:重置全局限流状态,并使用专用 IP,避免污染包内其它
+	// 使用默认 RemoteAddr 的登录类测试。
+	loginLimiter.mu.Lock()
+	loginLimiter.hits = make(map[string][]time.Time)
+	loginLimiter.mu.Unlock()
+	newReq := func() *http.Request {
+		req := httptest.NewRequest("POST", "/api/v1/user/login", strings.NewReader(`{"username":"a","password":"b"}`))
+		req.RemoteAddr = "203.0.113.9:1234"
+		return req
+	}
+	h := &Handler{}
+	for i := 0; i < defaultLoginRatePerMin; i++ {
+		rec := httptest.NewRecorder()
+		h.login(rec, newReq())
+		if envelopeCode(rec) == 429 {
+			t.Fatalf("request %d must be allowed, got 429", i+1)
+		}
+	}
+	rec := httptest.NewRecorder()
+	h.login(rec, newReq())
+	if envelopeCode(rec) != 429 {
+		t.Fatalf("request %d must be rate limited, got %d", defaultLoginRatePerMin+1, envelopeCode(rec))
 	}
 }

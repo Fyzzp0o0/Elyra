@@ -404,3 +404,40 @@ func TestNodeSecretFromRequest(t *testing.T) {
 		t.Fatalf("legacy bootstrap header = %q", got)
 	}
 }
+
+// TestAdminOutboxDropsOldest guards ELYRA-009: the admin broadcast queue is
+// bounded and drops the oldest message on overflow, so a slow consumer can
+// never block the broadcast loop.
+func TestAdminOutboxDropsOldest(t *testing.T) {
+	cw := &connWrap{outbox: make(chan []byte, 2)}
+	cw.enqueueAdminMessage([]byte("m1"))
+	cw.enqueueAdminMessage([]byte("m2"))
+	cw.enqueueAdminMessage([]byte("m3")) // 溢出:丢 m1
+	first := string(<-cw.outbox)
+	second := string(<-cw.outbox)
+	if first != "m2" || second != "m3" {
+		t.Fatalf("outbox = %q,%q want m2,m3", first, second)
+	}
+	select {
+	case extra := <-cw.outbox:
+		t.Fatalf("unexpected extra message %q", extra)
+	default:
+	}
+}
+
+// TestAdminEnqueueNeverBlocksOnSocket guards ELYRA-009 (量化):广播投递
+// 只做入队/丢最旧,不触碰 socket——即使无写协程消费,10k 次投递也在
+// 毫秒级完成(旧实现每次广播对慢连接可阻塞至多 5s 写超时)。
+func TestAdminEnqueueNeverBlocksOnSocket(t *testing.T) {
+	cw := &connWrap{outbox: make(chan []byte, 2)} // 无 startAdminOutbox:满队列
+	start := time.Now()
+	const n = 10000
+	for i := 0; i < n; i++ {
+		cw.enqueueAdminMessage([]byte("xxxxxxxx"))
+	}
+	elapsed := time.Since(start)
+	t.Logf("%d enqueues with saturated outbox: %s", n, elapsed.Round(time.Microsecond))
+	if elapsed > 100*time.Millisecond {
+		t.Fatalf("enqueue path too slow: %s", elapsed)
+	}
+}

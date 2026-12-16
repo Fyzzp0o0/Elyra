@@ -36,6 +36,10 @@ type broadcastMessage struct {
 type connWrap struct {
 	conn *websocket.Conn
 	mu   sync.Mutex
+	// outbox 修复(ELYRA-009):管理员实时广播经有界队列+专用写协程,
+	// 慢消费者不再阻塞广播循环(满则丢最旧,保留最新状态)。
+	outbox     chan []byte
+	outboxOnce sync.Once
 }
 
 type nodeSession struct {
@@ -58,6 +62,7 @@ type commandResponse struct {
 	Message   string          `json:"message"`
 	Data      json.RawMessage `json:"data,omitempty"`
 	RequestID string          `json:"requestId,omitempty"`
+	ErrorCode string          `json:"errorCode,omitempty"`
 }
 
 type pendingRequest struct {
@@ -78,6 +83,8 @@ type CommandResult struct {
 	Success bool                   `json:"success"`
 	Message string                 `json:"message"`
 	Data    map[string]interface{} `json:"data,omitempty"`
+	// ErrorCode 修复(CROSS-008):agent 结构化错误码,判定优先于文案。
+	ErrorCode string `json:"errorCode,omitempty"`
 }
 
 type Server struct {
@@ -383,6 +390,9 @@ func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request, userID int6
 		return conn.SetReadDeadline(time.Now().Add(wsPongWait))
 	})
 	done := make(chan struct{})
+	// 修复(ELYRA-009):管理端广播经有界队列异步投递。
+	cw.outbox = make(chan []byte, 64)
+	cw.startAdminOutbox(done)
 	session := &adminSession{userID: userID, claims: claims, conn: cw}
 	go startKeepalive(cw, done, func() bool {
 		return s.validateAdminSession(session.userID, session.claims)
@@ -726,9 +736,10 @@ func (s *Server) tryResolvePending(nodeID int64, message string) {
 	}
 
 	result := CommandResult{
-		Type:    resp.Type,
-		Success: resp.Success,
-		Message: resp.Message,
+		Type:      resp.Type,
+		Success:   resp.Success,
+		Message:   resp.Message,
+		ErrorCode: resp.ErrorCode,
 	}
 	if len(resp.Data) > 0 {
 		var data map[string]interface{}
@@ -824,12 +835,7 @@ func (s *Server) registerRealtime(cw *connWrap, add func()) {
 	s.mu.RUnlock()
 
 	for _, msg := range replay {
-		_ = cw.conn.SetWriteDeadline(time.Now().Add(wsWriteWait))
-		err := cw.conn.WriteMessage(websocket.TextMessage, []byte(msg))
-		_ = cw.conn.SetWriteDeadline(time.Time{})
-		if err != nil {
-			return
-		}
+		cw.enqueueAdminMessage([]byte(msg))
 	}
 }
 
@@ -845,10 +851,8 @@ func (s *Server) broadcastToRealtime(message string) {
 		if c == nil || c.conn == nil || c.conn.conn == nil {
 			continue
 		}
-		err := writeWSMessage(c.conn, websocket.TextMessage, []byte(message))
-		if err != nil {
-			log.Printf("websocket broadcast failed: %v", err)
-		}
+		// 修复(ELYRA-009):非阻塞投递,慢连接不再串行阻塞广播循环。
+		c.conn.enqueueAdminMessage([]byte(message))
 	}
 }
 
@@ -915,6 +919,47 @@ func writeWSMessage(cw *connWrap, messageType int, payload []byte) error {
 	err := cw.conn.WriteMessage(messageType, payload)
 	_ = cw.conn.SetWriteDeadline(time.Time{})
 	return err
+}
+
+// enqueueAdminMessage 投递管理端广播:队列满时丢最旧(实时状态页语义)。
+func (cw *connWrap) enqueueAdminMessage(payload []byte) {
+	if cw == nil || cw.outbox == nil {
+		return
+	}
+	msg := append([]byte(nil), payload...)
+	for {
+		select {
+		case cw.outbox <- msg:
+			return
+		default:
+			select {
+			case <-cw.outbox:
+			default:
+				return
+			}
+		}
+	}
+}
+
+// startAdminOutbox 启动专用写协程(handleAdmin 调用),done 关闭即退出。
+func (cw *connWrap) startAdminOutbox(done <-chan struct{}) {
+	if cw == nil || cw.outbox == nil {
+		return
+	}
+	cw.outboxOnce.Do(func() {
+		go func() {
+			for {
+				select {
+				case <-done:
+					return
+				case msg := <-cw.outbox:
+					if err := writeWSMessage(cw, websocket.TextMessage, msg); err != nil {
+						return
+					}
+				}
+			}
+		}()
+	})
 }
 
 func startKeepalive(cw *connWrap, done <-chan struct{}, validate func() bool) {

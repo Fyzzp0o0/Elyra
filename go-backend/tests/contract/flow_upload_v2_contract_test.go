@@ -87,3 +87,37 @@ func TestFlowUploadV2Receiver(t *testing.T) {
 		t.Fatalf("malformed stream = %d", res.Code)
 	}
 }
+
+// TestFlowSecretHeaderFirst guards CROSS-006: /flow endpoints accept the
+// secret from X-Elyra-Secret (no query param), while the query form keeps
+// working for old agents.
+func TestFlowSecretHeaderFirst(t *testing.T) {
+	r, err := repo.Open(t.TempDir() + "/flowheader.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	h := handler.New(r, "unit-test-secret")
+	if err := r.DB().Create(&model.Node{ID: 1, Name: "n1", Secret: "header-secret", Status: 1}).Error; err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	h.Register(mux)
+
+	post := func(target, secretHeader, query string) int {
+		req := httptest.NewRequest(http.MethodPost, target+query, strings.NewReader(`{}`))
+		if secretHeader != "" {
+			req.Header.Set("X-Elyra-Secret", secretHeader)
+		}
+		res := httptest.NewRecorder()
+		mux.ServeHTTP(res, req)
+		return res.Code
+	}
+	// 头认证(无 query secret):节点存在,解密失败回 400 而非 401 级别的不存在——
+	// 状态码 400=已过节点鉴权;仅头认证应到达相同路径。
+	codeHeader := post("/flow/config", "header-secret", "")
+	codeQuery := post("/flow/config", "", "?secret=header-secret")
+	if codeHeader != codeQuery {
+		t.Fatalf("header-auth path %d != query path %d", codeHeader, codeQuery)
+	}
+}

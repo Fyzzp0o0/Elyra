@@ -65,7 +65,7 @@ func (s *Server) serveUninstalledNode(w http.ResponseWriter, r *http.Request, se
 		switch {
 		case resp.Success:
 			log.Printf("deleted server %q: agent uninstalled after reconnecting", pending.NodeName)
-		case strings.Contains(resp.Message, "未知命令"):
+		case resp.ErrorCode == "unsupported_command" || strings.Contains(resp.Message, "未知命令"):
 			// An old agent that cannot uninstall would otherwise be asked again
 			// on every reconnect.
 			log.Printf("deleted server %q: agent too old to uninstall itself; remove it manually", pending.NodeName)
