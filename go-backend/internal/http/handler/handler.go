@@ -859,7 +859,13 @@ func (h *Handler) flowConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rawData, err := readAndDecryptFlowBody(r.Body, secret)
-	if err == nil && strings.TrimSpace(rawData) != "" {
+	if err != nil {
+		// 修复(CROSS-012):解密失败不再静默回 "ok",否则 agent 无法感知
+		// 孤儿清理失效(agent 侧对非 ok 响应会记录并回退重试)。
+		http.Error(w, "decrypt_failed", http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(rawData) != "" {
 		h.cleanNodeConfigs(node.ID, rawData)
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -1301,7 +1307,7 @@ func readAndDecryptFlowBody(body io.ReadCloser, secret string) (string, error) {
 	}
 	plain, err := crypto.Decrypt(wrap.Data)
 	if err != nil {
-		return text, nil
+		return "", fmt.Errorf("decrypt flow body: %w", err)
 	}
 	return string(plain), nil
 }
