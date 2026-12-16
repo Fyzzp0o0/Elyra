@@ -104,3 +104,31 @@ func TestReconnectAppliesPendingProtocol(t *testing.T) {
 		t.Fatalf("node = %+v err=%v, want replayed protocol values", node, err)
 	}
 }
+
+// TestNodeUpdateRejectsInvalidProtocolValues guards CROSS-017: the panel
+// validates http/tls/socks as 0/1 symmetrically with the agent, so invalid
+// values never reach the DB or the command channel.
+func TestNodeUpdateRejectsInvalidProtocolValues(t *testing.T) {
+	r, err := repo.Open(filepath.Join(t.TempDir(), "proto_invalid.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	if err := r.DB().Create(&model.Node{ID: 1, Name: "tokyo", Secret: "proto-secret-1", ServerIP: "198.51.100.1", Port: "30000", Status: 1}).Error; err != nil {
+		t.Fatal(err)
+	}
+	h := &Handler{repo: r, wsServer: ws.NewServer(r, "test-jwt-secret")}
+
+	rec := postJSONToHandler(t, h.nodeUpdate, map[string]interface{}{"id": 1, "http": 5})
+	var out response.R
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Code == 0 {
+		t.Fatalf("invalid protocol value must be rejected: %+v", out)
+	}
+	node, err := r.GetNodeByID(1)
+	if err != nil || node == nil || node.HTTP != 0 {
+		t.Fatalf("DB must keep old values, node = %+v err=%v", node, err)
+	}
+}

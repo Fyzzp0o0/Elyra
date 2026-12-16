@@ -152,6 +152,13 @@ func (h *Handler) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 	newHTTP := asInt(req["http"], currentHTTP)
 	newTLS := asInt(req["tls"], currentTLS)
 	newSocks := asInt(req["socks"], currentSocks)
+	// 修复(CROSS-017):面板侧与 agent 对称校验 0/1,非法取值不入库、不下发。
+	for name, v := range map[string]int{"http": newHTTP, "tls": newTLS, "socks": newSocks} {
+		if v != 0 && v != 1 {
+			response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("%s 取值必须为0或1", name)))
+			return
+		}
+	}
 	forwardMode := defaultNodeForwardMode(strings.TrimSpace(asString(req["forwardMode"])))
 	serverIP := asString(req["serverIp"])
 	if serverIP != "" {
