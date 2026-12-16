@@ -38,6 +38,9 @@ type config struct {
 	healthTimeout time.Duration // how long to wait for health after restart
 	socket        string        // unix socket path
 	stateDir      string        // status.json lives here; /run/Elyra-Guard
+	// token 可选鉴权(ELYRA-029):配置 GUARD_TOKEN 后 /swap 与 /status
+	// 要求 X-Guard-Token 头;面板读取同一环境变量自动携带。
+	token string
 }
 
 func loadConfig() config {
@@ -54,6 +57,7 @@ func loadConfig() config {
 		healthTimeout: 60 * time.Second,
 		socket:        env("GUARD_SOCKET", "/run/Elyra-Guard/guard.sock"),
 		stateDir:      env("GUARD_STATE_DIR", "/run/Elyra-Guard"),
+		token:         env("GUARD_TOKEN", ""),
 	}
 }
 
@@ -280,9 +284,18 @@ func isDir(p string) bool {
 
 func (g *Guard) handler() http.Handler {
 	mux := http.NewServeMux()
+	authorized := func(r *http.Request) bool {
+		// 修复(ELYRA-029):GUARD_TOKEN 未配置时维持历史行为(本地部署默认);
+		// 配置后要求 X-Guard-Token,阻断同机其他进程触发二进制替换。
+		return g.cfg.token == "" || r.Header.Get("X-Guard-Token") == g.cfg.token
+	}
 	mux.HandleFunc("/swap", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if !authorized(r) {
+			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
 		var req struct {
@@ -305,6 +318,10 @@ func (g *Guard) handler() http.Handler {
 		_ = json.NewEncoder(w).Encode(map[string]string{"accepted": "true"})
 	})
 	mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
+		if !authorized(r) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(g.current())
 	})
