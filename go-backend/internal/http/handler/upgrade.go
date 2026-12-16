@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -367,6 +368,9 @@ func (h *Handler) nodeUpgrade(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.markNodePendingUpgradeRedeploy(req.ID)
+	// 修复(CROSS-004/T-009):命令 ACK 只代表下载/验签/替换已受理,
+	// 是否真正跑在目标版本以重启后握手回报为准,并受总时限约束。
+	h.setNodeUpgradeExpectation(req.ID, version)
 
 	response.WriteJSON(w, response.OK(map[string]interface{}{
 		"version": version,
@@ -444,6 +448,7 @@ func (h *Handler) nodeBatchUpgrade(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			h.markNodePendingUpgradeRedeploy(nodeID)
+			h.setNodeUpgradeExpectation(nodeID, version)
 			results[index] = upgradeResult{ID: nodeID, Success: true, Message: result.Message}
 		}(i, id)
 	}
@@ -861,4 +866,115 @@ func (h *Handler) retryFailedRedeploys(nodeID int64, tunnelFailed map[int64]stru
 		fmt.Printf("post-upgrade redeploy: forward %d permanently failed on node %d after retries\n", ff.id, nodeID)
 	}
 	return false
+}
+
+// 以下为 CROSS-004/T-009 的升级生命周期对称化:
+// 1) 总时限——升级命令成功后进入期望窗口,到期未达目标版本即判定失败;
+// 2) 成功先于健康恢复——以"agent 重启后握手回报版本==目标版本"为准,而非
+//    命令 ACK 即成功;
+// 3) 回滚可见——期望窗口内回报旧版本(回滚重启)或到期仍未达标,结果落
+//    vite_config upgrade_result_<node>,经 /config/get 可见并留日志。
+
+const defaultUpgradeVerificationBudget = 8 * time.Minute
+
+type upgradeExpectation struct {
+	Target    string
+	StartedAt time.Time
+	Budget    time.Duration
+	LastSeen  string
+}
+
+// upgradeVerificationBudget lets tests shorten the window; zero means default.
+// (构建后置,不参与请求热路径)
+func (h *Handler) upgradeVerificationBudget() time.Duration {
+	if h != nil && h.testUpgradeBudget > 0 {
+		return h.testUpgradeBudget
+	}
+	return defaultUpgradeVerificationBudget
+}
+
+func upgradeResultConfigKey(nodeID int64) string {
+	return fmt.Sprintf("upgrade_result_%d", nodeID)
+}
+
+func (h *Handler) setNodeUpgradeExpectation(nodeID int64, target string) {
+	if h == nil || h.repo == nil || nodeID <= 0 {
+		return
+	}
+	target = strings.TrimSpace(target)
+	if target == "" {
+		return
+	}
+	h.upgradeMu.Lock()
+	if h.upgradeExpectations == nil {
+		h.upgradeExpectations = make(map[int64]*upgradeExpectation)
+	}
+	h.upgradeExpectations[nodeID] = &upgradeExpectation{
+		Target: target, StartedAt: time.Now(), Budget: h.upgradeVerificationBudget(),
+	}
+	h.upgradeMu.Unlock()
+	budget := h.upgradeVerificationBudget()
+	time.AfterFunc(budget, func() { h.checkNodeUpgradeExpectation(nodeID, time.Now(), true) })
+}
+
+// reportNodeVersion feeds handshake-reported versions into the expectation
+// window (wired via ws.Server.SetNodeVersionUpdateHook).
+func (h *Handler) reportNodeVersion(nodeID int64, version string) {
+	if h == nil || nodeID <= 0 {
+		return
+	}
+	version = strings.TrimSpace(version)
+	h.upgradeMu.Lock()
+	exp := h.upgradeExpectations[nodeID]
+	if exp != nil {
+		exp.LastSeen = version
+	}
+	h.upgradeMu.Unlock()
+	if exp == nil {
+		return
+	}
+	if version == exp.Target {
+		h.checkNodeUpgradeExpectation(nodeID, time.Now(), true)
+		return
+	}
+	// 目标未到但已到期(握手晚于总时限):立即判定。
+	if time.Since(exp.StartedAt) >= exp.Budget {
+		h.checkNodeUpgradeExpectation(nodeID, time.Now(), true)
+	}
+}
+
+func (h *Handler) checkNodeUpgradeExpectation(nodeID int64, at time.Time, force bool) {
+	if h == nil || h.repo == nil {
+		return
+	}
+	h.upgradeMu.Lock()
+	exp := h.upgradeExpectations[nodeID]
+	if exp == nil {
+		h.upgradeMu.Unlock()
+		return
+	}
+	if !force && at.Sub(exp.StartedAt) < exp.Budget {
+		// 版本未达标且未到期:继续等待。
+		h.upgradeMu.Unlock()
+		return
+	}
+	delete(h.upgradeExpectations, nodeID)
+	h.upgradeMu.Unlock()
+
+	status, actual := "ok", exp.Target
+	if strings.TrimSpace(exp.LastSeen) != "" && exp.LastSeen != exp.Target {
+		// 窗口内回报了其它版本:回滚重启后握手回报旧版本即属此类。
+		status, actual = "rolled_back", exp.LastSeen
+	} else if exp.LastSeen != exp.Target {
+		status, actual = "timeout", exp.LastSeen
+	}
+	payload, err := json.Marshal(map[string]interface{}{
+		"target": exp.Target, "actual": actual, "status": status, "at": at.UnixMilli(),
+	})
+	if err == nil {
+		_ = h.repo.UpsertConfig(upgradeResultConfigKey(nodeID), string(payload), at.UnixMilli())
+	}
+	if status != "ok" {
+		log.Printf("⚠️ 节点 %d 升级验收失败(status=%s target=%s actual=%s)", nodeID, status, exp.Target, actual)
+	}
 }

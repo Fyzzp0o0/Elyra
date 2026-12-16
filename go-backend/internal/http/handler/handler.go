@@ -56,6 +56,8 @@ type Handler struct {
 	systemUpgradeMu             sync.Mutex
 	pendingUpgradeRedeploy      map[int64]struct{}
 	nodeOnlineRedeployAt        map[int64]time.Time
+	upgradeExpectations         map[int64]*upgradeExpectation
+	testUpgradeBudget           time.Duration // 仅测试缩短验收窗口
 	nodeOnlineRedeployQueued    map[int64]struct{}
 	nodeOnlineRedeploying       map[int64]struct{}
 	nodeLocalRuntimeRetryQueued map[int64]struct{}
@@ -152,6 +154,9 @@ func New(repo *repo.Repository, jwtSecret string) *Handler {
 	h.qualityProber = newTunnelQualityProber(h)
 	h.wsServer.SetNodeOnlineHook(func(nodeID int64) {
 		h.onNodeOnline(nodeID)
+	})
+	h.wsServer.SetNodeVersionUpdateHook(func(nodeID int64, version string) {
+		h.reportNodeVersion(nodeID, version)
 	})
 	h.wsServer.SetNodeOfflineHook(h.notifyNodeOffline)
 	h.wsServer.SetNodeMetricHook(func(nodeID int64, info ws.SystemInfo) {

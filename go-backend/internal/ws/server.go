@@ -78,13 +78,14 @@ type CommandResult struct {
 }
 
 type Server struct {
-	repo             *repo.Repository
-	jwtSecret        string
-	upgrader         websocket.Upgrader
-	onNodeOnline     func(nodeID int64)
-	onNodeMetric     func(nodeID int64, info SystemInfo)
-	onNodeOffline    func(nodeID int64)
-	getUserAuthState func(userID int64) (*auth.UserAuthState, error)
+	repo                *repo.Repository
+	jwtSecret           string
+	upgrader            websocket.Upgrader
+	onNodeOnline        func(nodeID int64)
+	onNodeMetric        func(nodeID int64, info SystemInfo)
+	onNodeOffline       func(nodeID int64)
+	onNodeVersionUpdate func(nodeID int64, version string)
+	getUserAuthState    func(userID int64) (*auth.UserAuthState, error)
 
 	mu      sync.RWMutex
 	admins  map[*adminSession]struct{}
@@ -152,6 +153,18 @@ func (s *Server) SetNodeOfflineHook(fn func(nodeID int64)) {
 	}
 	s.mu.Lock()
 	s.onNodeOffline = fn
+	s.mu.Unlock()
+}
+
+// SetNodeVersionUpdateHook registers a callback invoked with the version an
+// agent reported in its handshake (empty string when omitted). The panel
+// uses it to verify in-flight agent upgrades (CROSS-004/T-009).
+func (s *Server) SetNodeVersionUpdateHook(fn func(nodeID int64, version string)) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.onNodeVersionUpdate = fn
 	s.mu.Unlock()
 }
 
@@ -376,6 +389,12 @@ func (s *Server) handleNodeWithHeader(w http.ResponseWriter, r *http.Request, no
 	s.mu.Unlock()
 
 	_ = s.repo.UpdateNodeOnline(nodeID, 1, version, httpVal, tlsVal, socksVal)
+	s.mu.RLock()
+	versionHook := s.onNodeVersionUpdate
+	s.mu.RUnlock()
+	if versionHook != nil {
+		go versionHook(nodeID, version)
+	}
 	s.broadcastStatus(nodeID, 1)
 
 	s.mu.RLock()
