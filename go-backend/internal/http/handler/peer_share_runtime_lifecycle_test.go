@@ -163,18 +163,23 @@ func TestPeerShareReleaseOfflineKeepsPortAndReconnectDeletes(t *testing.T) {
 }
 
 func TestPeerShareApplyPersistsBeforeCommand(t *testing.T) {
-	agent := newCleanupAgent(t)
-	runtime := roleRuntimeFixture(t, agent, "exit")
 	callback := "test:fail-role-desired-write"
-	if err := agent.h.repo.DB().Callback().Update().Before("gorm:update").Register(callback, func(tx *gorm.DB) {
-		if tx.Statement.Table == "peer_share_runtime" {
-			tx.AddError(errors.New("desired-state write failed"))
+	// 修复(CI -race DATA RACE):GORM 回调注册须在连接建立之前完成——
+	// 注册会改写共享 processor,与连接关闭时 defer 的 UpdateNodeStatus
+	// (processor.Execute)并发即触发竞态。回调用 armed 开关隔离,
+	// 使 roleRuntimeFixture 的建库写入不受影响。
+	var armed atomic.Bool
+	agent := newCleanupAgentWithHook(t, nil, func(r *repo.Repository) {
+		if err := r.DB().Callback().Update().Before("gorm:update").Register(callback, func(tx *gorm.DB) {
+			if armed.Load() && tx.Statement.Table == "peer_share_runtime" {
+				tx.AddError(errors.New("desired-state write failed"))
+			}
+		}); err != nil {
+			t.Fatal(err)
 		}
-	}); err != nil {
-		t.Fatal(err)
-	}
-	// This database is test-local; keep the callback registered through the
-	// websocket teardown so callback mutation cannot race node status writes.
+	})
+	runtime := roleRuntimeFixture(t, agent, "exit")
+	armed.Store(true)
 	if code := roleRuntimeRequest(t, agent.h, `{"reservationId":"role-reservation","role":"exit"}`, false); code == 0 {
 		t.Fatal("failed ownership persistence reported success")
 	}

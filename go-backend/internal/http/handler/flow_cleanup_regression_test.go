@@ -44,11 +44,24 @@ func newCleanupAgent(t *testing.T) *cleanupAgent {
 
 func newCleanupAgentWithReply(t *testing.T, reply func(cleanupAgentCommand) ws.CommandResult) *cleanupAgent {
 	t.Helper()
+	return newCleanupAgentWithHook(t, reply, nil)
+}
+
+// newCleanupAgentWithHook lets a test mutate the repository (e.g. register a
+// GORM callback) before any connection goroutine exists. GORM callback
+// registration is not concurrency-safe: doing it after the agent is online
+// races the connection teardown's status updates (race seen on CI under
+// -race, TestPeerShareApplyPersistsBeforeCommand).
+func newCleanupAgentWithHook(t *testing.T, reply func(cleanupAgentCommand) ws.CommandResult, hook func(*repo.Repository)) *cleanupAgent {
+	t.Helper()
 	r, err := repo.Open(filepath.Join(t.TempDir(), "cleanup.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = r.Close() })
+	if hook != nil {
+		hook(r)
+	}
 	const secret = "cleanup-regression-node"
 	if err := r.DB().Create(&model.Node{ID: 1, Name: "relay", Secret: secret, ServerIP: "127.0.0.1", Port: "30000", Status: 1}).Error; err != nil {
 		t.Fatal(err)
