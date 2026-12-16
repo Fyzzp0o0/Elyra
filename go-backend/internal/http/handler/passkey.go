@@ -374,7 +374,13 @@ func (h *Handler) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("账号不可用"))
 		return
 	}
-	token, err := auth.GenerateTokenAt(user.ID, user.User, user.RoleID, h.jwtSecret, time.Now())
+	// Passkey 登录无法接触明文口令:对存储哈希做一次 bcrypt 比对来判定
+	// 默认口令状态(SEC-001)。
+	defaultPasswordPending := false
+	if matched, _ := security.VerifyPassword(user.Pwd, "admin_user"); matched {
+		defaultPasswordPending = true
+	}
+	token, err := auth.GenerateTokenWithFlags(user.ID, user.User, user.RoleID, h.jwtSecret, time.Now(), defaultPasswordPending)
 	if err != nil {
 		response.WriteJSON(w, response.ErrDefault("登录失败"))
 		return

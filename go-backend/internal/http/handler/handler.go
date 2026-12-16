@@ -501,7 +501,10 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	token, err := auth.GenerateTokenAt(user.ID, user.User, user.RoleID, h.jwtSecret, issueAt)
+	// 默认口令判定:口令验证已通过,若明文即默认口令,则该管理员仍处于
+	// "默认口令未改"状态,令牌携带 dpc 声明,由中间件强制改密(SEC-001)。
+	defaultPasswordPending := req.Password == "admin_user"
+	token, err := auth.GenerateTokenWithFlags(user.ID, user.User, user.RoleID, h.jwtSecret, issueAt, defaultPasswordPending)
 	if err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return

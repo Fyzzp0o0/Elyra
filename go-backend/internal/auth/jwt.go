@@ -23,6 +23,11 @@ type Claims struct {
 	User   string `json:"user"`
 	Name   string `json:"name"`
 	RoleID int    `json:"role_id"`
+	// DefaultPasswordPending marks a token issued while the seeded admin
+	// still used the well-known default password; the JWT middleware blocks
+	// every business API until the password is changed (SEC-001 fix). It is
+	// signed as part of the payload, so clients cannot clear it.
+	DefaultPasswordPending bool `json:"dpc,omitempty"`
 }
 
 type tokenHeader struct {
@@ -31,13 +36,20 @@ type tokenHeader struct {
 }
 
 func GenerateTokenAt(userID int64, username string, roleID int, secret string, now time.Time) (string, error) {
+	return GenerateTokenWithFlags(userID, username, roleID, secret, now, false)
+}
+
+// GenerateTokenWithFlags issues a token with the default-password-pending
+// flag set according to defaultPasswordPending.
+func GenerateTokenWithFlags(userID int64, username string, roleID int, secret string, now time.Time, defaultPasswordPending bool) (string, error) {
 	header := tokenHeader{Alg: algorithm, Typ: "JWT"}
 	claims := Claims{
-		Sub:    strconv.FormatInt(userID, 10),
-		Iat:    now.Unix(),
-		IatMs:  now.UnixMilli(),
-		Exp:    now.Add(expireTime).Unix(),
-		User:   username,
+		Sub:                    strconv.FormatInt(userID, 10),
+		Iat:                    now.Unix(),
+		IatMs:                  now.UnixMilli(),
+		Exp:                    now.Add(expireTime).Unix(),
+		User:                   username,
+		DefaultPasswordPending: defaultPasswordPending,
 		Name:   username,
 		RoleID: roleID,
 	}

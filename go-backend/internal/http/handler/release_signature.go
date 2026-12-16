@@ -39,15 +39,26 @@ func releaseSigningPublicKey() ed25519.PublicKey {
 	return releasePubKey
 }
 
+// firstFullySignedReleaseVersion is the first release line whose every
+// upgrade asset ships a .sha256.sig in CI. Signing existed since 4.0.0, and
+// the Guardd asset signature upload landed with the 5.9.0 line (commit
+// 5dbd1ad). Below this line a missing signature file is treated as legacy;
+// at or above it the check is fail-closed: an asset without a downloadable
+// signature is refused.
+const firstFullySignedReleaseVersion = "5.9.0"
+
 // verifyReleaseChecksumSignature verifies the Ed25519 signature over the
 // exact checksum-file bytes for an asset.
 func (h *Handler) verifyReleaseChecksumSignature(version, filename string, checksumBody []byte) error {
 	sig, err := h.downloadReleaseAsset(version, filename+".sha256.sig")
 	if err != nil {
-		// 3.19.0 之前的发布没有签名文件:作为遗留资产跳过验签
-		// (签名一经存在则必须验证通过,见下方)。
-		log.Printf("release signature unavailable for %s@%s: %v (legacy release)", filename, version, err)
-		return nil
+		// 5.9.0 之前的发布签名资产不全(Guardd 无 .sig):仅这些 legacy
+		// 版本允许跳过(签名一经存在则必须验证通过,见下方)。
+		if compareReleaseVersions(version, firstFullySignedReleaseVersion) < 0 {
+			log.Printf("release signature unavailable for %s@%s: %v (legacy release)", filename, version, err)
+			return nil
+		}
+		return fmt.Errorf("%s 发布签名缺失: %v", filename, err)
 	}
 	if len(sig) == 0 {
 		return errors.New("签名文件为空")

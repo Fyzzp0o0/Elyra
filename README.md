@@ -73,7 +73,7 @@ curl -L https://github.com/Fyzzp0o0/Elyra/releases/latest/download/panel_install
 - 自动完成数据库建库、`JWT_SECRET` 生成与健康检查
 
 安装完成后，把证书放到 `/opt/Elyra-Panel/tls/cert.pem` 与 `tls/private.key`（或运行维护菜单「配置 HTTPS」写入证书路径），再 `systemctl enable --now Elyra-Panel` 启动。**面板仅 HTTPS**，默认监听 `https://<域名>`（端口 443）：
-- 默认账号:`admin_user` / `admin_user`(首次登录会引导修改用户名与密码)
+- 默认账号:`admin_user` / `admin_user`(**首次登录强制修改密码**,修改前除改密外的全部管理接口均被服务端拒绝;默认开启验证码开关,配置 Turnstile 密钥后自动生效)
 - 后续可在面板 **设置 → 系统与升级** 中检查更新并一键升级(下载新二进制与前端包,校验 SHA256,失败自动回滚)
 
 ### 2. 接入服务器（Node Agent）
