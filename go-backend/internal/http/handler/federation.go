@@ -131,6 +131,19 @@ func (h *Handler) federationTunnelCreate(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *Handler) syncRemoteNodeStatuses(items []map[string]interface{}) {
+	// 修复(ELYRA-032):每次 nodeList 都并发探测全部远程节点(单次最长
+	// 5s/节点),对远程面板构成重复负载。结果按 URL 缓存 15s,窗口内
+	// 的列表刷新直接复用,离线远程也不再拖满每次请求的超时。
+	now := time.Now()
+	cached := make(map[string]remoteStatusCache, len(items))
+	remoteStatusMu.Lock()
+	for url, v := range remoteStatusCacheStore {
+		if now.Sub(v.at) < remoteStatusCacheTTL {
+			cached[url] = v
+		}
+	}
+	remoteStatusMu.Unlock()
+
 	type remoteEntry struct {
 		index       int
 		remoteURL   string
@@ -166,8 +179,17 @@ func (h *Handler) syncRemoteNodeStatuses(items []map[string]interface{}) {
 	}
 
 	results := make([]syncResult, len(remotes))
+	probed := make(map[int]string, len(remotes))
 	var wg sync.WaitGroup
 	for i, entry := range remotes {
+		if v, ok := cached[entry.remoteURL]; ok {
+			items[entry.index]["status"] = v.status
+			if v.syncError != "" {
+				items[entry.index]["syncError"] = v.syncError
+			}
+			continue
+		}
+		probed[i] = entry.remoteURL
 		wg.Add(1)
 		go func(idx int, e remoteEntry) {
 			defer wg.Done()
@@ -190,13 +212,34 @@ func (h *Handler) syncRemoteNodeStatuses(items []map[string]interface{}) {
 	}
 	wg.Wait()
 
-	for _, r := range results {
+	for i, r := range results {
+		remoteURL, ok := probed[i]
+		if !ok {
+			continue
+		}
 		items[r.index]["status"] = r.status
 		if r.syncError != "" {
 			items[r.index]["syncError"] = r.syncError
 		}
+		remoteStatusMu.Lock()
+		remoteStatusCacheStore[remoteURL] = remoteStatusCache{status: r.status, syncError: r.syncError, at: now}
+		remoteStatusMu.Unlock()
 	}
 }
+
+// remoteStatusCache 缓存远程节点探测结果(ELYRA-032)。
+type remoteStatusCache struct {
+	status    int
+	syncError string
+	at        time.Time
+}
+
+const remoteStatusCacheTTL = 15 * time.Second
+
+var (
+	remoteStatusMu         sync.Mutex
+	remoteStatusCacheStore = make(map[string]remoteStatusCache)
+)
 
 func (h *Handler) cleanupPeerShareRuntimes(shareID int64) error {
 	if h == nil || h.repo == nil || shareID <= 0 {

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"go-backend/internal/http/response"
 	"go-backend/internal/store/model"
@@ -271,5 +272,41 @@ func TestTunnelUpdateChainWriteValidationPreservesSharedRuntime(t *testing.T) {
 	}
 	if name, err := r.GetTunnelName(42); err != nil || name != "live tunnel" {
 		t.Fatalf("preflight metadata update was committed: %s %v", name, err)
+	}
+}
+
+// TestSyncRemoteNodeStatusesCachesProbes guards ELYRA-032: a second list
+// call within the TTL reuses the cached status and does not re-probe the
+// remote panel.
+func TestSyncRemoteNodeStatusesCachesProbes(t *testing.T) {
+	var requests atomic.Int64
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		requests.Add(1)
+		response.WriteJSON(w, response.OK(map[string]interface{}{"status": 1}))
+	}))
+	defer remote.Close()
+	r, h := consumerCleanupFixture(t, remote.URL)
+	if err := r.UpsertConfig("federation_local_domain", "panel-a", time.Now().UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	items := []map[string]interface{}{
+		{"id": int64(1), "isRemote": 1, "remoteUrl": remote.URL, "remoteToken": "token"},
+	}
+	remoteStatusMu.Lock()
+	remoteStatusCacheStore = make(map[string]remoteStatusCache)
+	remoteStatusMu.Unlock()
+	h.syncRemoteNodeStatuses(items)
+	if items[0]["status"] != 1 || requests.Load() != 1 {
+		t.Fatalf("first probe: status=%v requests=%d", items[0]["status"], requests.Load())
+	}
+	items2 := []map[string]interface{}{
+		{"id": int64(1), "isRemote": 1, "remoteUrl": remote.URL, "remoteToken": "token"},
+	}
+	h.syncRemoteNodeStatuses(items2)
+	if items2[0]["status"] != 1 {
+		t.Fatalf("cached status = %v", items2[0]["status"])
+	}
+	if requests.Load() != 1 {
+		t.Fatalf("second call must reuse cache, requests=%d", requests.Load())
 	}
 }
