@@ -46,6 +46,8 @@ interface ApiResponse<T = unknown> {
   code: number;
   msg: string;
   data: T;
+  // 修复(ELYRA-019):建模后端响应信封的 ts 字段(毫秒时间戳)。
+  ts?: number;
 }
 
 interface RequestOptions {
@@ -63,14 +65,10 @@ function handleTokenExpired() {
 }
 
 // 检查响应是否为token失效
+// 修复(ELYRA-025):不再依赖 3 条精确中文文案——后端所有 401 均为会话失效
+// (middleware/auth.go 的唯一 401 语义),按 code 判定可覆盖未来新增文案。
 function isTokenExpired(response: ApiResponse<unknown>) {
-  return (
-    response &&
-    response.code === 401 &&
-    (response.msg === "未登录或token已过期" ||
-      response.msg === "无效的token或token已过期" ||
-      response.msg === "无法获取用户权限信息")
-  );
+  return Boolean(response && response.code === 401);
 }
 
 // 默认管理员口令未修改:后端以 403 强制改密。
