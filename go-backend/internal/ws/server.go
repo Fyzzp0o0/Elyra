@@ -626,7 +626,9 @@ func (s *Server) SendCommand(nodeID int64, cmdType string, data interface{}, tim
 		wrapper := map[string]interface{}{
 			"encrypted": true,
 			"data":      encrypted,
-			"timestamp": time.Now().UnixMilli(),
+			// 修复(CROSS-018):信封 timestamp 统一为秒(与 Agent 侧一致;
+			// 该字段双方均不参与逻辑,仅为排障信息)。
+			"timestamp": time.Now().Unix(),
 		}
 		messageData, err = json.Marshal(wrapper)
 		if err != nil {
