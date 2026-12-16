@@ -54,3 +54,15 @@ func (r *Repository) DeleteNodeUninstall(secret string) error {
 	}
 	return r.db.Where("secret = ?", secret).Delete(&model.NodeUninstall{}).Error
 }
+
+// ListStaleNodeUninstalls returns uninstall records pending longer than
+// olderThanMs milliseconds (CROSS-013: agents that never reconnect leave
+// invisible pending rows for up to 180 days).
+func (r *Repository) ListStaleNodeUninstalls(olderThanMs int64) ([]model.NodeUninstall, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	var rows []model.NodeUninstall
+	err := r.db.Where("created_time < ?", olderThanMs).Order("created_time ASC").Find(&rows).Error
+	return rows, err
+}

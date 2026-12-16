@@ -23,7 +23,7 @@ func (h *Handler) StartBackgroundJobs() {
 	h.jobsCancel = cancel
 	h.jobsCtx = ctx
 	h.jobsStarted = true
-	h.jobsWG.Add(16)
+	h.jobsWG.Add(17)
 	h.jobsMu.Unlock()
 
 	go h.runDailyMaintenanceLoop(ctx)
@@ -41,6 +41,7 @@ func (h *Handler) StartBackgroundJobs() {
 	go h.runGistBackupLoop(ctx)
 	go h.runNodeUptimeLoop(ctx)
 	go h.runNodeRegionLoop(ctx)
+	go h.runNodeUninstallWatchdog(ctx)
 	go func() {
 		defer h.jobsWG.Done()
 		h.runNodeReconnectProbes(ctx, queue, 5*time.Second)
@@ -267,4 +268,42 @@ func (h *Handler) runNodeRenewalCycleJob(now time.Time) {
 	}
 
 	_ = advanced
+}
+
+// runNodeUninstallWatchdog 每小时检查滞留的卸载待办(CROSS-013):agent
+// 超过 24h 未重连的 pending 记录此前完全不可见,现在周期性告警提示
+// 管理员核对(重连补卸机制不变)。
+func (h *Handler) runNodeUninstallWatchdog(ctx context.Context) {
+	defer h.jobsWG.Done()
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	check := func() {
+		if h == nil || h.repo == nil {
+			return
+		}
+		stale, err := h.repo.ListStaleNodeUninstalls(time.Now().Add(-24 * time.Hour).UnixMilli())
+		if err != nil {
+			return
+		}
+		for _, row := range stale {
+			log.Printf("⚠️ 节点 %s 卸载待办滞留超过 24h(secret 尾号 %s),请核对节点是否已永久下线",
+				row.NodeName, tailSecret(row.Secret))
+		}
+	}
+	check()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			check()
+		}
+	}
+}
+
+func tailSecret(secret string) string {
+	if len(secret) <= 6 {
+		return "***"
+	}
+	return secret[len(secret)-6:]
 }
