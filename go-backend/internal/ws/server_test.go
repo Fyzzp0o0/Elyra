@@ -2,6 +2,7 @@ package ws
 
 import (
 	"encoding/json"
+	"go-backend/internal/security"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -342,5 +343,38 @@ func TestCheckOriginConfigGated(t *testing.T) {
 	noOrigin := httptest.NewRequest("GET", "http://panel.local/system-info", nil)
 	if !server.upgrader.CheckOrigin(noOrigin) {
 		t.Fatal("headerless clients (agents/CLI) must stay allowed")
+	}
+}
+
+// TestDecryptIfNeeded guards the panel half of CROSS-009: encrypted
+// envelopes decrypt with the right secret, plain payloads pass through, and
+// wrong-key ciphertext falls back to the raw text instead of erroring.
+func TestDecryptIfNeeded(t *testing.T) {
+	crypto, err := security.NewAESCrypto("panel-side-secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	encrypted, err := crypto.Encrypt([]byte(`{"type":"DeleteServiceResponse","requestId":"r1"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrap, err := json.Marshal(map[string]interface{}{"encrypted": true, "data": encrypted})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decryptIfNeeded(wrap, crypto, "panel-side-secret"); !strings.Contains(got, `"requestId":"r1"`) {
+		t.Fatalf("decryptIfNeeded = %q", got)
+	}
+	if got := decryptIfNeeded([]byte(`{"type":"PlainResponse","requestId":"r2"}`), crypto, "panel-side-secret"); !strings.Contains(got, "PlainResponse") {
+		t.Fatalf("plain passthrough = %q", got)
+	}
+	other, err := security.NewAESCrypto("other-secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad, _ := other.Encrypt([]byte(`{"type":"X"}`))
+	badWrap, _ := json.Marshal(map[string]interface{}{"encrypted": true, "data": bad})
+	if got := decryptIfNeeded(badWrap, crypto, "panel-side-secret"); !strings.Contains(got, `"encrypted"`) {
+		t.Fatalf("wrong-key ciphertext must fall back to raw text, got %q", got)
 	}
 }
