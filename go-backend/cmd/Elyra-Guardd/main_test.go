@@ -245,3 +245,50 @@ func containsAll(got []string, want ...string) bool {
 	}
 	return true
 }
+
+// TestGuarddTokenAuth guards ELYRA-029: with GUARD_TOKEN configured, both
+// endpoints reject requests without the token and accept ones with it;
+// without the token the historical open behavior is preserved.
+func TestGuarddTokenAuth(t *testing.T) {
+	cfg := config{
+		deployDir: t.TempDir(),
+		service:   "elyra-panel",
+		healthURL: "http://127.0.0.1:1/flow/test",
+		socket:    filepath.Join(t.TempDir(), "guard-token.sock"),
+		stateDir:  t.TempDir(),
+		token:     "guard-token-secret",
+	}
+	g := NewGuard(cfg)
+	_ = os.MkdirAll(filepath.Dir(cfg.socket), 0o755)
+	listener, err := net.Listen("unix", cfg.socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	srv := &http.Server{Handler: g.handler()}
+	go srv.Serve(listener)
+	defer srv.Close()
+
+	c := &http.Client{Transport: &http.Transport{DialContext: dialUnix(cfg.socket)}}
+
+	req, _ := http.NewRequest(http.MethodGet, "http://guard/status", nil)
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("no-token /status = %d, want 403", resp.StatusCode)
+	}
+
+	req, _ = http.NewRequest(http.MethodGet, "http://guard/status", nil)
+	req.Header.Set("X-Guard-Token", "guard-token-secret")
+	resp, err = c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("token /status = %d, want 200", resp.StatusCode)
+	}
+}

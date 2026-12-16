@@ -95,7 +95,7 @@ func (h *Handler) tunnelDeletePreview(w http.ResponseWriter, r *http.Request) {
 
 	preview, err := h.buildTunnelDeletePreview(id)
 	if err != nil {
-		if strings.Contains(err.Error(), "不存在") {
+		if isNotFoundMessage(err.Error()) {
 			response.WriteJSON(w, response.ErrDefault(err.Error()))
 			return
 		}
@@ -122,7 +122,7 @@ func (h *Handler) tunnelBatchDeletePreview(w http.ResponseWriter, r *http.Reques
 
 	preview, err := h.buildTunnelBatchDeletePreview(req.IDs)
 	if err != nil {
-		if strings.Contains(err.Error(), "不存在") {
+		if isNotFoundMessage(err.Error()) {
 			response.WriteJSON(w, response.ErrDefault(err.Error()))
 			return
 		}

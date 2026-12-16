@@ -100,6 +100,15 @@ func ParseClaims(token, secret string) (Claims, error) {
 	if claims.Exp <= time.Now().Unix() {
 		return Claims{}, errors.New("token expired")
 	}
+	// 修复(ELYRA-028):补标准声明校验的缺口——iat 不允许超前当前时间
+	// 超过 60s(时钟回拨容差),Sub 必须为可解析的数字用户 ID(中间件已
+	// 校验,此处提前拒绝)。nbf/aud/iss 不适用于本闭源 HMAC 体系。
+	if claims.Iat > time.Now().Unix()+60 {
+		return Claims{}, errors.New("token issued in the future")
+	}
+	if _, err := strconv.ParseInt(claims.Sub, 10, 64); err != nil {
+		return Claims{}, errors.New("invalid token subject")
+	}
 
 	return claims, nil
 }

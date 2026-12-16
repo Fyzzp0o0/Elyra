@@ -1049,3 +1049,24 @@ func (r *Repository) UpdateTunnelTransport(tx *gorm.DB, tunnelID int64, transpor
 	}
 	return tx.Model(&model.Tunnel{}).Where("id = ?", tunnelID).Update("transport", transport).Error
 }
+
+// IsRemoteNodesTx batch-checks the federation flag for a set of nodes in a
+// single query (ELYRA-040: tunnel prepare previously issued one
+// IsRemoteNodeTx per exit/hop node).
+func (r *Repository) IsRemoteNodesTx(tx *gorm.DB, nodeIDs []int64) (map[int64]bool, error) {
+	out := make(map[int64]bool, len(nodeIDs))
+	if r == nil || tx == nil || len(nodeIDs) == 0 {
+		return out, nil
+	}
+	var rows []struct {
+		ID       int64
+		IsRemote int
+	}
+	if err := tx.Model(&model.Node{}).Select("id", "is_remote").Where("id IN ?", nodeIDs).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.ID] = row.IsRemote == 1
+	}
+	return out, nil
+}

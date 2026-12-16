@@ -195,3 +195,16 @@ func (r *Repository) SetNodeBootstrapToken(nodeID int64, token string) error {
 	}
 	return r.db.Model(&model.Node{}).Where("id = ?", nodeID).Update("bootstrap_token", token).Error
 }
+
+// UpdateNodeProtocol corrects the http/tls/socks protocol switches of a node.
+// It is used when a pending offline edit is replayed after reconnect
+// (CROSS-001): the handshake writes the agent-reported values first, and the
+// successful SetProtocol replay must restore the intended ones.
+func (r *Repository) UpdateNodeProtocol(nodeID int64, httpVal, tlsVal, socksVal int) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	return r.db.Model(&model.Node{}).Where("id = ?", nodeID).Updates(map[string]interface{}{
+		"http": httpVal, "tls": tlsVal, "socks": socksVal, "updated_time": unixMilliNow(),
+	}).Error
+}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"go-backend/internal/store/model"
@@ -657,10 +658,23 @@ func (r *Repository) RecordSubscriptionPull(entry *model.SubscriptionPullLog, ke
 	if entry == nil || entry.SubscriptionID <= 0 {
 		return nil
 	}
+	// 修复(ELYRA-034):订阅拉取是高频路径,原实现每次拉取都开写事务并
+	// 执行范围删除+偏移查询(SQLite 单连接,与其它读写互斥)。插入仍每次
+	// 落库,修剪按 1/16 摊销,语义不变(keepPerSub/maxAge 在修剪时生效)。
+	if err := r.db.Create(entry).Error; err != nil {
+		return err
+	}
+	pullPruneMu.Lock()
+	pullPruneCount++
+	doPrune := pullPruneCount >= subscriptionPullPruneEvery
+	if doPrune {
+		pullPruneCount = 0
+	}
+	pullPruneMu.Unlock()
+	if !doPrune {
+		return nil
+	}
 	return r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(entry).Error; err != nil {
-			return err
-		}
 		if maxAgeMs > 0 && entry.CreatedTime > maxAgeMs {
 			cutoff := entry.CreatedTime - maxAgeMs
 			if err := tx.Where("subscription_id = ? AND created_time < ?", entry.SubscriptionID, cutoff).
@@ -687,6 +701,15 @@ func (r *Repository) RecordSubscriptionPull(entry *model.SubscriptionPullLog, ke
 		return nil
 	})
 }
+
+// subscriptionPullPruneEvery amortizes the pull-log prune: every Nth insert
+// triggers the expired/excess cleanup instead of every single pull.
+const subscriptionPullPruneEvery = 16
+
+var (
+	pullPruneMu    sync.Mutex
+	pullPruneCount int
+)
 
 // ListSubscriptionPullLogs returns the latest pull log entries for one subscription, newest first.
 func (r *Repository) ListSubscriptionPullLogs(subID int64, limit int) ([]model.SubscriptionPullLog, error) {

@@ -40,11 +40,17 @@ type IngestionService struct {
 	nodeBufferMu  sync.Mutex
 	flushInterval time.Duration
 
-	flushMu  sync.Mutex
-	stream   string
-	sequence int64
-	pending  []*model.NodeMetric
+	flushMu    sync.Mutex
+	stream     string
+	sequence   int64
+	pending    []*model.NodeMetric
+	droppedCnt int64 // 修复(ELYRA-010):缓冲上限溢出丢弃计数
 }
+
+// maxBufferedNodeMetrics bounds the in-memory metric backlog while the DB is
+// unavailable (ELYRA-010). ~2000 rows is a few minutes of a large fleet and
+// prevents unbounded growth; older samples are dropped first.
+const maxBufferedNodeMetrics = 2000
 
 func NewIngestionService(repo *repo.Repository) *IngestionService {
 	return &IngestionService{
@@ -99,6 +105,11 @@ func (s *IngestionService) RecordNodeMetric(nodeID int64, info SystemInfo) {
 
 	s.nodeBufferMu.Lock()
 	s.nodeBuffer = append(s.nodeBuffer, m)
+	if overflow := len(s.nodeBuffer) - maxBufferedNodeMetrics; overflow > 0 {
+		// 修复(ELYRA-010):flush 被阻塞期间也不能无限堆积。
+		s.nodeBuffer = s.nodeBuffer[overflow:]
+		s.droppedCnt += int64(overflow)
+	}
 	shouldFlush := len(s.nodeBuffer) == 200
 
 	s.nodeBufferMu.Unlock()
@@ -119,6 +130,13 @@ func (s *IngestionService) flushNodeMetrics() {
 			s.nodeBufferMu.Lock()
 			s.pending, s.nodeBuffer = s.nodeBuffer, make([]*model.NodeMetric, 0, 500)
 			s.nodeBufferMu.Unlock()
+		}
+		// 修复(ELYRA-010):写库持续失败时 pending 也不能无限增长。
+		if len(s.pending) > maxBufferedNodeMetrics {
+			overflow := len(s.pending) - maxBufferedNodeMetrics
+			s.pending = s.pending[overflow:]
+			s.droppedCnt += int64(overflow)
+			log.Printf("monitoring buffer full: dropped %d oldest node metric rows (db write failing?)", overflow)
 		}
 		if len(s.pending) == 0 {
 			return

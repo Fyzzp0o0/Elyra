@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"go-backend/internal/http/response"
 )
@@ -226,7 +225,8 @@ func defaultString(v, def string) string {
 func randomToken(n int) string {
 	buf := make([]byte, n)
 	if _, err := rand.Read(buf); err != nil {
-		return strconv.FormatInt(time.Now().UnixNano(), 16)
+		// 修复(ELYRA-023):熵源失败不得降级为时间戳(可预测),fail-closed。
+		panic(fmt.Sprintf("elyra: entropy source failed: %v", err))
 	}
 	return hex.EncodeToString(buf)
 }

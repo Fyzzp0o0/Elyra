@@ -643,9 +643,23 @@ func guarddClient() *http.Client {
 	}
 }
 
+// guarddAuthHeader attaches the optional guardian token (ELYRA-029): the
+// panel reads the same GUARD_TOKEN env as guardd, so opt-in authentication
+// works without any deployment change beyond setting the variable.
+func guarddAuthHeader(req *http.Request) {
+	if tok := strings.TrimSpace(os.Getenv("GUARD_TOKEN")); tok != "" {
+		req.Header.Set("X-Guard-Token", tok)
+	}
+}
+
 // guarddAlive reports whether the guardian answers on its socket.
 func guarddAlive() bool {
-	resp, err := guarddClient().Get("http://guardd/status")
+	req, err := http.NewRequest(http.MethodGet, "http://guardd/status", nil)
+	if err != nil {
+		return false
+	}
+	guarddAuthHeader(req)
+	resp, err := guarddClient().Do(req)
 	if err != nil {
 		return false
 	}
@@ -656,7 +670,13 @@ func guarddAlive() bool {
 // guarddSubmitSwap hands the prepared staging directory to the guardian.
 func guarddSubmitSwap(staging, version string) error {
 	body, _ := json.Marshal(map[string]string{"version": version, "staging": staging})
-	resp, err := guarddClient().Post("http://guardd/swap", "application/json", strings.NewReader(string(body)))
+	req, err := http.NewRequest(http.MethodPost, "http://guardd/swap", strings.NewReader(string(body)))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	guarddAuthHeader(req)
+	resp, err := guarddClient().Do(req)
 	if err != nil {
 		return err
 	}

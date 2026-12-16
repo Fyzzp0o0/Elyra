@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -58,6 +59,12 @@ func RequestLog(next http.Handler) http.Handler {
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		start := time.Now()
 		next.ServeHTTP(sw, r)
+		// 修复(ELYRA-038):/flow/ 流量上报为最高频路径(每节点周期性),
+		// 逐请求同步日志会造成可观的磁盘 IO 与锁竞争;该路径的错误已由
+		// 流量管线自身记录,故整体跳过。
+		if strings.HasPrefix(r.URL.Path, "/flow/") {
+			return
+		}
 		log.Printf("%s %s -> %d (%s)", r.Method, r.URL.Path, sw.status, time.Since(start).String())
 	})
 }

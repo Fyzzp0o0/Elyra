@@ -394,7 +394,13 @@ func isNotFoundError(err error) bool {
 	if err == nil {
 		return false
 	}
-	msg := strings.ToLower(strings.TrimSpace(err.Error()))
+	return isNotFoundMessage(err.Error())
+}
+
+// isNotFoundMessage 是"不存在"语义判断的唯一实现(ELYRA-022:错误文案
+// 匹配家族收敛),其余文件一律引用本函数,不再内联重复条件。
+func isNotFoundMessage(message string) bool {
+	msg := strings.ToLower(strings.TrimSpace(message))
 	return strings.Contains(msg, "not found") || strings.Contains(msg, "不存在")
 }
 
@@ -488,9 +494,12 @@ func buildForwardServiceConfigs(baseName string, forward *forwardRecord, tunnel 
 			"forwarder": map[string]interface{}{
 				"nodes": buildForwarderNodes(targets),
 				"selector": map[string]interface{}{
-					"strategy":    strategy,
-					"maxFails":    1,
-					"failTimeout": "600s",
+					"strategy": strategy,
+					"maxFails": 1,
+					// 修复(CROSS-019):统一为纳秒 int64(与 tunnel_runtime.go:410、
+					// federation_provider.go:87 一致);Agent 侧对旧面板的
+					// "600s" 字符串编码保留兼容转换。
+					"failTimeout": int64(600 * time.Second),
 				},
 			},
 		}

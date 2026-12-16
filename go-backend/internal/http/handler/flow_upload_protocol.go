@@ -55,8 +55,15 @@ func (h *Handler) serveFlowUpload(w http.ResponseWriter, r *http.Request, reliab
 		http.Error(w, "invalid node", http.StatusUnauthorized)
 		return
 	}
+	// 修复(ELYRA-013):限制流量上报请求体,防止无界 io.ReadAll。
+	r.Body = http.MaxBytesReader(w, r.Body, maxFlowBodyBytes)
 	raw, err := readAndDecryptFlowBody(r.Body, secret)
 	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+			return
+		}
 		http.Error(w, "invalid traffic body", http.StatusBadRequest)
 		return
 	}

@@ -2,8 +2,10 @@ package handler
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -52,7 +54,7 @@ func (h *Handler) nodeCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := h.repo.CreateNode(
 		name,
-		randomToken(16),
+		randomToken(32), // 修复(ELYRA-023):节点 secret 与隧道同级 32B(64 hex)
 		serverIP,
 		nullableText(asString(req["serverIpV4"])),
 		nullableText(asString(req["serverIpV6"])),
@@ -150,6 +152,13 @@ func (h *Handler) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 	newHTTP := asInt(req["http"], currentHTTP)
 	newTLS := asInt(req["tls"], currentTLS)
 	newSocks := asInt(req["socks"], currentSocks)
+	// 修复(CROSS-017):面板侧与 agent 对称校验 0/1,非法取值不入库、不下发。
+	for name, v := range map[string]int{"http": newHTTP, "tls": newTLS, "socks": newSocks} {
+		if v != 0 && v != 1 {
+			response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("%s 取值必须为0或1", name)))
+			return
+		}
+	}
 	forwardMode := defaultNodeForwardMode(strings.TrimSpace(asString(req["forwardMode"])))
 	serverIP := asString(req["serverIp"])
 	if serverIP != "" {
@@ -160,10 +169,20 @@ func (h *Handler) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	existingNode, _ := h.repo.GetNodeByID(id)
 	isRemoteNode := existingNode != nil && existingNode.IsRemote == 1
+	protocolPending := false
 	if !isRemoteNode && currentStatus == 1 && (newHTTP != currentHTTP || newTLS != currentTLS || newSocks != currentSocks) {
 		if err := h.applyNodeProtocolChange(id, newHTTP, newTLS, newSocks); err != nil {
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
-			return
+			// 修复(CROSS-001):节点离线/命令超时时不再拒绝编辑并丢值,
+			// 而是记录待生效值,节点重连时由 onNodeOnline 补发(DB 仍落库新值)。
+			if isNodeOfflineOrTimeoutError(err) {
+				h.setPendingNodeProtocol(id, newHTTP, newTLS, newSocks)
+				protocolPending = true
+			} else {
+				response.WriteJSON(w, response.ErrDefault(err.Error()))
+				return
+			}
+		} else {
+			h.clearPendingNodeProtocol(id)
 		}
 	}
 
@@ -204,6 +223,10 @@ func (h *Handler) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.nudgeNodeRegions()
+	if protocolPending {
+		response.WriteJSON(w, response.OK(map[string]interface{}{"protocolPending": true}))
+		return
+	}
 	response.WriteJSON(w, response.OKEmpty())
 }
 
@@ -579,6 +602,9 @@ func (s *nodeBatchDeleteResult) add(r nodeDeleteResult) {
 // purge=true hard-deletes everything including the traffic history.
 func (h *Handler) deleteNode(id int64, uninstall, purge bool) (nodeDeleteResult, error) {
 	var result nodeDeleteResult
+	// 修复(CROSS-005):删除前收集引用该节点的隧道;级联删除其链行后,
+	// 清洗其余节点上的旧运行时并按新拓扑重推,避免入口节点持续引用死节点。
+	tunnelIDs, _ := h.repo.ListTunnelIDsByChainNode(id)
 	if uninstall {
 		node, err := h.repo.GetNodeByID(id)
 		if err != nil {
@@ -589,10 +615,21 @@ func (h *Handler) deleteNode(id int64, uninstall, purge bool) (nodeDeleteResult,
 		}
 	}
 	if purge {
-		return result, h.deleteNodeByID(id)
+		if err := h.deleteNodeByID(id); err != nil {
+			return result, err
+		}
+	} else {
+		if _, err := h.repo.ArchiveNodeCascade(id, "delete"); err != nil {
+			return result, err
+		}
 	}
-	_, err := h.repo.ArchiveNodeCascade(id, "delete")
-	return result, err
+	for _, tunnelID := range tunnelIDs {
+		h.cleanupTunnelRuntime(tunnelID)
+		if err := h.redeployTunnelAndForwards(tunnelID); err != nil {
+			log.Printf("删除节点 %d 后重推隧道 %d 失败(将随重连对账重试): %v", id, tunnelID, err)
+		}
+	}
+	return result, nil
 }
 
 func (h *Handler) uninstallNodeAgent(node *model.Node) nodeDeleteResult {
@@ -689,4 +726,74 @@ func (h *Handler) nodeResetSecret(w http.ResponseWriter, r *http.Request) {
 		"secret":  newSecret,
 		"message": "密钥已重置并推送到节点,节点将自动重连。",
 	}))
+}
+
+// 以下为 CROSS-001 的"离线协议开关编辑"支持:编辑在节点离线/超时时不
+// 丢弃,记录到 vite_config 的 pending_protocol_<nodeID>,节点下次上线时
+// 由 onNodeOnline 补发 SetProtocol 并回写 DB。
+
+func nodeProtocolPendingKey(nodeID int64) string {
+	return fmt.Sprintf("pending_protocol_%d", nodeID)
+}
+
+type pendingNodeProtocol struct {
+	HTTP  int `json:"http"`
+	TLS   int `json:"tls"`
+	Socks int `json:"socks"`
+}
+
+func (h *Handler) setPendingNodeProtocol(nodeID int64, httpVal, tlsVal, socksVal int) {
+	if h == nil || h.repo == nil || nodeID <= 0 {
+		return
+	}
+	raw, err := json.Marshal(pendingNodeProtocol{HTTP: httpVal, TLS: tlsVal, Socks: socksVal})
+	if err != nil {
+		return
+	}
+	_ = h.repo.UpsertConfig(nodeProtocolPendingKey(nodeID), string(raw), time.Now().UnixMilli())
+}
+
+func (h *Handler) getPendingNodeProtocol(nodeID int64) *pendingNodeProtocol {
+	if h == nil || h.repo == nil || nodeID <= 0 {
+		return nil
+	}
+	cfg, err := h.repo.GetConfigByName(nodeProtocolPendingKey(nodeID))
+	if err != nil || cfg == nil || strings.TrimSpace(cfg.Value) == "" {
+		return nil
+	}
+	var p pendingNodeProtocol
+	if err := json.Unmarshal([]byte(cfg.Value), &p); err != nil {
+		return nil
+	}
+	return &p
+}
+
+func (h *Handler) clearPendingNodeProtocol(nodeID int64) {
+	if h == nil || h.repo == nil || nodeID <= 0 {
+		return
+	}
+	_ = h.repo.UpsertConfig(nodeProtocolPendingKey(nodeID), "", time.Now().UnixMilli())
+}
+
+// applyPendingNodeProtocol replays a protocol-switch edit recorded while the
+// node was offline. On success the pending marker is cleared and the DB is
+// corrected to the intended values (the handshake may have written the
+// agent's older values first). On failure the marker stays for the next
+// reconnect.
+func (h *Handler) applyPendingNodeProtocol(nodeID int64) {
+	if h == nil || h.repo == nil || h.wsServer == nil || nodeID <= 0 {
+		return
+	}
+	p := h.getPendingNodeProtocol(nodeID)
+	if p == nil {
+		return
+	}
+	if !h.wsServer.IsNodeOnline(nodeID) {
+		return
+	}
+	if err := h.applyNodeProtocolChange(nodeID, p.HTTP, p.TLS, p.Socks); err != nil {
+		return
+	}
+	_ = h.repo.UpdateNodeProtocol(nodeID, p.HTTP, p.TLS, p.Socks)
+	h.clearPendingNodeProtocol(nodeID)
 }

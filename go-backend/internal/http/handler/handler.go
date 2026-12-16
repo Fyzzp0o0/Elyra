@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -56,6 +57,8 @@ type Handler struct {
 	systemUpgradeMu             sync.Mutex
 	pendingUpgradeRedeploy      map[int64]struct{}
 	nodeOnlineRedeployAt        map[int64]time.Time
+	upgradeExpectations         map[int64]*upgradeExpectation
+	testUpgradeBudget           time.Duration // 仅测试缩短验收窗口
 	nodeOnlineRedeployQueued    map[int64]struct{}
 	nodeOnlineRedeploying       map[int64]struct{}
 	nodeLocalRuntimeRetryQueued map[int64]struct{}
@@ -152,6 +155,9 @@ func New(repo *repo.Repository, jwtSecret string) *Handler {
 	h.qualityProber = newTunnelQualityProber(h)
 	h.wsServer.SetNodeOnlineHook(func(nodeID int64) {
 		h.onNodeOnline(nodeID)
+	})
+	h.wsServer.SetNodeVersionUpdateHook(func(nodeID int64, version string) {
+		h.reportNodeVersion(nodeID, version)
 	})
 	h.wsServer.SetNodeOfflineHook(h.notifyNodeOffline)
 	h.wsServer.SetNodeMetricHook(func(nodeID int64, info ws.SystemInfo) {
@@ -475,13 +481,14 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("账号或密码错误"))
 		return
 	}
+	// 修复(ELYRA-030):状态判定先于口令验证——停用账号不再暴露"口令已猜对"。
+	if user.Status == 0 {
+		response.WriteJSON(w, response.ErrDefault("账号被停用"))
+		return
+	}
 	passwordMatched, passwordWasLegacy := security.VerifyPassword(user.Pwd, req.Password)
 	if !passwordMatched {
 		response.WriteJSON(w, response.ErrDefault("账号或密码错误"))
-		return
-	}
-	if user.Status == 0 {
-		response.WriteJSON(w, response.ErrDefault("账号被停用"))
 		return
 	}
 	if user.RoleID == 0 && h.adminPasswordLoginDisabled() {
@@ -675,6 +682,9 @@ func (h *Handler) openAPISubStore(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("请求失败"))
 		return
 	}
+	if h.rejectSubStoreRateLimited(w, r) {
+		return
+	}
 	if h == nil || h.repo == nil {
 		response.WriteJSON(w, response.Err(-2, "database unavailable"))
 		return
@@ -858,8 +868,21 @@ func (h *Handler) flowConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 修复(ELYRA-013):限制流量上报请求体,防止无界 io.ReadAll。
+	r.Body = http.MaxBytesReader(w, r.Body, maxFlowBodyBytes)
 	rawData, err := readAndDecryptFlowBody(r.Body, secret)
-	if err == nil && strings.TrimSpace(rawData) != "" {
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+			return
+		}
+		// 修复(CROSS-012):解密失败不再静默回 "ok",否则 agent 无法感知
+		// 孤儿清理失效(agent 侧对非 ok 响应会记录并回退重试)。
+		http.Error(w, "decrypt_failed", http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(rawData) != "" {
 		h.cleanNodeConfigs(node.ID, rawData)
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -1275,6 +1298,10 @@ func getOrCreateFlowCrypto(secret string) *security.AESCrypto {
 	return c
 }
 
+// maxFlowBodyBytes 是 /flow/upload 与 /flow/config 请求体的上限
+// (ELYRA-013):正常批上报远小于该值,防止无界 io.ReadAll 被滥用。
+const maxFlowBodyBytes = 10 << 20
+
 func readAndDecryptFlowBody(body io.ReadCloser, secret string) (string, error) {
 	defer body.Close()
 	raw, err := io.ReadAll(body)
@@ -1301,7 +1328,7 @@ func readAndDecryptFlowBody(body io.ReadCloser, secret string) (string, error) {
 	}
 	plain, err := crypto.Decrypt(wrap.Data)
 	if err != nil {
-		return text, nil
+		return "", fmt.Errorf("decrypt flow body: %w", err)
 	}
 	return string(plain), nil
 }
@@ -1426,4 +1453,33 @@ func (h *Handler) reconcileAllKernelsAfterImport(result *repo.ImportResult, back
 			h.reconcileNodeKernels(nodeID)
 		}
 	}()
+}
+
+// corsAllowlistCache 缓存 cors_origins 白名单(30s TTL),避免每请求查库。
+var corsAllowlistCache = struct {
+	sync.Mutex
+	at    time.Time
+	value []string
+}{}
+
+// CorsOriginAllowlist 供 CORS 中间件与 WS CheckOrigin 使用:返回配置的
+// 跨域白名单(逗号分隔);未配置返回 nil(保持历史全放行)。
+func (h *Handler) CorsOriginAllowlist() []string {
+	corsAllowlistCache.Lock()
+	defer corsAllowlistCache.Unlock()
+	if time.Since(corsAllowlistCache.at) < 30*time.Second {
+		return corsAllowlistCache.value
+	}
+	var list []string
+	if h != nil && h.repo != nil {
+		if cfg, err := h.repo.GetConfigByName("cors_origins"); err == nil && cfg != nil {
+			for _, entry := range strings.Split(cfg.Value, ",") {
+				if entry = strings.TrimSpace(entry); entry != "" {
+					list = append(list, entry)
+				}
+			}
+		}
+	}
+	corsAllowlistCache.value, corsAllowlistCache.at = list, time.Now()
+	return list
 }

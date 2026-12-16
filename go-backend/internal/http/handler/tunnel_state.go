@@ -196,6 +196,25 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 		}
 
 		allocated := map[int64]int{}
+		// 修复(ELYRA-040):先扫描全部出口/中继节点的远程标志(一次查询),
+		// 替代每节点一次 IsRemoteNodeTx;端口选取仍逐节点(行级范围+碰撞扫描)。
+		flagIDs := make([]int64, 0, len(outNodesRaw))
+		for _, item := range outNodesRaw {
+			if id := asInt64(item["nodeId"], 0); id > 0 {
+				flagIDs = append(flagIDs, id)
+			}
+		}
+		for _, hopRaw := range asAnySlice(req["chainNodes"]) {
+			for _, item := range asMapSlice(hopRaw) {
+				if id := asInt64(item["nodeId"], 0); id > 0 {
+					flagIDs = append(flagIDs, id)
+				}
+			}
+		}
+		remoteFlags, remoteErr := h.repo.IsRemoteNodesTx(tx, flagIDs)
+		if remoteErr != nil {
+			return nil, remoteErr
+		}
 		for _, item := range outNodesRaw {
 			nodeID := asInt64(item["nodeId"], 0)
 			if nodeID <= 0 {
@@ -204,11 +223,7 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 			nodeIDs = append(nodeIDs, nodeID)
 			port := asInt(item["port"], 0)
 			if port <= 0 {
-				isRemote, remoteErr := h.repo.IsRemoteNodeTx(tx, nodeID)
-				if remoteErr != nil {
-					return nil, remoteErr
-				}
-				if !isRemote {
+				if !remoteFlags[nodeID] {
 					var err error
 					if excludeTunnelID > 0 {
 						port, err = h.repo.PickNodePortTx(tx, nodeID, allocated, excludeTunnelID)
@@ -243,11 +258,7 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 				nodeIDs = append(nodeIDs, nodeID)
 				port := asInt(item["port"], 0)
 				if port <= 0 {
-					isRemote, remoteErr := h.repo.IsRemoteNodeTx(tx, nodeID)
-					if remoteErr != nil {
-						return nil, remoteErr
-					}
-					if !isRemote {
+					if !remoteFlags[nodeID] {
 						var err error
 						if excludeTunnelID > 0 {
 							port, err = h.repo.PickNodePortTx(tx, nodeID, allocated, excludeTunnelID)
@@ -301,7 +312,7 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 		state.NodeIDList = append(state.NodeIDList, nodeID)
 		node, err := h.repo.GetNodeRecordTx(tx, nodeID)
 		if err != nil {
-			if strings.Contains(err.Error(), "不存在") {
+			if isNotFoundMessage(err.Error()) {
 				return nil, errors.New("服务器不存在")
 			}
 			return nil, err

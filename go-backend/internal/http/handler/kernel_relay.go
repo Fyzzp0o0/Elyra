@@ -125,7 +125,9 @@ func (h *Handler) inboundRelayList(w http.ResponseWriter, r *http.Request) {
 // address when a tunnel exits on the landing node itself, otherwise the
 // landing node's public address (port forwards, and tunnels exiting on
 // another node such as an IX hop in front of the landing node).
-func (h *Handler) relayTarget(row *model.NodeInbound, tunnel *tunnelRecord) (string, error) {
+// nodeCache 允许调用方跨行复用节点记录,消除"每行一次 GetNodeByID"
+// 的 N+1 查询(ELYRA-039)。
+func (h *Handler) relayTarget(row *model.NodeInbound, tunnel *tunnelRecord, nodeCache map[int64]*model.Node) (string, error) {
 	port := strconv.Itoa(row.Port)
 	if tunnel.Type == 2 {
 		exits, err := h.repo.TunnelExitNodeIDs(tunnel.ID)
@@ -155,8 +157,18 @@ func (h *Handler) relayTarget(row *model.NodeInbound, tunnel *tunnelRecord) (str
 	}
 	host := row.Listen
 	if isWildcardListen(host) {
-		node, err := h.repo.GetNodeByID(row.NodeID)
-		if err != nil || node == nil {
+		node, ok := nodeCache[row.NodeID]
+		if !ok {
+			var err error
+			node, err = h.repo.GetNodeByID(row.NodeID)
+			if err != nil || node == nil {
+				return "", errors.New("节点不存在")
+			}
+			if nodeCache != nil {
+				nodeCache[row.NodeID] = node
+			}
+		}
+		if node == nil {
 			return "", errors.New("节点不存在")
 		}
 		host = strings.TrimSpace(node.ServerIP)
@@ -205,7 +217,7 @@ func (h *Handler) inboundRelayCreate(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("隧道已禁用"))
 		return
 	}
-	remoteAddr, err := h.relayTarget(row, tunnel)
+	remoteAddr, err := h.relayTarget(row, tunnel, make(map[int64]*model.Node))
 	if err != nil {
 		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return

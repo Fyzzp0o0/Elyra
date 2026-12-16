@@ -2,9 +2,11 @@ package ws
 
 import (
 	"encoding/json"
+	"go-backend/internal/security"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -301,5 +303,104 @@ func TestRealtimeSessionGetsLatestNodeMetricOnConnect(t *testing.T) {
 		if strings.Contains(string(raw), `"type":"metric"`) {
 			t.Fatalf("expected no metric replay after the node went offline, got %s", raw)
 		}
+	}
+}
+
+// TestCheckOriginConfigGated guards ELYRA-007: with cors_origins configured,
+// handshakes must come from the same host or the allowlist; without config
+// (historical default) and for headerless clients everything stays allowed.
+func TestCheckOriginConfigGated(t *testing.T) {
+	r, err := repo.Open(filepath.Join(t.TempDir(), "origin.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	server := NewServer(r, "test-jwt-secret")
+
+	req := func(origin, host string) *http.Request {
+		q := httptest.NewRequest("GET", "http://"+host+"/system-info", nil)
+		q.Header.Set("Origin", origin)
+		return q
+	}
+
+	// 未配置:全放行(历史行为)。
+	if !server.upgrader.CheckOrigin(req("https://evil.example.net", "panel.local")) {
+		t.Fatal("default (no config) must allow all origins")
+	}
+
+	if err := r.UpsertConfig("cors_origins", "https://panel.example.com", time.Now().UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	if !server.upgrader.CheckOrigin(req("https://panel.example.com", "panel.local")) {
+		t.Fatal("whitelisted origin must pass")
+	}
+	if !server.upgrader.CheckOrigin(req("https://panel.local", "panel.local")) {
+		t.Fatal("same-host origin must pass")
+	}
+	if server.upgrader.CheckOrigin(req("https://evil.example.net", "panel.local")) {
+		t.Fatal("disallowed origin must be rejected")
+	}
+	noOrigin := httptest.NewRequest("GET", "http://panel.local/system-info", nil)
+	if !server.upgrader.CheckOrigin(noOrigin) {
+		t.Fatal("headerless clients (agents/CLI) must stay allowed")
+	}
+}
+
+// TestDecryptIfNeeded guards the panel half of CROSS-009: encrypted
+// envelopes decrypt with the right secret, plain payloads pass through, and
+// wrong-key ciphertext falls back to the raw text instead of erroring.
+func TestDecryptIfNeeded(t *testing.T) {
+	crypto, err := security.NewAESCrypto("panel-side-secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	encrypted, err := crypto.Encrypt([]byte(`{"type":"DeleteServiceResponse","requestId":"r1"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrap, err := json.Marshal(map[string]interface{}{"encrypted": true, "data": encrypted})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decryptIfNeeded(wrap, crypto, "panel-side-secret"); !strings.Contains(got, `"requestId":"r1"`) {
+		t.Fatalf("decryptIfNeeded = %q", got)
+	}
+	if got := decryptIfNeeded([]byte(`{"type":"PlainResponse","requestId":"r2"}`), crypto, "panel-side-secret"); !strings.Contains(got, "PlainResponse") {
+		t.Fatalf("plain passthrough = %q", got)
+	}
+	other, err := security.NewAESCrypto("other-secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad, _ := other.Encrypt([]byte(`{"type":"X"}`))
+	badWrap, _ := json.Marshal(map[string]interface{}{"encrypted": true, "data": bad})
+	if got := decryptIfNeeded(badWrap, crypto, "panel-side-secret"); !strings.Contains(got, `"encrypted"`) {
+		t.Fatalf("wrong-key ciphertext must fall back to raw text, got %q", got)
+	}
+}
+
+// TestNodeSecretFromRequestGuards ELYRA-021: the legacy X-Flyx-* headers
+// still authenticate, so a panel-first upgrade no longer locks pre-5.7.0
+// agents out with permanent 403.
+func TestNodeSecretFromRequest(t *testing.T) {
+	req := httptest.NewRequest("GET", "http://panel.local/system-info?type=1", nil)
+	req.Header.Set("X-Flyx-Secret", "legacy-secret")
+	if got := nodeSecretFromRequest(req); got != "legacy-secret" {
+		t.Fatalf("legacy secret header = %q", got)
+	}
+	req2 := httptest.NewRequest("GET", "http://panel.local/system-info?type=1&secret=query-secret", nil)
+	if got := nodeSecretFromRequest(req2); got != "query-secret" {
+		t.Fatalf("query secret = %q", got)
+	}
+	req3 := httptest.NewRequest("GET", "http://panel.local/system-info?type=1", nil)
+	req3.Header.Set("X-Elyra-Secret", "new-secret")
+	req3.Header.Set("X-Flyx-Secret", "legacy-secret")
+	if got := nodeSecretFromRequest(req3); got != "new-secret" {
+		t.Fatalf("new header must win: %q", got)
+	}
+	req4 := httptest.NewRequest("GET", "http://panel.local/system-info?type=1", nil)
+	req4.Header.Set("X-Flyx-Bootstrap", "legacy-token")
+	if got := nodeBootstrapFromRequest(req4); got != "legacy-token" {
+		t.Fatalf("legacy bootstrap header = %q", got)
 	}
 }

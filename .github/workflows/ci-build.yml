@@ -75,7 +75,8 @@ jobs:
         run: go vet ./...
 
       - name: Test
-        run: go test -count=1 ./...
+        # CROSS-031:主测试启用 -race(面板此前完全无 race 覆盖;e2e 步已单独)
+        run: go test -count=1 -race ./...
 
   # Run the binary directly — the same way the systemd unit runs it — so a
   # broken release shows up before it ships.

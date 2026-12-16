@@ -86,7 +86,7 @@ func TestRelayTargetTunnelThroughIX(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := h.relayTarget(tc.row, tc.tunnel)
+			got, err := h.relayTarget(tc.row, tc.tunnel, make(map[int64]*model.Node))
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("want error %q, got %q %v", tc.wantErr, got, err)

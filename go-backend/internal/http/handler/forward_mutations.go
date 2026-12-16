@@ -471,7 +471,7 @@ func (h *Handler) forwardDiagnose(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	payload, err := h.diagnoseForwardRuntime(ctx, forward)
 	if err != nil {
-		if strings.Contains(err.Error(), "不存在") || strings.Contains(err.Error(), "不能为空") || strings.Contains(err.Error(), "错误") {
+		if isNotFoundMessage(err.Error()) || strings.Contains(err.Error(), "不能为空") || strings.Contains(err.Error(), "错误") {
 			response.WriteJSON(w, response.ErrDefault(err.Error()))
 			return
 		}

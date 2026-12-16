@@ -63,8 +63,9 @@ var statusPageConfigKeys = []string{
 
 // statusLiveStore keeps the latest system info each node reported.
 type statusLiveStore struct {
-	mu    sync.RWMutex
-	nodes map[int64]statusLiveSample
+	mu       sync.RWMutex
+	nodes    map[int64]statusLiveSample
+	setCount int
 }
 
 type statusLiveSample struct {
@@ -99,6 +100,18 @@ func (s *statusLiveStore) set(nodeID int64, v statusLiveSample) {
 	v.hasInfo = true
 	s.mu.Lock()
 	s.nodes[nodeID] = v
+	// 修复(ELYRA-036):已删除节点/长期失联节点的样本此前永不删除
+	// (单调增长)。每 256 次写入摊销清扫一次过期样本。
+	s.setCount++
+	if s.setCount >= 256 {
+		s.setCount = 0
+		cutoff := time.Now().Add(-statusLiveMaxAge)
+		for id, sample := range s.nodes {
+			if sample.at.Before(cutoff) {
+				delete(s.nodes, id)
+			}
+		}
+	}
 	s.mu.Unlock()
 }
 

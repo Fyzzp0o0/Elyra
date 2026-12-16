@@ -347,3 +347,16 @@ func poolCfgForList(v string) map[string]interface{} {
 	}
 	return map[string]interface{}{"enabled": cfg.Enabled, "size": cfg.Size}
 }
+
+// ListTunnelIDsByChainNode returns the tunnels whose chains reference the
+// node (CROSS-005: used before node deletion to re-push affected tunnels).
+func (r *Repository) ListTunnelIDsByChainNode(nodeID int64) ([]int64, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	var ids []int64
+	if err := r.db.Model(&model.ChainTunnel{}).Where("node_id = ?", nodeID).Distinct().Pluck("tunnel_id", &ids).Error; err != nil {
+		return nil, err
+	}
+	return ids, nil
+}

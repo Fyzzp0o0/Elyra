@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -65,6 +66,8 @@ type pendingRequest struct {
 }
 
 const (
+	// CROSS-016:与 Agent 保活参数(20s ping/60s read-wait)不对称但兼容:
+	// 45s > 20s、60s > 15s,双端均无假超时,维持现状并互指注释。
 	wsPingPeriod = 15 * time.Second
 	wsPongWait   = 45 * time.Second
 	wsWriteWait  = 5 * time.Second
@@ -78,13 +81,14 @@ type CommandResult struct {
 }
 
 type Server struct {
-	repo             *repo.Repository
-	jwtSecret        string
-	upgrader         websocket.Upgrader
-	onNodeOnline     func(nodeID int64)
-	onNodeMetric     func(nodeID int64, info SystemInfo)
-	onNodeOffline    func(nodeID int64)
-	getUserAuthState func(userID int64) (*auth.UserAuthState, error)
+	repo                *repo.Repository
+	jwtSecret           string
+	upgrader            websocket.Upgrader
+	onNodeOnline        func(nodeID int64)
+	onNodeMetric        func(nodeID int64, info SystemInfo)
+	onNodeOffline       func(nodeID int64)
+	onNodeVersionUpdate func(nodeID int64, version string)
+	getUserAuthState    func(userID int64) (*auth.UserAuthState, error)
 
 	mu      sync.RWMutex
 	admins  map[*adminSession]struct{}
@@ -155,6 +159,18 @@ func (s *Server) SetNodeOfflineHook(fn func(nodeID int64)) {
 	s.mu.Unlock()
 }
 
+// SetNodeVersionUpdateHook registers a callback invoked with the version an
+// agent reported in its handshake (empty string when omitted). The panel
+// uses it to verify in-flight agent upgrades (CROSS-004/T-009).
+func (s *Server) SetNodeVersionUpdateHook(fn func(nodeID int64, version string)) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.onNodeVersionUpdate = fn
+	s.mu.Unlock()
+}
+
 // IsNodeOnline reports whether the node has a live agent connection.
 // NodeSessionSecret returns the secret of the node's current live session,
 // or "" when the node has no session.
@@ -207,7 +223,36 @@ func NewServer(repo *repo.Repository, jwtSecret string) *Server {
 		repo:      repo,
 		jwtSecret: jwtSecret,
 		upgrader: websocket.Upgrader{
-			CheckOrigin: func(r *http.Request) bool { return true },
+			// 修复(ELYRA-007):配置 cors_origins 白名单时按 Origin 校验,
+			// 未配置保持历史全放行(兼容旧客户端)。
+			CheckOrigin: func(r *http.Request) bool {
+				if repo == nil {
+					return true
+				}
+				cfg, err := repo.GetConfigByName("cors_origins")
+				if err != nil || cfg == nil {
+					return true
+				}
+				origin := strings.TrimSpace(r.Header.Get("Origin"))
+				host := r.Host
+				if origin == "" {
+					// 无 Origin 头的非浏览器客户端(agent/CLI)不受 CORS 约束。
+					return true
+				}
+				u, err := url.Parse(origin)
+				if err != nil {
+					return false
+				}
+				if strings.EqualFold(u.Host, host) {
+					return true
+				}
+				for _, entry := range strings.Split(cfg.Value, ",") {
+					if entry = strings.TrimSpace(entry); entry != "" && entry == origin {
+						return true
+					}
+				}
+				return false
+			},
 		},
 		admins:        make(map[*adminSession]struct{}),
 		nodes:         make(map[int64]*nodeSession),
@@ -237,21 +282,45 @@ const nodeSecretHeader = "X-Elyra-Secret"
 // registration (agent 1.2.0+).
 const nodeBootstrapHeader = "X-Elyra-Bootstrap"
 
+// 修复(ELYRA-021):品牌迁移(5.7.0 前)Agent 使用的旧协议头。面板先升级时
+// 旧 agent 若只带旧头,没有回退会永久 403——保留旧头回退打破升级顺序依赖。
+const (
+	legacyNodeSecretHeader    = "X-Flyx-Secret"
+	legacyNodeBootstrapHeader = "X-Flyx-Bootstrap"
+)
+
+func nodeSecretFromRequest(r *http.Request) string {
+	if v := strings.TrimSpace(r.Header.Get(nodeSecretHeader)); v != "" {
+		return v
+	}
+	if v := strings.TrimSpace(r.Header.Get(legacyNodeSecretHeader)); v != "" {
+		return v
+	}
+	// 兼容旧版 Agent(1.0.0 及更早):secret 在查询参数中。
+	return strings.TrimSpace(r.URL.Query().Get("secret"))
+}
+
+func nodeBootstrapFromRequest(r *http.Request) string {
+	if v := strings.TrimSpace(r.Header.Get(nodeBootstrapHeader)); v != "" {
+		return v
+	}
+	return strings.TrimSpace(r.Header.Get(legacyNodeBootstrapHeader))
+}
+
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	typeVal := query.Get("type")
-	secret := strings.TrimSpace(r.Header.Get(nodeSecretHeader))
-	if secret == "" {
-		// 兼容旧版 Agent(1.0.0 及更早):secret 在查询参数中。
-		secret = query.Get("secret")
-	}
-	bootstrap := strings.TrimSpace(r.Header.Get(nodeBootstrapHeader))
+	secret := nodeSecretFromRequest(r)
+	bootstrap := nodeBootstrapFromRequest(r)
 
 	if typeVal == "1" {
 		// 一次性引导注册(Agent 1.2.0+):Token 换取长期 Secret。
 		if bootstrap != "" {
 			node, err := s.repo.GetNodeByBootstrapToken(bootstrap)
 			if err != nil || node == nil {
+				// 修复(CROSS-024):WS 鉴权失败此前完全静默,排障无法区分
+				// "旧 agent 永久 403"与"探测扫描";现在记录来源与类型。
+				log.Printf("ws auth failed: bootstrap register token rejected from=%s", r.RemoteAddr)
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
@@ -269,6 +338,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if err == nil && s.serveUninstalledNode(w, r, secret) {
 				return
 			}
+			log.Printf("ws auth failed: node secret rejected from=%s", r.RemoteAddr)
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
@@ -279,16 +349,19 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if typeVal == "0" {
 		claims, ok := auth.ValidateToken(secret, s.jwtSecret)
 		if !ok {
+			log.Printf("ws auth failed: admin token invalid from=%s", r.RemoteAddr)
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
 		userID, err := strconv.ParseInt(claims.Sub, 10, 64)
 		if err != nil {
+			log.Printf("ws auth failed: admin token subject invalid from=%s", r.RemoteAddr)
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
 		// Only the admin can log in, so only the admin gets live updates.
 		if claims.RoleID != 0 || !s.validateAdminSession(userID, claims) {
+			log.Printf("ws auth failed: admin session rejected from=%s user=%d role=%d", r.RemoteAddr, userID, claims.RoleID)
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
@@ -376,6 +449,12 @@ func (s *Server) handleNodeWithHeader(w http.ResponseWriter, r *http.Request, no
 	s.mu.Unlock()
 
 	_ = s.repo.UpdateNodeOnline(nodeID, 1, version, httpVal, tlsVal, socksVal)
+	s.mu.RLock()
+	versionHook := s.onNodeVersionUpdate
+	s.mu.RUnlock()
+	if versionHook != nil {
+		go versionHook(nodeID, version)
+	}
 	s.broadcastStatus(nodeID, 1)
 
 	s.mu.RLock()
@@ -575,7 +654,9 @@ func (s *Server) SendCommand(nodeID int64, cmdType string, data interface{}, tim
 		wrapper := map[string]interface{}{
 			"encrypted": true,
 			"data":      encrypted,
-			"timestamp": time.Now().UnixMilli(),
+			// 修复(CROSS-018):信封 timestamp 统一为秒(与 Agent 侧一致;
+			// 该字段双方均不参与逻辑,仅为排障信息)。
+			"timestamp": time.Now().Unix(),
 		}
 		messageData, err = json.Marshal(wrapper)
 		if err != nil {
@@ -730,13 +811,17 @@ func (s *Server) registerRealtime(cw *connWrap, add func()) {
 	cw.mu.Lock()
 	defer cw.mu.Unlock()
 
+	// 修复(ELYRA-037):注册写入用写锁,快照改用读锁——原实现把 O(N)
+	// 拷贝持在写锁内,会阻塞所有广播;cw.mu 全程持有,竞态保证不变。
 	s.mu.Lock()
 	add()
+	s.mu.Unlock()
+	s.mu.RLock()
 	replay := make([]string, 0, len(s.lastMetric))
 	for _, msg := range s.lastMetric {
 		replay = append(replay, msg)
 	}
-	s.mu.Unlock()
+	s.mu.RUnlock()
 
 	for _, msg := range replay {
 		_ = cw.conn.SetWriteDeadline(time.Now().Add(wsWriteWait))
