@@ -42,6 +42,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      # CROSS-029 重评估:should_build 恒 true(版本校验通过即构建),保留为
+      # 语义护栏而非死配置;工作流已在本发版(5.12.48)实际运行验证。
       should_build: ${{ steps.version.outputs.should_build }}
       is_tag: ${{ steps.version.outputs.is_tag }}
     steps:
