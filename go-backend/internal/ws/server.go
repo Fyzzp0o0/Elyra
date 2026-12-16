@@ -297,6 +297,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if bootstrap != "" {
 			node, err := s.repo.GetNodeByBootstrapToken(bootstrap)
 			if err != nil || node == nil {
+				// 修复(CROSS-024):WS 鉴权失败此前完全静默,排障无法区分
+				// "旧 agent 永久 403"与"探测扫描";现在记录来源与类型。
+				log.Printf("ws auth failed: bootstrap register token rejected from=%s", r.RemoteAddr)
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
@@ -314,6 +317,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if err == nil && s.serveUninstalledNode(w, r, secret) {
 				return
 			}
+			log.Printf("ws auth failed: node secret rejected from=%s", r.RemoteAddr)
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
@@ -324,16 +328,19 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if typeVal == "0" {
 		claims, ok := auth.ValidateToken(secret, s.jwtSecret)
 		if !ok {
+			log.Printf("ws auth failed: admin token invalid from=%s", r.RemoteAddr)
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
 		userID, err := strconv.ParseInt(claims.Sub, 10, 64)
 		if err != nil {
+			log.Printf("ws auth failed: admin token subject invalid from=%s", r.RemoteAddr)
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
 		// Only the admin can log in, so only the admin gets live updates.
 		if claims.RoleID != 0 || !s.validateAdminSession(userID, claims) {
+			log.Printf("ws auth failed: admin session rejected from=%s user=%d role=%d", r.RemoteAddr, userID, claims.RoleID)
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
