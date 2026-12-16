@@ -811,13 +811,17 @@ func (s *Server) registerRealtime(cw *connWrap, add func()) {
 	cw.mu.Lock()
 	defer cw.mu.Unlock()
 
+	// 修复(ELYRA-037):注册写入用写锁,快照改用读锁——原实现把 O(N)
+	// 拷贝持在写锁内,会阻塞所有广播;cw.mu 全程持有,竞态保证不变。
 	s.mu.Lock()
 	add()
+	s.mu.Unlock()
+	s.mu.RLock()
 	replay := make([]string, 0, len(s.lastMetric))
 	for _, msg := range s.lastMetric {
 		replay = append(replay, msg)
 	}
-	s.mu.Unlock()
+	s.mu.RUnlock()
 
 	for _, msg := range replay {
 		_ = cw.conn.SetWriteDeadline(time.Now().Add(wsWriteWait))
