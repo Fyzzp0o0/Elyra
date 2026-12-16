@@ -107,7 +107,18 @@ func (h *Handler) StopBackgroundJobs() {
 	if cancel != nil {
 		cancel()
 	}
-	h.jobsWG.Wait()
+	// 修复(ELYRA-031):停机不再被慢后台任务无限期阻塞——等待 30s 截止,
+	// 超时后记录仍未退出的任务名(经 jobsWG 无法枚举,仅告警)并放弃等待。
+	done := make(chan struct{})
+	go func() {
+		h.jobsWG.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(30 * time.Second):
+		log.Printf("⚠️ 停机等待后台任务超过 30s,放弃等待(可能存在未退出的后台任务)")
+	}
 }
 
 func (h *Handler) runMetricsIngestion(ctx context.Context) {
