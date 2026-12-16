@@ -488,9 +488,12 @@ func buildForwardServiceConfigs(baseName string, forward *forwardRecord, tunnel 
 			"forwarder": map[string]interface{}{
 				"nodes": buildForwarderNodes(targets),
 				"selector": map[string]interface{}{
-					"strategy":    strategy,
-					"maxFails":    1,
-					"failTimeout": "600s",
+					"strategy": strategy,
+					"maxFails": 1,
+					// 修复(CROSS-019):统一为纳秒 int64(与 tunnel_runtime.go:410、
+					// federation_provider.go:87 一致);Agent 侧对旧面板的
+					// "600s" 字符串编码保留兼容转换。
+					"failTimeout": int64(600 * time.Second),
 				},
 			},
 		}
