@@ -864,7 +864,7 @@ func (h *Handler) flowTest(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (h *Handler) flowConfig(w http.ResponseWriter, r *http.Request) {
-	secret := r.URL.Query().Get("secret")
+	secret := flowSecretFromRequest(r)
 	node, err := h.repo.GetNodeBySecret(secret)
 	if err != nil || node == nil {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -1305,6 +1305,16 @@ func getOrCreateFlowCrypto(secret string) *security.AESCrypto {
 // maxFlowBodyBytes 是 /flow/upload 与 /flow/config 请求体的上限
 // (ELYRA-013):正常批上报远小于该值,防止无界 io.ReadAll 被滥用。
 const maxFlowBodyBytes = 10 << 20
+
+// flowSecretFromRequest 修复(CROSS-006):secret 优先从 X-Elyra-Secret 头
+// 读取(与 WS 通道一致的 Header 化),URL query 保留为旧 agent 兼容兜底,
+// 避免凭据长期出现在访问日志/代理日志中。
+func flowSecretFromRequest(r *http.Request) string {
+	if v := strings.TrimSpace(r.Header.Get("X-Elyra-Secret")); v != "" {
+		return v
+	}
+	return strings.TrimSpace(r.URL.Query().Get("secret"))
+}
 
 func readAndDecryptFlowBody(body io.ReadCloser, secret string) (string, error) {
 	defer body.Close()
