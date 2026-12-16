@@ -109,7 +109,7 @@ func Open(path string) (*Repository, error) {
 		_ = sqlDB.Close()
 		return nil, fmt.Errorf("prepare sqlite legacy schema: %w", err)
 	}
-	if err := autoMigrateAll(db); err != nil {
+	if err := autoMigrateAllGated(db); err != nil {
 		_ = sqlDB.Close()
 		return nil, fmt.Errorf("auto migrate: %w", err)
 	}
@@ -160,7 +160,7 @@ func OpenPostgres(dsn string) (*Repository, error) {
 		log.Printf("migrate tunnel protocols secure-only: %v", err)
 	}
 
-	if err := autoMigrateAll(db); err != nil {
+	if err := autoMigrateAllGated(db); err != nil {
 		_ = sqlDB.Close()
 		return nil, fmt.Errorf("auto migrate: %w", err)
 	}
@@ -201,6 +201,23 @@ func (r *Repository) Close() error {
 }
 
 func autoMigrateAll(db *gorm.DB) error {
+	return autoMigrateModels(db)
+}
+
+// autoMigrateAllGated 修复(ELYRA-033):为运营商提供启动逃生门——配置
+// vite_config skip_automigrate=true 时跳过启动期 AutoMigrate(旧库可经
+// 运行前检查确认无 schema 漂移)。每次启动的 AutoMigrate 是 SQLite 大表
+// 漂移时整表重建风险的来源;默认行为不变(仍全量执行)。
+func autoMigrateAllGated(db *gorm.DB) error {
+	if db != nil {
+		var cfg model.ViteConfig
+		if err := db.Where("name = ?", "skip_automigrate").First(&cfg).Error; err == nil {
+			if strings.EqualFold(strings.TrimSpace(cfg.Value), "true") {
+				log.Printf("⚠️ skip_automigrate=true:跳过启动期 AutoMigrate(请确保 schema 与当前版本一致)")
+				return nil
+			}
+		}
+	}
 	return autoMigrateModels(db)
 }
 
@@ -281,6 +298,7 @@ func autoMigrateModels(db *gorm.DB) error {
 	hasForward := m.HasTable(&model.Forward{})
 
 	for _, item := range models {
+		modelStart := time.Now()
 		if hasNode {
 			if _, ok := item.(*model.Node); ok {
 				continue
@@ -298,6 +316,10 @@ func autoMigrateModels(db *gorm.DB) error {
 		}
 		if err := db.AutoMigrate(item); err != nil {
 			return err
+		}
+		// 修复(ELYRA-033):逐模型计时,让大表重建类启动慢点可归因。
+		if d := time.Since(modelStart); d > 500*time.Millisecond {
+			log.Printf("automigrate %T took %s", item, d.Round(time.Millisecond))
 		}
 	}
 
