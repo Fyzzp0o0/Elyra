@@ -962,7 +962,7 @@ func (h *Handler) tunnelDiagnose(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	result, err := h.diagnoseTunnelRuntime(ctx, id)
 	if err != nil {
-		if strings.Contains(err.Error(), "不存在") || strings.Contains(err.Error(), "不完整") {
+		if isNotFoundMessage(err.Error()) || strings.Contains(err.Error(), "不完整") {
 			response.WriteJSON(w, response.ErrDefault(err.Error()))
 			return
 		}

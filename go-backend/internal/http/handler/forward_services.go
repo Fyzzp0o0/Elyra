@@ -394,7 +394,13 @@ func isNotFoundError(err error) bool {
 	if err == nil {
 		return false
 	}
-	msg := strings.ToLower(strings.TrimSpace(err.Error()))
+	return isNotFoundMessage(err.Error())
+}
+
+// isNotFoundMessage 是"不存在"语义判断的唯一实现(ELYRA-022:错误文案
+// 匹配家族收敛),其余文件一律引用本函数,不再内联重复条件。
+func isNotFoundMessage(message string) bool {
+	msg := strings.ToLower(strings.TrimSpace(message))
 	return strings.Contains(msg, "not found") || strings.Contains(msg, "不存在")
 }
 

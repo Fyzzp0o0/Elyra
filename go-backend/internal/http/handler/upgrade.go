@@ -797,7 +797,7 @@ func isRetryableError(err error) bool {
 	}
 	msg := strings.ToLower(err.Error())
 	// Skip non-retryable errors: not-found, already-exists, validation errors
-	if strings.Contains(msg, "not found") || strings.Contains(msg, "不存在") {
+	if isNotFoundMessage(msg) {
 		return false
 	}
 	if strings.Contains(msg, "already exists") || strings.Contains(msg, "已存在") {

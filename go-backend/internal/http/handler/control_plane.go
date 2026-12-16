@@ -163,7 +163,7 @@ func (h *Handler) sendNodeCommandWithTimeout(nodeID int64, commandType string, d
 		}
 	}
 	if tolerateNotFound {
-		if strings.Contains(msg, "not found") || strings.Contains(msg, "不存在") {
+		if isNotFoundMessage(msg) {
 			return result, nil
 		}
 	}

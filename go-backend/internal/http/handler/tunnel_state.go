@@ -301,7 +301,7 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 		state.NodeIDList = append(state.NodeIDList, nodeID)
 		node, err := h.repo.GetNodeRecordTx(tx, nodeID)
 		if err != nil {
-			if strings.Contains(err.Error(), "不存在") {
+			if isNotFoundMessage(err.Error()) {
 				return nil, errors.New("服务器不存在")
 			}
 			return nil, err

@@ -133,7 +133,7 @@ func (h *Handler) tunnelDiagnoseStream(w http.ResponseWriter, r *http.Request) {
 
 	tunnelName, tunnelType, workItems, err := h.prepareTunnelDiagnosis(id)
 	if err != nil {
-		if strings.Contains(err.Error(), "不存在") || strings.Contains(err.Error(), "不完整") {
+		if isNotFoundMessage(err.Error()) || strings.Contains(err.Error(), "不完整") {
 			response.WriteJSON(w, response.ErrDefault(err.Error()))
 			return
 		}
@@ -182,7 +182,7 @@ func (h *Handler) forwardDiagnoseStream(w http.ResponseWriter, r *http.Request) 
 
 	forwardName, workItems, err := h.prepareForwardDiagnosis(forward)
 	if err != nil {
-		if strings.Contains(err.Error(), "不存在") || strings.Contains(err.Error(), "不能为空") || strings.Contains(err.Error(), "错误") {
+		if isNotFoundMessage(err.Error()) || strings.Contains(err.Error(), "不能为空") || strings.Contains(err.Error(), "错误") {
 			response.WriteJSON(w, response.ErrDefault(err.Error()))
 			return
 		}
