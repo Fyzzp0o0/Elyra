@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -51,5 +52,26 @@ func TestFlowConfigDecryptFailureIsVisible(t *testing.T) {
 	}
 	if !strings.Contains(res.Body.String(), "decrypt_failed") {
 		t.Fatalf("body = %q, want decrypt_failed", res.Body.String())
+	}
+}
+
+// TestFlowConfigRejectsOversizeBody guards ELYRA-013: bodies above
+// maxFlowBodyBytes are rejected with 413 instead of being read unbounded.
+func TestFlowConfigRejectsOversizeBody(t *testing.T) {
+	r, err := repo.Open(t.TempDir() + "/flowbig.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	if err := r.DB().Create(&model.Node{ID: 1, Name: "n1", Secret: "unit-test", Status: 1}).Error; err != nil {
+		t.Fatal(err)
+	}
+	h := &Handler{repo: r}
+	big := strings.Repeat("x", maxFlowBodyBytes+1)
+	req := httptest.NewRequest("POST", "/flow/config?secret=unit-test", strings.NewReader(big))
+	res := httptest.NewRecorder()
+	h.flowConfig(res, req)
+	if res.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want 413", res.Code)
 	}
 }

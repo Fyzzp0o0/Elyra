@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -866,8 +867,15 @@ func (h *Handler) flowConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 修复(ELYRA-013):限制流量上报请求体,防止无界 io.ReadAll。
+	r.Body = http.MaxBytesReader(w, r.Body, maxFlowBodyBytes)
 	rawData, err := readAndDecryptFlowBody(r.Body, secret)
 	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+			return
+		}
 		// 修复(CROSS-012):解密失败不再静默回 "ok",否则 agent 无法感知
 		// 孤儿清理失效(agent 侧对非 ok 响应会记录并回退重试)。
 		http.Error(w, "decrypt_failed", http.StatusBadRequest)
@@ -1288,6 +1296,10 @@ func getOrCreateFlowCrypto(secret string) *security.AESCrypto {
 	flowCryptoCache.Store(secret, c)
 	return c
 }
+
+// maxFlowBodyBytes 是 /flow/upload 与 /flow/config 请求体的上限
+// (ELYRA-013):正常批上报远小于该值,防止无界 io.ReadAll 被滥用。
+const maxFlowBodyBytes = 10 << 20
 
 func readAndDecryptFlowBody(body io.ReadCloser, secret string) (string, error) {
 	defer body.Close()
