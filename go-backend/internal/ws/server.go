@@ -66,6 +66,8 @@ type pendingRequest struct {
 }
 
 const (
+	// CROSS-016:与 Agent 保活参数(20s ping/60s read-wait)不对称但兼容:
+	// 45s > 20s、60s > 15s,双端均无假超时,维持现状并互指注释。
 	wsPingPeriod = 15 * time.Second
 	wsPongWait   = 45 * time.Second
 	wsWriteWait  = 5 * time.Second
