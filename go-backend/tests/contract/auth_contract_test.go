@@ -252,3 +252,20 @@ func TestDefaultPasswordGateContracts(t *testing.T) {
 		assertCodeMsg(t, res, 401, "无效的token或token已过期")
 	})
 }
+
+// TestDisabledAccountNeverVerifiesPassword guards ELYRA-030: for a disabled
+// account the password is never checked, so a guessed password is not
+// confirmed by a distinct "账号被停用" response.
+func TestDisabledAccountNeverVerifiesPassword(t *testing.T) {
+	router, r := setupContractRouter(t, "contract-jwt-secret")
+	seedLegacyUserWithStatus(t, r, 9106, "disabled-enum-user", "right-pass", 0)
+
+	for _, pwd := range []string{"right-pass", "wrong-pass"} {
+		body := bytes.NewBufferString(`{"username":"disabled-enum-user","password":"` + pwd + `","captchaId":""}`)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/user/login", body)
+		req.Header.Set("Content-Type", "application/json")
+		resp := httptest.NewRecorder()
+		router.ServeHTTP(resp, req)
+		assertCodeMsg(t, resp, -1, "账号被停用")
+	}
+}

@@ -481,13 +481,14 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("账号或密码错误"))
 		return
 	}
+	// 修复(ELYRA-030):状态判定先于口令验证——停用账号不再暴露"口令已猜对"。
+	if user.Status == 0 {
+		response.WriteJSON(w, response.ErrDefault("账号被停用"))
+		return
+	}
 	passwordMatched, passwordWasLegacy := security.VerifyPassword(user.Pwd, req.Password)
 	if !passwordMatched {
 		response.WriteJSON(w, response.ErrDefault("账号或密码错误"))
-		return
-	}
-	if user.Status == 0 {
-		response.WriteJSON(w, response.ErrDefault("账号被停用"))
 		return
 	}
 	if user.RoleID == 0 && h.adminPasswordLoginDisabled() {
