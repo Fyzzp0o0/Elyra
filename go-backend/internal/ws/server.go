@@ -457,7 +457,7 @@ func (s *Server) handleNodeWithHeader(w http.ResponseWriter, r *http.Request, no
 	// 初始化 AES 加密器并缓存（仅创建一次）
 	var nodeCrypto *security.AESCrypto
 	if strings.TrimSpace(secret) != "" {
-		nodeCrypto, _ = security.NewAESCrypto(secret)
+		nodeCrypto, _ = security.NewAESWireCrypto(secret)
 	}
 	ns := &nodeSession{nodeID: nodeID, secret: secret, conn: cw, crypto: nodeCrypto, via: viaVal}
 	if viaVal > 0 {
@@ -968,7 +968,7 @@ func decryptIfNeeded(payload []byte, crypto *security.AESCrypto, secret string) 
 	// 优先使用缓存的 crypto 实例
 	c := crypto
 	if c == nil && strings.TrimSpace(secret) != "" {
-		c, _ = security.NewAESCrypto(secret)
+		c, _ = security.NewAESWireCrypto(secret)
 	}
 	if c == nil {
 		return text

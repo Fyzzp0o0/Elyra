@@ -29,7 +29,7 @@ func (s *Server) serveUninstalledNode(w http.ResponseWriter, r *http.Request, se
 	}
 	defer conn.Close()
 
-	crypto, _ := security.NewAESCrypto(secret)
+	crypto, _ := security.NewAESWireCrypto(secret)
 	requestID := fmt.Sprintf("uninstall_%d", time.Now().UnixNano())
 	payload, err := json.Marshal(map[string]interface{}{"type": "UninstallAgent", "data": nil, "requestId": requestID})
 	if err != nil {
