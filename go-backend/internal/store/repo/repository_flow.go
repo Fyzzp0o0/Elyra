@@ -340,7 +340,10 @@ func applyFlowDeltaUpdatesTx(tx *gorm.DB, table, idCol string, totals map[int64]
 			args = append(args, id)
 		}
 		sql := fmt.Sprintf(
-			"UPDATE %s SET in_flow = in_flow + (CASE %s %s ELSE 0 END), out_flow = out_flow + (CASE %s %s ELSE 0 END) WHERE %s IN (%s)",
+			// 修复(生产报障):表名加双引号——PostgreSQL 保留字 "user"
+			// 未引号时报 "syntax error at or near user"(SQLite 宽容,
+			// PG 上整批 503,流量与遥测全部丢失)。
+			"UPDATE \"%s\" SET in_flow = in_flow + (CASE %s %s ELSE 0 END), out_flow = out_flow + (CASE %s %s ELSE 0 END) WHERE %s IN (%s)",
 			table, idCol, inCase.String(), idCol, outCase.String(), idCol, placeholders(len(chunk)))
 		if err := tx.Exec(sql, args...).Error; err != nil {
 			return err
