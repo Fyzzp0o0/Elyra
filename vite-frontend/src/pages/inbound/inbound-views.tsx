@@ -203,7 +203,7 @@ function RelaySummaryButton({
   if (count <= 0) {
     return (
       <button
-        className="inline-flex min-w-0 items-center gap-1 text-xs text-default-400 transition-colors hover:text-foreground"
+        className="inline-flex max-w-full min-w-0 items-center gap-1 text-xs text-default-400 transition-colors hover:text-foreground"
         type="button"
         onClick={(e) => {
           e.stopPropagation();
@@ -211,7 +211,7 @@ function RelaySummaryButton({
         }}
       >
         <Link2 className="h-3.5 w-3.5 shrink-0" />
-        <span className="truncate">{t("直连 · 添加中转")}</span>
+        <span className="min-w-0 truncate">{t("直连 · 添加中转")}</span>
       </button>
     );
   }
@@ -234,7 +234,7 @@ function RelaySummaryButton({
 
   return (
     <button
-      className={`inline-flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium transition-colors ${
+      className={`inline-flex max-w-full min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium transition-colors ${
         broken
           ? "bg-warning/15 text-warning-600 hover:bg-warning/25 dark:text-warning"
           : "bg-default-100 text-foreground hover:bg-default-200"
@@ -247,7 +247,7 @@ function RelaySummaryButton({
       }}
     >
       <Link2 className="h-3 w-3 shrink-0" />
-      <span className="truncate">{label}</span>
+      <span className="min-w-0 truncate">{label}</span>
     </button>
   );
 }
@@ -503,7 +503,7 @@ export function InboundTable({
                   )}
                 </td>
                 <td
-                  className="max-w-[13rem] px-3 py-2.5"
+                  className="max-w-[13rem] overflow-hidden px-3 py-2.5"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <RelaySummaryButton
