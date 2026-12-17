@@ -43,3 +43,12 @@ go build ./...                # binaries: cmd/Elyra-Panel, cmd/Elyra-Guardd
 go test ./...                 # includes contract tests
 go test ./tests/contract/...  # contract tests only
 ```
+
+## 日志分级约定(CROSS-022 P1,2026-12-18)
+
+- 错误:`log.Printf("op failed key=value ...")` 必须携带定位字段;
+- 告警:`log.Printf("⚠️ ... key=value ...")` 用于可自愈/需人工关注事件;
+- 信息:常规启动/状态变化;
+- 关键路径结构化字段:命令链路带 `node_id`/`type`/`request_id`,升级链路带
+  `node_id`/`target`,流量链路带 `node_id`/`stream`——统一 `key=value` 风格,
+  不引入日志框架;跨端 trace 以 requestId 挂接(P2)。

@@ -975,6 +975,6 @@ func (h *Handler) checkNodeUpgradeExpectation(nodeID int64, at time.Time, force 
 		_ = h.repo.UpsertConfig(upgradeResultConfigKey(nodeID), string(payload), at.UnixMilli())
 	}
 	if status != "ok" {
-		log.Printf("⚠️ 节点 %d 升级验收失败(status=%s target=%s actual=%s)", nodeID, status, exp.Target, actual)
+		log.Printf("⚠️ upgrade verification failed node_id=%d status=%s target=%s actual=%s", nodeID, status, exp.Target, actual)
 	}
 }
