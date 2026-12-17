@@ -149,9 +149,11 @@ const (
 	RemoteSourceFile = "file"
 )
 
-// NodeInboundCounter remembers the last cumulative nft counter value seen for
-// an inbound so traffic can be accumulated as deltas. Epoch changes whenever
-// the agent rebuilds its counter table, which resets the counters.
+// NodeInboundCounter remembers the last cumulative inbound counter value
+// seen for an inbound so traffic can be accumulated as deltas
+// (ELYRA-044 注释修正:不再是 "nft counter",本表活跃)。
+// Epoch changes whenever the agent rebuilds its counter table, which resets
+// the counters.
 type NodeInboundCounter struct {
 	ID          int64  `gorm:"primaryKey;autoIncrement"`
 	InboundID   int64  `gorm:"column:inbound_id;not null;uniqueIndex:idx_node_inbound_counter_key"`

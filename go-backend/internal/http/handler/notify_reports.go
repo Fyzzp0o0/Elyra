@@ -192,7 +192,7 @@ func (h *Handler) dailyReportText(now time.Time) string {
 		lines = append(lines, text)
 		_ = h.repo.UpsertConfig(notifyConfigDailySnapshot, strconv.FormatInt(total, 10), now.UnixMilli())
 	}
-	if flow, err := h.repo.SumStatisticsFlowSince(now.Add(-24 * time.Hour).UnixMilli()); err == nil && flow > 0 {
+	if flow, err := h.repo.SumTunnelMetricSince(now.Add(-24 * time.Hour).UnixMilli()); err == nil && flow > 0 {
 		lines = append(lines, "转发流量（过去 24 小时）："+formatBytes(flow))
 	}
 	if subs, err := h.repo.ListSubscriptions(); err == nil {
