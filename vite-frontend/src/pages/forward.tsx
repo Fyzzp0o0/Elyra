@@ -22,7 +22,6 @@ import {
 import { List, Table2 } from "lucide-react";
 
 import { copyWithToast } from "@/utils/clipboard";
-import { ActionSheet } from "@/components/action-sheet";
 import { useI18n } from "@/i18n";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import {
@@ -69,7 +68,6 @@ import {
   type ForwardAddressItem,
   formatInAddress,
   formatRemoteAddress,
-  hasMultipleAddresses,
   resolveForwardAddressAction,
 } from "@/pages/forward/address";
 import {
@@ -164,11 +162,8 @@ import {
   ForwardPageShell,
   getForwardDisplayFlow,
 } from "@/pages/forward/sortable";
-import {
-  ForwardRowView,
-  getStatusDisplay,
-  getStrategyDisplay,
-} from "@/pages/forward/forward-row-view";
+import { ForwardRowView, getStatusDisplay } from "@/pages/forward/forward-row-view";
+import { ForwardDetailSheet } from "@/pages/forward/forward-detail-sheet";
 
 // A revisit shows the last data at once and reloads in the background.
 const PAGE = "forward";
@@ -2699,17 +2694,7 @@ export default function ForwardPage({
   const addAction = { key: "add", label: tr("新建规则"), onPress: handleAdd };
   const filterCount = activeFilterCount - (searchParams.name.trim() ? 1 : 0);
 
-  const getForwardFlowText = (forward: Forward): string => {
-    if ((forward.inFlow || 0) + (forward.outFlow || 0) > 0) {
-      return `↑${formatFlow(forward.outFlow || 0)} ↓${formatFlow(forward.inFlow || 0)}`;
-    }
 
-    if ((forward.federationShareFlow || 0) > 0) {
-      return `${tr("共享")} ${formatFlow(forward.federationShareFlow || 0)}`;
-    }
-
-    return formatFlow(0);
-  };
 
   // 渲染规则行(ELYRA-024:实现已抽至 ForwardRowView)
   const renderForwardRow = (forward: Forward, showTunnel: boolean) => {
@@ -3148,122 +3133,16 @@ export default function ForwardPage({
         </div>
       )}
 
-      {(() => {
-        const forward = forwards.find((f) => f.id === sheetForwardId) ?? null;
-        const close = () => setSheetForwardId(null);
-        const directFlow = forward
-          ? (forward.inFlow || 0) + (forward.outFlow || 0)
-          : 0;
-        const rows: Array<[string, React.ReactNode]> = forward
-          ? ([
-              [
-                "入口",
-                forward.inIp
-                  .split(",")
-                  .map((ip) => ip.trim())
-                  .filter(Boolean)
-                  .map((ip) => formatInAddress(ip, forward.inPort))
-                  .join("\n") || "-",
-              ],
-              [
-                "目标",
-                forward.remoteAddr
-                  .split(",")
-                  .map((addr) => addr.trim())
-                  .filter(Boolean)
-                  .join("\n") || "-",
-              ],
-              ["隧道", forward.tunnelName || UNCATEGORIZED_FORWARD_TUNNEL_NAME],
-              hasMultipleAddresses(forward.remoteAddr)
-                ? ["策略", getStrategyDisplay(forward.strategy).text]
-                : null,
-              ["流量", getForwardFlowText(forward)],
-              formatDate(forward.createdTime, true)
-                ? ["创建时间", formatDate(forward.createdTime, true)]
-                : null,
-            ].filter(Boolean) as Array<[string, React.ReactNode]>)
-          : [];
-
-        return (
-          <ActionSheet
-            actions={
-              !forward
-                ? []
-                : [
-                    {
-                      key: "edit",
-                      label: "编辑",
-                      color: "primary" as const,
-                      onPress: () => handleEdit(forward),
-                    },
-                    {
-                      key: "toggle",
-                      label: forward.serviceRunning ? "暂停" : "启用",
-                      disabled: forward.status !== 1 && forward.status !== 0,
-                      onPress: () => handleServiceToggle(forward),
-                    },
-                    {
-                      key: "diagnose",
-                      label: "诊断",
-                      onPress: () => handleDiagnose(forward),
-                    },
-                    {
-                      key: "copy-in",
-                      label: "复制入口",
-                      disabled: !formatInAddress(forward.inIp, forward.inPort),
-                      onPress: () =>
-                        showAddressModal(
-                          forward.inIp,
-                          forward.inPort,
-                          "入口端口",
-                        ),
-                    },
-                    {
-                      key: "copy-target",
-                      label: "复制目标",
-                      disabled: !forward.remoteAddr,
-                      onPress: () =>
-                        showAddressModal(forward.remoteAddr, null, "目标地址"),
-                    },
-                    {
-                      key: "copy-name",
-                      label: "复制名称",
-                      onPress: () => copyToClipboard(forward.name, "规则名"),
-                    },
-                    {
-                      key: "reset-flow",
-                      label: "流量清零",
-                      disabled: directFlow <= 0,
-                      onPress: () => handleResetFlow(forward),
-                    },
-                    {
-                      key: "delete",
-                      label: "删除",
-                      color: "danger" as const,
-                      onPress: () => handleDelete(forward),
-                    },
-                  ]
-            }
-            isOpen={Boolean(forward)}
-            subtitle={forward && getStatusDisplay(forward.status).text}
-            title={forward?.name ?? ""}
-            onClose={close}
-          >
-            {forward && (
-              <div className="space-y-2 text-sm">
-                {rows.map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-3">
-                    <span className="shrink-0 text-default-500">{k}</span>
-                    <span className="min-w-0 whitespace-pre-line break-all text-right tabular-nums text-xs leading-5">
-                      {v}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </ActionSheet>
-        );
-      })()}
+      <ForwardDetailSheet
+        forward={forwards.find((f) => f.id === sheetForwardId) ?? null}
+        onClose={() => setSheetForwardId(null)}
+        onEdit={handleEdit}
+        onServiceToggle={handleServiceToggle}
+        onDiagnose={handleDiagnose}
+        onShowAddressModal={showAddressModal}
+        onResetFlow={handleResetFlow}
+        onDelete={handleDelete}
+      />
 
       {/* 新增/编辑模态框 */}
       <ForwardFormModal
