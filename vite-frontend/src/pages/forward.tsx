@@ -17,7 +17,6 @@ import {
   SortableContext,
   sortableKeyboardCoordinates,
   rectSortingStrategy,
-  verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { List, Table2 } from "lucide-react";
 
@@ -144,7 +143,6 @@ import {
   sanitizeGroupOrderMap,
   sanitizeGroupCollapsedMap,
   buildTunnelGroupCollapseKey,
-  buildTunnelGroupSortableId,
   parseTunnelGroupSortableId,
   buildAvailableGroupData,
   isSameGroupOrderMap,
@@ -152,11 +150,12 @@ import {
   normalizeForwardItems,
   mapForwardApiItems,
 } from "@/pages/forward/grouping";
-import { SortableTunnelGroup, ForwardPageShell } from "@/pages/forward/sortable";
+import { ForwardPageShell } from "@/pages/forward/sortable";
 import { ForwardRowView } from "@/pages/forward/forward-row-view";
 import { ForwardDetailSheet } from "@/pages/forward/forward-detail-sheet";
 import { computeOrderedForwards } from "@/pages/forward/ordering";
 import { ForwardTableView } from "@/pages/forward/forward-table-view";
+import { ForwardGroupedView } from "@/pages/forward/forward-grouped-view";
 
 // A revisit shows the last data at once and reloads in the background.
 const PAGE = "forward";
@@ -2851,84 +2850,16 @@ export default function ForwardPage({
           </SortableContext>
         </DndContext>
       ) : (
-        <div className="space-y-6">
-          {groupedForwards.map((group) => {
-            const isSelfGroup =
-              isAdmin && tokenUserId !== null && group.userId === tokenUserId;
-            const groupForwardCount = group.tunnels.reduce(
-              (total, tunnel) => total + tunnel.items.length,
-              0,
-            );
-
-            return (
-              <section
-                key={`group-${group.userId}-${group.userName}`}
-                className="space-y-4"
-              >
-                {groupedForwards.length > 1 && (
-                  <div className="flex items-center gap-2 px-1">
-                    <span className="text-sm font-semibold">
-                      {group.userName}
-                    </span>
-                    {isSelfGroup && (
-                      <Chip size="sm" variant="flat">
-                        {tr("我的")}
-                      </Chip>
-                    )}
-                    <span className="text-xs text-default-400">
-                      {tr("{count} 条规则", { count: groupForwardCount })}
-                    </span>
-                  </div>
-                )}
-                <DndContext
-                  collisionDetection={pointerWithin}
-                  sensors={sensors}
-                  onDragEnd={handleDragEnd}
-                >
-                  <SortableContext
-                    items={group.tunnels.map((tunnel) =>
-                      buildTunnelGroupSortableId(
-                        group.userId,
-                        tunnel.tunnelKey,
-                      ),
-                    )}
-                    strategy={verticalListSortingStrategy}
-                  >
-                    <div className="space-y-4">
-                      {group.tunnels.map((tunnel) => (
-                        <SortableTunnelGroup
-                          key={`group-${group.userId}-${tunnel.tunnelKey}`}
-                          collapsed={
-                            sanitizedCollapsedTunnelGroups[
-                              buildTunnelGroupCollapseKey(
-                                group.userId,
-                                tunnel.tunnelKey,
-                              )
-                            ] === true
-                          }
-                          groupUserId={group.userId}
-                          sensors={sensors}
-                          tunnel={tunnel}
-                          onDragEnd={handleDragEnd}
-                          onToggleCollapsed={() =>
-                            toggleTunnelGroupCollapsed(
-                              group.userId,
-                              tunnel.tunnelKey,
-                            )
-                          }
-                        >
-                          {tunnel.items.map((forward) =>
-                            renderForwardRow(forward, false),
-                          )}
-                        </SortableTunnelGroup>
-                      ))}
-                    </div>
-                  </SortableContext>
-                </DndContext>
-              </section>
-            );
-          })}
-        </div>
+        <ForwardGroupedView
+          groupedForwards={groupedForwards}
+          isAdmin={isAdmin}
+          tokenUserId={tokenUserId}
+          sensors={sensors}
+          sanitizedCollapsedTunnelGroups={sanitizedCollapsedTunnelGroups}
+          onDragEnd={handleDragEnd}
+          onToggleCollapsed={toggleTunnelGroupCollapsed}
+          renderRow={renderForwardRow}
+        />
       )}
 
       <ForwardDetailSheet
