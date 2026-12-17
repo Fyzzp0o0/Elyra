@@ -119,18 +119,28 @@ func TestGistBackupContract(t *testing.T) {
 		t.Fatal("an interval outside the choices must be rejected")
 	}
 
-	// Without a password the backup is plain JSON.
+	// Without a password the backup upload is refused (ELYRA-054 fail-closed).
 	st := post("/api/v1/backup/gist/save", `{"token":"good-token","intervalHours":24}`)
 	if st["configured"] != true || st["encrypted"] != false || valueAsInt(st["intervalHours"]) != 24 || strings.Contains(fmt.Sprint(st), "good-token") {
 		t.Fatalf("status after save: %v", st)
 	}
 	up := post("/api/v1/backup/gist/upload", `{}`)
-	if up["result"].(map[string]interface{})["uploaded"] != true || fake.created != 1 || !strings.Contains(fake.revision(0), "gistnode-secret") {
-		t.Fatalf("first upload creates the gist: %v %d", up, fake.created)
+	if !strings.Contains(fmt.Sprint(up["error"]), "密码") || fake.created != 0 {
+		t.Fatalf("upload without password must be refused: %v", up)
 	}
-	st = up["status"].(map[string]interface{})
-	if st["gistUrl"] != "https://gist.github.com/g1" || valueAsInt(st["lastUpload"]) == 0 || st["lastError"] != "" {
-		t.Fatalf("status after upload: %v", st)
+
+	// With a password the upload succeeds and the revision is encrypted.
+	st = post("/api/v1/backup/gist/save", `{"password":"hunter2","intervalHours":24}`)
+	if st["encrypted"] != true || st["configured"] != true {
+		t.Fatalf("password saved, token kept: %v", st)
+	}
+	up = post("/api/v1/backup/gist/upload", `{}`)
+	if up["result"].(map[string]interface{})["uploaded"] != true || fake.created != 1 || strings.Contains(fake.revision(0), "gistnode-secret") {
+		t.Fatalf("first encrypted upload creates the gist: %v %d", up, fake.created)
+	}
+	st2 := up["status"].(map[string]interface{})
+	if st2["gistUrl"] != "https://gist.github.com/g1" || valueAsInt(st2["lastUpload"]) == 0 || st2["lastError"] != "" {
+		t.Fatalf("status after upload: %v", st2)
 	}
 	// Unchanged: no new revision.
 	if up := post("/api/v1/backup/gist/upload", `{}`); up["result"].(map[string]interface{})["uploaded"] != false || fake.patched != 0 {
@@ -145,15 +155,15 @@ func TestGistBackupContract(t *testing.T) {
 	if strings.Contains(fake.revision(0), "good-token") {
 		t.Fatal("the backup must not contain the gist token")
 	}
+	if !strings.Contains(fake.revision(0), "encrypted-backup") {
+		t.Fatalf("revision must be encrypted: %.200s", fake.revision(0))
+	}
 	if res := post("/api/v1/config/update-single", `{"name":"gist_token","value":"x"}`); res["error"] == nil {
 		t.Fatal("gist settings are set through their own endpoint only")
 	}
 
-	// With a password the next revision is encrypted.
-	st = post("/api/v1/backup/gist/save", `{"password":"hunter2","intervalHours":24}`)
-	if st["encrypted"] != true || st["configured"] != true {
-		t.Fatalf("password saved, token kept: %v", st)
-	}
+	// A different password yields a new encrypted revision.
+	st = post("/api/v1/backup/gist/save", `{"password":"hunter3","intervalHours":24}`)
 	post("/api/v1/backup/gist/upload", `{}`)
 	if fake.patched != 1 || strings.Contains(fake.revision(1), "gistnode-secret") || !strings.Contains(fake.revision(1), "encrypted-backup") {
 		t.Fatalf("encrypted revision: %d %.200s", fake.patched, fake.revision(1))
@@ -175,7 +185,7 @@ func TestGistBackupContract(t *testing.T) {
 	if res := post("/api/v1/backup/gist/restore", `{"version":"v2"}`); !strings.Contains(fmt.Sprint(res["error"]), "加密") {
 		t.Fatalf("missing password: %v", res)
 	}
-	if res := post("/api/v1/backup/gist/restore", `{"version":"v2","password":"hunter2"}`); res["error"] != nil {
+	if res := post("/api/v1/backup/gist/restore", `{"version":"v2","password":"hunter3"}`); res["error"] != nil {
 		t.Fatalf("restore: %v", res)
 	}
 	if n := mustQueryInt(t, r, `SELECT COUNT(*) FROM node WHERE name = 'gistnode'`); n != 1 {
@@ -184,9 +194,9 @@ func TestGistBackupContract(t *testing.T) {
 	// Restoring users signs the admin out, as importing a file does.
 	time.Sleep(1100 * time.Millisecond)
 	admin, _ = auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
-	// The plain version restores without a password.
-	if res := post("/api/v1/backup/gist/restore", `{"version":"v1"}`); res["error"] != nil {
-		t.Fatalf("plain restore: %v", res)
+	// 第一个加密版本用其自身密码恢复(ELYRA-054 后无明文版本)。
+	if res := post("/api/v1/backup/gist/restore", `{"version":"v1","password":"hunter2"}`); res["error"] != nil {
+		t.Fatalf("v1 restore: %v", res)
 	}
 	time.Sleep(1100 * time.Millisecond)
 	admin, _ = auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())

@@ -19,7 +19,8 @@ func (r *Repository) GetNodeBySecret(secret string) (*model.Node, error) {
 	var n model.Node
 	err := r.db.Where("secret = ?", secret).First(&n).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
+		// CROSS-003 方案 A:轮换窗口内旧 secret 仍可认证。
+		return r.GetNodeByPreviousSecret(secret)
 	}
 	if err != nil {
 		return nil, err
