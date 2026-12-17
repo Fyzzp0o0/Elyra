@@ -2,6 +2,7 @@ package ws
 
 import (
 	crand "crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -68,6 +69,9 @@ type commandResponse struct {
 type pendingRequest struct {
 	nodeID int64
 	ch     chan CommandResult
+	// cmdType/data 供断链重放(ELYRA-018)。
+	cmdType string
+	data    interface{}
 }
 
 const (
@@ -97,11 +101,12 @@ type Server struct {
 	onNodeVersionUpdate func(nodeID int64, version string)
 	getUserAuthState    func(userID int64) (*auth.UserAuthState, error)
 
-	mu      sync.RWMutex
-	admins  map[*adminSession]struct{}
-	nodes   map[int64]*nodeSession
-	byConn  map[*websocket.Conn]*nodeSession
-	pending map[string]pendingRequest
+	mu           sync.RWMutex
+	replayQueues map[int64][]replayCommand
+	admins       map[*adminSession]struct{}
+	nodes        map[int64]*nodeSession
+	byConn       map[*websocket.Conn]*nodeSession
+	pending      map[string]pendingRequest
 	// lastMetric holds each online node's latest broadcast metric message, so
 	// a page that connects between agent reports shows metrics right away
 	// instead of waiting for the next report.
@@ -463,6 +468,8 @@ func (s *Server) handleNodeWithHeader(w http.ResponseWriter, r *http.Request, no
 	s.nodes[nodeID] = ns
 	s.byConn[conn] = ns
 	s.mu.Unlock()
+	// 修复(ELYRA-018):节点重连后,重放此前断链丢失的幂等变异命令。
+	go s.replayQueuedCommands(nodeID)
 
 	_ = s.repo.UpdateNodeOnline(nodeID, 1, version, httpVal, tlsVal, socksVal)
 	s.mu.RLock()
@@ -633,7 +640,7 @@ func (s *Server) SendCommand(nodeID int64, cmdType string, data interface{}, tim
 	ch := make(chan CommandResult, 1)
 
 	s.mu.Lock()
-	s.pending[requestID] = pendingRequest{nodeID: nodeID, ch: ch}
+	s.pending[requestID] = pendingRequest{nodeID: nodeID, ch: ch, cmdType: cmdType, data: data}
 	s.mu.Unlock()
 
 	cleanup := func() {
@@ -779,6 +786,10 @@ func (s *Server) failPendingForNode(nodeID int64, message string) {
 		}
 		items = append(items, pair{id: id, pr: pr})
 		delete(s.pending, id)
+		// 修复(ELYRA-018):断链丢失的幂等变异命令进入重放队列。
+		if isReplayableMutation(pr.cmdType) {
+			s.enqueueReplayLocked(nodeID, replayCommand{Type: pr.cmdType, Data: pr.data})
+		}
 	}
 	s.mu.Unlock()
 
@@ -788,6 +799,91 @@ func (s *Server) failPendingForNode(nodeID int64, message string) {
 		default:
 		}
 		close(item.pr.ch)
+	}
+}
+
+// replayCommand 是断链后待重放的命令(ELYRA-018)。
+type replayCommand struct {
+	Type string
+	Data interface{}
+}
+
+const maxReplayPerNode = 64
+
+// isReplayableMutation 限定可安全重放的幂等变异命令:排除 RotateSecret
+// (轮换不幂等)、UpgradeAgent/RollbackAgent(生命周期)与 TuneStart(长任务)。
+func isReplayableMutation(cmdType string) bool {
+	switch strings.ToLower(strings.TrimSpace(cmdType)) {
+	case "addservice", "updateservice", "deleteservice", "pauseservice", "resumeservice",
+		"addchains", "updatechains", "deletechains",
+		"addlimiters", "updatelimiters", "deletelimiters",
+		"addclimiters", "updateclimiters", "deleteclimiters",
+		"setprotocol", "tuneapply", "tunecancel":
+		return true
+	default:
+		return false
+	}
+}
+
+// enqueueReplayLocked 入队(s.mu 已持有):去重(类型+数据哈希),满则丢最旧。
+func (s *Server) enqueueReplayLocked(nodeID int64, cmd replayCommand) {
+	if s.replayQueues == nil {
+		s.replayQueues = make(map[int64][]replayCommand)
+	}
+	key := replayKey(cmd)
+	q := s.replayQueues[nodeID]
+	for _, c := range q {
+		if replayKey(c) == key {
+			return
+		}
+	}
+	if len(q) >= maxReplayPerNode {
+		q = q[1:]
+	}
+	s.replayQueues[nodeID] = append(q, cmd)
+}
+
+func replayKey(cmd replayCommand) string {
+	raw, err := json.Marshal(cmd.Data)
+	if err != nil {
+		raw = []byte(fmt.Sprintf("%v", cmd.Data))
+	}
+	sum := sha256.Sum256(raw)
+	return strings.ToLower(cmd.Type) + "_" + hex.EncodeToString(sum[:8])
+}
+
+// replayQueuedCommands 在节点重连后顺序重放队列:成功即出队;再次断开
+// 则放回队首等待下次重连;其它失败(如校验错误)出队并告警,避免死循环。
+func (s *Server) replayQueuedCommands(nodeID int64) {
+	for {
+		s.mu.Lock()
+		q := s.replayQueues[nodeID]
+		if len(q) == 0 {
+			s.mu.Unlock()
+			return
+		}
+		cmd := q[0]
+		s.replayQueues[nodeID] = q[1:]
+		s.mu.Unlock()
+
+		if !s.IsNodeOnline(nodeID) {
+			s.mu.Lock()
+			s.replayQueues[nodeID] = append([]replayCommand{cmd}, s.replayQueues[nodeID]...)
+			s.mu.Unlock()
+			return
+		}
+		_, err := s.SendCommand(nodeID, cmd.Type, cmd.Data, 10*time.Second)
+		if err == nil {
+			continue
+		}
+		msg := strings.ToLower(err.Error())
+		if strings.Contains(msg, "断开") || strings.Contains(msg, "不在线") || strings.Contains(msg, "超时") {
+			s.mu.Lock()
+			s.replayQueues[nodeID] = append([]replayCommand{cmd}, s.replayQueues[nodeID]...)
+			s.mu.Unlock()
+			return
+		}
+		log.Printf("replay command %s dropped node_id=%d: %v", cmd.Type, nodeID, err)
 	}
 }
 
