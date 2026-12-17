@@ -29,7 +29,6 @@ import {
   EmptyHint,
   FilterPills,
   ListGroup,
-  ListRow,
   PageHeader,
   PageToolbar,
   SelectionBar,
@@ -161,11 +160,15 @@ import {
 } from "@/pages/forward/grouping";
 import {
   SortableTunnelGroup,
-  SortableForwardRow,
   getForwardRowStatus,
   ForwardPageShell,
   getForwardDisplayFlow,
 } from "@/pages/forward/sortable";
+import {
+  ForwardRowView,
+  getStatusDisplay,
+  getStrategyDisplay,
+} from "@/pages/forward/forward-row-view";
 
 // A revisit shows the last data at once and reloads in the background.
 const PAGE = "forward";
@@ -1985,34 +1988,6 @@ export default function ForwardPage({
     }
   };
 
-  // 获取状态显示
-  const getStatusDisplay = (status: number) => {
-    switch (status) {
-      case 1:
-        return { color: "success", text: "正常" };
-      case 0:
-        return { color: "warning", text: "暂停" };
-      case -1:
-        return { color: "danger", text: "异常" };
-      default:
-        return { color: "default", text: "未知" };
-    }
-  };
-
-  // 获取策略显示
-  const getStrategyDisplay = (strategy: string) => {
-    switch (strategy) {
-      case "fifo":
-        return { color: "primary", text: "主备" };
-      case "round":
-        return { color: "success", text: "轮询" };
-      case "rand":
-        return { color: "warning", text: "随机" };
-      default:
-        return { color: "default", text: "未知" };
-    }
-  };
-
   // 获取地址数量
   const getAddressCount = (addressString: string): number => {
     if (!addressString) return 0;
@@ -2736,75 +2711,20 @@ export default function ForwardPage({
     return formatFlow(0);
   };
 
-  // 渲染规则行
+  // 渲染规则行(ELYRA-024:实现已抽至 ForwardRowView)
   const renderForwardRow = (forward: Forward, showTunnel: boolean) => {
-    const statusDisplay = getStatusDisplay(forward.status);
-    const isManaged = isAdmin && managedForwardIds.has(forward.id);
-    const canToggle = forward.status === 1 || forward.status === 0;
-    const meta = [
-      `${formatInAddress(forward.inIp, forward.inPort) || "-"} → ${
-        formatRemoteAddress(forward.remoteAddr) || "-"
-      }`,
-      showTunnel ? forward.tunnelName : "",
-      formatFlow(getForwardDisplayFlow(forward)),
-    ];
-
     return (
-      <SortableForwardRow key={forward.id} id={forward.id}>
-        {(handle) => (
-          <ListRow
-            badges={
-              <>
-                {isManaged && (
-                  <Chip
-                    className="shrink-0"
-                    color="secondary"
-                    size="sm"
-                    variant="flat"
-                  >
-                    {tr("节点托管")}
-                  </Chip>
-                )}
-                {forward.status !== 1 && (
-                  <Chip
-                    className="shrink-0"
-                    color={forward.status === -1 ? "danger" : "default"}
-                    size="sm"
-                    variant="flat"
-                  >
-                    {statusDisplay.text}
-                  </Chip>
-                )}
-                {hasMultipleAddresses(forward.remoteAddr) && (
-                  <Chip className="shrink-0" size="sm" variant="flat">
-                    {getStrategyDisplay(forward.strategy).text}
-                  </Chip>
-                )}
-              </>
-            }
-            meta={meta.filter(Boolean).join(" · ")}
-            right={
-              <>
-                {canToggle && (
-                  <Switch
-                    isSelected={Boolean(forward.serviceRunning)}
-                    size="sm"
-                    onValueChange={() => void handleServiceToggle(forward)}
-                  />
-                )}
-                {handle}
-              </>
-            }
-            selectMode={selectMode}
-            selected={selectedIds.has(forward.id)}
-            status={getForwardRowStatus(forward.status)}
-            statusTitle={statusDisplay.text}
-            title={forward.name}
-            onPress={() => setSheetForwardId(forward.id)}
-            onSelect={() => toggleSelect(forward.id)}
-          />
-        )}
-      </SortableForwardRow>
+      <ForwardRowView
+        forward={forward}
+        showTunnel={showTunnel}
+        isAdmin={isAdmin}
+        managedForwardIds={managedForwardIds}
+        selectMode={selectMode}
+        selected={selectedIds.has(forward.id)}
+        onServiceToggle={handleServiceToggle}
+        onOpenSheet={setSheetForwardId}
+        onSelect={toggleSelect}
+      />
     );
   };
 
