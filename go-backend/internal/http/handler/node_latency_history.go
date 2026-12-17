@@ -38,7 +38,11 @@ func (h *Handler) recordLatencySamples(results map[int64]reachProbe) {
 			if pt.Name == "" {
 				continue
 			}
-			row := model.NodeLatencySample{NodeID: nodeID, CreatedTime: p.CheckedAt, Point: pt.Name, LossPct: 100}
+			// 修复(生产反馈):探测失败(节点断连/未响应)≠ 100% 丢包——
+			// 面板更新重启后首轮探测撞上节点重连,此前把失败记成 100% 丢包,
+			// 延迟栏短暂显示"丢包"。失败记为 OK=0、LossPct=0,由
+			// "连不上"文案与告警逻辑(!OK 即坏)表达不可达。
+			row := model.NodeLatencySample{NodeID: nodeID, CreatedTime: p.CheckedAt, Point: pt.Name}
 			if pt.OK {
 				row.OK, row.LatencyMs, row.LossPct = 1, pt.LatencyMs, pt.LossPct
 			}

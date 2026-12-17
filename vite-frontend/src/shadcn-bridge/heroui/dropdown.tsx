@@ -104,7 +104,13 @@ export function DropdownTrigger({ children }: { children: React.ReactNode }) {
       aria-haspopup="menu"
       className="inline-flex max-w-full items-center border-0 bg-transparent p-0 text-left"
       type="button"
-      onClick={() => ctx.setIsExpanded(!ctx.isExpanded)}
+      onClick={(e) => {
+        // 在触发器自身消费点击:既能展开,又不会冒泡触发所在行的
+        // onClick;子内容不得再调用 stopPropagation(会吞掉本次 toggle)。
+        e.stopPropagation();
+        ctx.setIsExpanded(!ctx.isExpanded);
+      }}
+      onKeyDown={(e) => e.stopPropagation()}
     >
       {children}
     </button>

@@ -192,19 +192,16 @@ export function LatencyCell({
   return (
     <Dropdown placement="bottom-end">
       <DropdownTrigger>
-        <button
-          className="inline-flex max-w-full items-center justify-end gap-1 rounded-lg transition-opacity hover:opacity-80"
-          type="button"
-          onClick={stop}
-          onKeyDown={stop}
-        >
+        {/* 修复(生产反馈):触发器内不得再嵌 button,内层 stopPropagation
+            会吞掉 DropdownTrigger 的展开 toggle,导致点击无反应。 */}
+        <span className="inline-flex max-w-full items-center justify-end gap-1 rounded-lg transition-opacity hover:opacity-80">
           <Pill label={points.length > 1} point={worst} spinning={probing} />
           {/* The other points are in the menu; only flag that they
                 exist. */}
           {others.length > 0 && (
             <span className="text-xs text-default-300">+{others.length}</span>
           )}
-        </button>
+        </span>
       </DropdownTrigger>
       <DropdownMenu
         aria-label="延迟详情"

@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"go-backend/internal/store/model"
+	"go-backend/internal/store/repo"
 )
 
 func TestLatencyAlertTracker(t *testing.T) {
@@ -123,5 +125,38 @@ func TestLatencyRoundsRecordAndAlert(t *testing.T) {
 	}
 	if len(res.Data.Points) != 1 || res.Data.Points[0].LossPct != 50 || res.Data.Points[0].AvgMs != 30 {
 		t.Fatalf("history = %s", w.Body.String())
+	}
+}
+
+// TestFailedProbeNotRecordedAsLoss guards 生产反馈:探测失败(OK=false)
+// 入库的 LossPct 必须为 0——失败是不可达,不是 100% 丢包;面板重启后
+// 首轮探测不再让延迟栏短暂显示"丢包"。
+func TestFailedProbeNotRecordedAsLoss(t *testing.T) {
+	r, err := repo.Open(filepath.Join(t.TempDir(), "latency-fail.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	h := &Handler{repo: r}
+
+	h.recordLatencySamples(map[int64]reachProbe{
+		7: {CheckedAt: 1700000000000, Points: []latencyPoint{
+			{Name: "上海电信", OK: false, Error: "连不上"},
+			{Name: "上海联通", OK: true, LatencyMs: 42, LossPct: 0},
+		}},
+	})
+
+	var rows []model.NodeLatencySample
+	if err := r.DB().Order("point").Find(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("rows = %d", len(rows))
+	}
+	if rows[0].Point != "上海电信" || rows[0].OK != 0 || rows[0].LossPct != 0 {
+		t.Fatalf("failed probe must be OK=0 loss=0: %+v", rows[0])
+	}
+	if rows[1].Point != "上海联通" || rows[1].OK != 1 || rows[1].LatencyMs != 42 {
+		t.Fatalf("ok probe must keep values: %+v", rows[1])
 	}
 }
