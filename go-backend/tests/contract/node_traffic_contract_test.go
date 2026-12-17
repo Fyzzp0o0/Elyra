@@ -61,16 +61,16 @@ func TestNodeTrafficHistoryContract(t *testing.T) {
 		t.Fatal("node traffic history is for admins")
 	}
 
-	// SumStatisticsFlowSince falls back to tunnel_metric when statistics_flow is empty.
+	// ELYRA-042:statistics_flow 已无写入点,24h 报表直读 tunnel_metric。
 	nowMs := time.Now().UnixMilli()
 	if err := r.DB().Exec(`INSERT INTO tunnel_metric(tunnel_id, node_id, timestamp, bytes_in, bytes_out, connections, errors, avg_latency_ms) VALUES(1, ?, ?, 1024, 2048, 1, 0, 10)`, node1, nowMs).Error; err != nil {
 		t.Fatal(err)
 	}
-	flow, err := r.SumStatisticsFlowSince(nowMs - 60*1000)
+	flow, err := r.SumTunnelMetricSince(nowMs - 60*1000)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if flow != 3072 {
-		t.Fatalf("expected tunnel_metric fallback flow 3072, got %d", flow)
+		t.Fatalf("expected tunnel_metric flow 3072, got %d", flow)
 	}
 }

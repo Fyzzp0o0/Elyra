@@ -252,6 +252,8 @@ type NodeSSHConfig struct {
 
 func (NodeSSHConfig) TableName() string { return "node_ssh_config" }
 
+// NftRuleBinding 是 nftables 规则遗留表(ELYRA-044):无写入点,仅随
+// forward 级联删除;保留以兼容旧库结构。
 type NftRuleBinding struct {
 	ID          int64  `gorm:"primaryKey;autoIncrement"`
 	ForwardID   int64  `gorm:"column:forward_id;not null;uniqueIndex:idx_nft_rule_binding_forward_node;index"`
@@ -270,6 +272,8 @@ type NftRuleBinding struct {
 
 func (NftRuleBinding) TableName() string { return "nft_rule_binding" }
 
+// NftCounterState 是 nftables 计数遗留表(ELYRA-044):无写入点,
+// 保留以兼容旧库结构。
 type NftCounterState struct {
 	ID            int64  `gorm:"primaryKey;autoIncrement"`
 	NodeID        int64  `gorm:"column:node_id;not null;uniqueIndex:idx_nft_counter_state_key;index"`
@@ -286,6 +290,8 @@ type NftCounterState struct {
 
 func (NftCounterState) TableName() string { return "nft_counter_state" }
 
+// SpeedLimit 是限速功能移除后的遗留表(ELYRA-046):无业务写入面,仅
+// 备份导入兼容 + 转发列表 LEFT JOIN 展示(导入数据仍正确呈现)。
 type SpeedLimit struct {
 	ID          int64          `gorm:"primaryKey;autoIncrement"`
 	Name        string         `gorm:"type:varchar(100);not null"`
@@ -299,6 +305,8 @@ type SpeedLimit struct {
 
 func (SpeedLimit) TableName() string { return "speed_limit" }
 
+// StatisticsFlow 是只读遗留表(ELYRA-042):限速/统计改造后全库无写入点,
+// 保留表与迁移注册以兼容旧库;24h 报表已改走 tunnel_metric。
 type StatisticsFlow struct {
 	ID          int64  `gorm:"primaryKey;autoIncrement" json:"id"`
 	UserID      int64  `gorm:"column:user_id;not null;index" json:"userId"`
@@ -324,8 +332,10 @@ type Tunnel struct {
 	// Obfs 开启帧头无特征混淆(线上去除固定字节),每跳生效。
 	Obfs bool `gorm:"column:obfs;not null;default:false"`
 	// Shell 是重档特征壳:"off" 或 "reality"(VLESS+Reality 借壳)。
+	// 废弃(ELYRA-045):全链路无读写,保留列以兼容旧库与备份。
 	Shell string `gorm:"type:varchar(10);not null;default:'off'"`
 	// Reality 壳密钥材料(仅 shell=reality 时使用)。
+	// 废弃(ELYRA-045):全链路无读写,保留列以兼容旧库与备份。
 	RealityPrivateKey string         `gorm:"type:varchar(255);not null;default:''"`
 	RealityShortID    string         `gorm:"type:varchar(64);not null;default:''"`
 	RealityServerName string         `gorm:"type:varchar(255);not null;default:''"`

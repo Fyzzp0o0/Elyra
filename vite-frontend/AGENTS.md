@@ -28,7 +28,7 @@ React dashboard for Elyra. rolldown-vite + TypeScript + Tailwind v4 + shadcn/rad
 
 - Don't add `Bearer` prefix to auth header.
 - Don't reintroduce `@heroui/*` or `@nextui-org/*` packages.
-- Don't add frontend tests (no test infrastructure).
+- Don't add frontend tests (no test infrastructure)。**ELYRA-016 政策(2026-12-18)**:以纯函数抽离(`utils/traffic.ts`、`pages/forward/*` 已抽)替代前端测试;换算语义由后端契约测试 `tests/contract/traffic_units_contract_test.go` 兜底漂移。
 - Don't remove `tailwind-theme.pcss` import.
 
 ## Commands

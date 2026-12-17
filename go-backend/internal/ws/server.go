@@ -883,7 +883,7 @@ func (s *Server) replayQueuedCommands(nodeID int64) {
 			s.mu.Unlock()
 			return
 		}
-		log.Printf("replay command %s dropped node_id=%d: %v", cmd.Type, nodeID, err)
+		log.Printf("⚠️ replay command dropped type=%s node_id=%d err=%v", cmd.Type, nodeID, err)
 	}
 }
 

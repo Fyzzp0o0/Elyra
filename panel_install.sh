@@ -411,7 +411,8 @@ write_panel_env() {
   upsert_env_var "$env_file" "BACKEND_PORT" "$backend_port"
   upsert_env_var "$env_file" "PANEL_WEB_DIR" "$DEPLOY_DIR/web"
   upsert_env_var "$env_file" "LOG_DIR" "$DEPLOY_DIR/logs"
-  upsert_env_var "$env_file" "STATUS_THEMES_DIR" "$DEPLOY_DIR/data/themes"
+  # ELYRA-049:STATUS_THEMES_DIR 已移除——状态页主题随前端构建内置
+  # (status-theme 打进 web 包),后端与前端均无该环境变量消费点。
   upsert_env_var "$env_file" "TZ" "Asia/Shanghai"
   upsert_env_var "$env_file" "ELYRA_VERSION" "$version"
   if [[ -z "$(get_env_var "$env_file" "JWT_SECRET")" ]]; then

@@ -3,12 +3,10 @@ package handler
 import (
 	"encoding/json"
 	"errors"
-	"github.com/gorilla/websocket"
 	"go-backend/internal/security"
 	"go-backend/internal/store/model"
 	"go-backend/internal/store/repo"
 	"go-backend/internal/ws"
-	"gorm.io/gorm"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -16,6 +14,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/gorilla/websocket"
+	"gorm.io/gorm"
 )
 
 func newSubscriptionRetryAgent(t *testing.T, failCommand string, fail *atomic.Bool) *cleanupAgent {

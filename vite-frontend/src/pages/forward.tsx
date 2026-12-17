@@ -17,19 +17,16 @@ import {
   SortableContext,
   sortableKeyboardCoordinates,
   rectSortingStrategy,
-  verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { List, Table2 } from "lucide-react";
 
 import { copyWithToast } from "@/utils/clipboard";
-import { ActionSheet } from "@/components/action-sheet";
 import { useI18n } from "@/i18n";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import {
   EmptyHint,
   FilterPills,
   ListGroup,
-  ListRow,
   PageHeader,
   PageToolbar,
   SelectionBar,
@@ -39,11 +36,9 @@ import {
 import { formatTraffic } from "@/utils/traffic";
 import { BatchActionResultModal } from "@/components/batch-action-result-modal";
 import { Button } from "@/shadcn-bridge/heroui/button";
-import { Checkbox } from "@/shadcn-bridge/heroui/checkbox";
 import { Chip } from "@/shadcn-bridge/heroui/chip";
 import { Alert } from "@/shadcn-bridge/heroui/alert";
 import { Progress } from "@/shadcn-bridge/heroui/progress";
-import { Switch } from "@/shadcn-bridge/heroui/switch";
 import {
   createForward,
   getForwardList,
@@ -68,9 +63,6 @@ import {
 } from "@/api";
 import {
   type ForwardAddressItem,
-  formatInAddress,
-  formatRemoteAddress,
-  hasMultipleAddresses,
   resolveForwardAddressAction,
 } from "@/pages/forward/address";
 import {
@@ -151,7 +143,6 @@ import {
   sanitizeGroupOrderMap,
   sanitizeGroupCollapsedMap,
   buildTunnelGroupCollapseKey,
-  buildTunnelGroupSortableId,
   parseTunnelGroupSortableId,
   buildAvailableGroupData,
   isSameGroupOrderMap,
@@ -159,13 +150,12 @@ import {
   normalizeForwardItems,
   mapForwardApiItems,
 } from "@/pages/forward/grouping";
-import {
-  SortableTunnelGroup,
-  SortableForwardRow,
-  getForwardRowStatus,
-  ForwardPageShell,
-  getForwardDisplayFlow,
-} from "@/pages/forward/sortable";
+import { ForwardPageShell } from "@/pages/forward/sortable";
+import { ForwardRowView } from "@/pages/forward/forward-row-view";
+import { ForwardDetailSheet } from "@/pages/forward/forward-detail-sheet";
+import { computeOrderedForwards } from "@/pages/forward/ordering";
+import { ForwardTableView } from "@/pages/forward/forward-table-view";
+import { ForwardGroupedView } from "@/pages/forward/forward-grouped-view";
 
 // A revisit shows the last data at once and reloads in the background.
 const PAGE = "forward";
@@ -1641,10 +1631,7 @@ export default function ForwardPage({
     }
   };
 
-  // 格式化流量
-  const formatFlow = (value: number): string => {
-    return formatTraffic(value);
-  };
+
 
   // 显示地址列表弹窗
   const showAddressModal = (
@@ -1982,34 +1969,6 @@ export default function ForwardPage({
       toast.error("导入过程中发生错误");
     } finally {
       setImportLoading(false);
-    }
-  };
-
-  // 获取状态显示
-  const getStatusDisplay = (status: number) => {
-    switch (status) {
-      case 1:
-        return { color: "success", text: "正常" };
-      case 0:
-        return { color: "warning", text: "暂停" };
-      case -1:
-        return { color: "danger", text: "异常" };
-      default:
-        return { color: "default", text: "未知" };
-    }
-  };
-
-  // 获取策略显示
-  const getStrategyDisplay = (strategy: string) => {
-    switch (strategy) {
-      case "fifo":
-        return { color: "primary", text: "主备" };
-      case "round":
-        return { color: "success", text: "轮询" };
-      case "rand":
-        return { color: "warning", text: "随机" };
-      default:
-        return { color: "default", text: "未知" };
     }
   };
 
@@ -2367,114 +2326,26 @@ export default function ForwardPage({
     }),
   );
 
-  // 根据排序顺序获取规则列表
-  const orderedForwards = useMemo((): Forward[] => {
-    // 确保 forwards 数组存在且有效
-    if (!forwards || forwards.length === 0) {
-      return [];
-    }
-
-    let filteredForwards = forwards;
-
-    if (isAdmin && sourceFilter !== "all") {
-      filteredForwards = filteredForwards.filter((f) =>
-        sourceFilter === "managed"
-          ? managedForwardIds.has(f.id)
-          : !managedForwardIds.has(f.id),
-      );
-    }
-
-    if (searchParams.userId !== "all") {
-      const targetUserId = parseInt(searchParams.userId);
-
-      filteredForwards = filteredForwards.filter(
-        (f) => f.userId === targetUserId || (targetUserId === 0 && !f.userId),
-      );
-    }
-    if (searchParams.tunnelId !== "all") {
-      const targetTunnelId = parseInt(searchParams.tunnelId);
-
-      filteredForwards = filteredForwards.filter(
-        (f) => f.tunnelId === targetTunnelId,
-      );
-    }
-    if (searchParams.name.trim()) {
-      const lowerName = searchParams.name.toLowerCase();
-
-      filteredForwards = filteredForwards.filter(
-        (f) => f.name && f.name.toLowerCase().includes(lowerName),
-      );
-    }
-    if (searchParams.inPort.trim()) {
-      const targetPort = parseInt(searchParams.inPort.trim());
-
-      if (!isNaN(targetPort)) {
-        filteredForwards = filteredForwards.filter(
-          (f) => f.inPort === targetPort,
-        );
-      }
-    }
-    if (searchParams.remoteAddr.trim()) {
-      const lowerAddr = searchParams.remoteAddr.toLowerCase();
-
-      filteredForwards = filteredForwards.filter(
-        (f) => f.remoteAddr && f.remoteAddr.toLowerCase().includes(lowerAddr),
-      );
-    }
-
-    // 确保过滤后的规则列表有效
-    if (!filteredForwards || filteredForwards.length === 0) {
-      return [];
-    }
-
-    // 优先使用数据库中的 inx 字段进行排序
-    const sortedByDb = [...filteredForwards].sort((a, b) => {
-      const aInx = a.inx ?? 0;
-      const bInx = b.inx ?? 0;
-
-      if (aInx !== bInx) {
-        return aInx - bInx;
-      }
-
-      return (a.id ?? 0) - (b.id ?? 0);
-    });
-
-    // 如果数据库中没有排序信息，则使用本地存储的顺序
-    if (
-      forwardOrder &&
-      forwardOrder.length > 0 &&
-      sortedByDb.every((f) => f.inx === undefined || f.inx === 0)
-    ) {
-      const forwardMap = new Map(filteredForwards.map((f) => [f.id, f]));
-      const localSortedForwards: Forward[] = [];
-
-      forwardOrder.forEach((id) => {
-        const forward = forwardMap.get(id);
-
-        if (forward) {
-          localSortedForwards.push(forward);
-        }
-      });
-
-      // 添加不在排序列表中的规则（新添加的）
-      filteredForwards.forEach((forward) => {
-        if (!forwardOrder.includes(forward.id)) {
-          localSortedForwards.push(forward);
-        }
-      });
-
-      return localSortedForwards;
-    }
-
-    return sortedByDb;
-  }, [
-    forwards,
-    forwardOrder,
-    searchParams,
-    isAdmin,
-    sourceFilter,
-    managedForwardIds,
-  ]);
+  // 根据排序顺序获取规则列表(ELYRA-024:逻辑已抽至 computeOrderedForwards)
+  const orderedForwards = useMemo(
+    () =>
+      computeOrderedForwards(
+        forwards,
+        forwardOrder,
+        searchParams,
+        isAdmin,
+        sourceFilter,
+        managedForwardIds,
+      ),
+    [
+      forwards,
+      forwardOrder,
+      searchParams,
+      isAdmin,
+      sourceFilter,
+      managedForwardIds,
+    ],
+  );
 
   const availableGroupData = useMemo(
     () => buildAvailableGroupData(forwards),
@@ -2724,87 +2595,22 @@ export default function ForwardPage({
   const addAction = { key: "add", label: tr("新建规则"), onPress: handleAdd };
   const filterCount = activeFilterCount - (searchParams.name.trim() ? 1 : 0);
 
-  const getForwardFlowText = (forward: Forward): string => {
-    if ((forward.inFlow || 0) + (forward.outFlow || 0) > 0) {
-      return `↑${formatFlow(forward.outFlow || 0)} ↓${formatFlow(forward.inFlow || 0)}`;
-    }
 
-    if ((forward.federationShareFlow || 0) > 0) {
-      return `${tr("共享")} ${formatFlow(forward.federationShareFlow || 0)}`;
-    }
 
-    return formatFlow(0);
-  };
-
-  // 渲染规则行
+  // 渲染规则行(ELYRA-024:实现已抽至 ForwardRowView)
   const renderForwardRow = (forward: Forward, showTunnel: boolean) => {
-    const statusDisplay = getStatusDisplay(forward.status);
-    const isManaged = isAdmin && managedForwardIds.has(forward.id);
-    const canToggle = forward.status === 1 || forward.status === 0;
-    const meta = [
-      `${formatInAddress(forward.inIp, forward.inPort) || "-"} → ${
-        formatRemoteAddress(forward.remoteAddr) || "-"
-      }`,
-      showTunnel ? forward.tunnelName : "",
-      formatFlow(getForwardDisplayFlow(forward)),
-    ];
-
     return (
-      <SortableForwardRow key={forward.id} id={forward.id}>
-        {(handle) => (
-          <ListRow
-            badges={
-              <>
-                {isManaged && (
-                  <Chip
-                    className="shrink-0"
-                    color="secondary"
-                    size="sm"
-                    variant="flat"
-                  >
-                    {tr("节点托管")}
-                  </Chip>
-                )}
-                {forward.status !== 1 && (
-                  <Chip
-                    className="shrink-0"
-                    color={forward.status === -1 ? "danger" : "default"}
-                    size="sm"
-                    variant="flat"
-                  >
-                    {statusDisplay.text}
-                  </Chip>
-                )}
-                {hasMultipleAddresses(forward.remoteAddr) && (
-                  <Chip className="shrink-0" size="sm" variant="flat">
-                    {getStrategyDisplay(forward.strategy).text}
-                  </Chip>
-                )}
-              </>
-            }
-            meta={meta.filter(Boolean).join(" · ")}
-            right={
-              <>
-                {canToggle && (
-                  <Switch
-                    isSelected={Boolean(forward.serviceRunning)}
-                    size="sm"
-                    onValueChange={() => void handleServiceToggle(forward)}
-                  />
-                )}
-                {handle}
-              </>
-            }
-            selectMode={selectMode}
-            selected={selectedIds.has(forward.id)}
-            status={getForwardRowStatus(forward.status)}
-            statusTitle={statusDisplay.text}
-            title={forward.name}
-            onPress={() => setSheetForwardId(forward.id)}
-            onSelect={() => toggleSelect(forward.id)}
-          />
-        )}
-      </SortableForwardRow>
+      <ForwardRowView
+        forward={forward}
+        showTunnel={showTunnel}
+        isAdmin={isAdmin}
+        managedForwardIds={managedForwardIds}
+        selectMode={selectMode}
+        selected={selectedIds.has(forward.id)}
+        onServiceToggle={handleServiceToggle}
+        onOpenSheet={setSheetForwardId}
+        onSelect={toggleSelect}
+      />
     );
   };
 
@@ -3018,120 +2824,16 @@ export default function ForwardPage({
           text={tr("没有匹配的规则")}
         />
       ) : viewMode === "table" ? (
-        <div className="phone-card phone-card-fill overflow-x-auto rounded-xl border border-divider bg-content1">
-          <table className="w-full min-w-[740px] text-left text-xs">
-            <thead className="border-b border-divider bg-default-50/70 text-default-500">
-              <tr>
-                {selectMode && <th className="w-9 px-3 py-2.5" />}
-                <th className="px-3 py-2.5 font-medium">{tr("规则名称")}</th>
-                <th className="px-3 py-2.5 font-medium">{tr("所属隧道")}</th>
-                <th className="px-3 py-2.5 font-medium">{tr("入口 → 目标")}</th>
-                <th className="px-3 py-2.5 text-right font-medium">
-                  {tr("流量")}
-                </th>
-                {!selectMode && (
-                  <th className="px-3 py-2.5 text-right font-medium">
-                    {tr("状态")}
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-divider">
-              {sortedForwards.map((forward) => {
-                const statusDisplay = getStatusDisplay(forward.status);
-                const isManaged = isAdmin && managedForwardIds.has(forward.id);
-                const canToggle = forward.status === 1 || forward.status === 0;
-                const selected = selectMode && selectedIds.has(forward.id);
-                const rowStatus = getForwardRowStatus(forward.status);
-
-                return (
-                  <tr
-                    key={forward.id}
-                    className={`cursor-pointer transition-colors ${
-                      selected ? "bg-default-100" : "hover:bg-default-50"
-                    }`}
-                    onClick={() =>
-                      selectMode
-                        ? toggleSelect(forward.id)
-                        : setSheetForwardId(forward.id)
-                    }
-                  >
-                    {selectMode && (
-                      <td
-                        className="px-3 py-2.5"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Checkbox
-                          isSelected={selected}
-                          onValueChange={() => toggleSelect(forward.id)}
-                        />
-                      </td>
-                    )}
-                    <td className="max-w-[14rem] px-3 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`h-2 w-2 shrink-0 rounded-full ${
-                            rowStatus === "ok"
-                              ? "bg-success"
-                              : rowStatus === "bad"
-                                ? "bg-danger"
-                                : rowStatus === "warn"
-                                  ? "bg-warning"
-                                  : "bg-default-300"
-                          }`}
-                          title={statusDisplay.text}
-                        />
-                        <span className="truncate font-medium text-foreground">
-                          {forward.name}
-                        </span>
-                        {isManaged && (
-                          <Chip
-                            className="shrink-0"
-                            color="secondary"
-                            size="sm"
-                            variant="flat"
-                          >
-                            {tr("节点托管")}
-                          </Chip>
-                        )}
-                      </div>
-                    </td>
-                    <td className="max-w-[10rem] truncate px-3 py-2.5 text-default-500">
-                      {forward.tunnelName || UNCATEGORIZED_FORWARD_TUNNEL_NAME}
-                    </td>
-                    <td className="max-w-[18rem] truncate px-3 py-2.5 font-mono text-default-500">
-                      {formatInAddress(forward.inIp, forward.inPort) || "-"} →{" "}
-                      {formatRemoteAddress(forward.remoteAddr) || "-"}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-foreground">
-                      {formatFlow(getForwardDisplayFlow(forward))}
-                    </td>
-                    {!selectMode && (
-                      <td
-                        className="whitespace-nowrap px-3 py-2.5 text-right"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {canToggle ? (
-                          <Switch
-                            isSelected={Boolean(forward.serviceRunning)}
-                            size="sm"
-                            onValueChange={() =>
-                              void handleServiceToggle(forward)
-                            }
-                          />
-                        ) : (
-                          <span className="text-default-400">
-                            {statusDisplay.text}
-                          </span>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <ForwardTableView
+          sortedForwards={sortedForwards}
+          selectMode={selectMode}
+          selectedIds={selectedIds}
+          isAdmin={isAdmin}
+          managedForwardIds={managedForwardIds}
+          onToggleSelect={toggleSelect}
+          onOpenSheet={setSheetForwardId}
+          onServiceToggle={handleServiceToggle}
+        />
       ) : compactMode ? (
         <DndContext
           collisionDetection={pointerWithin}
@@ -3148,202 +2850,28 @@ export default function ForwardPage({
           </SortableContext>
         </DndContext>
       ) : (
-        <div className="space-y-6">
-          {groupedForwards.map((group) => {
-            const isSelfGroup =
-              isAdmin && tokenUserId !== null && group.userId === tokenUserId;
-            const groupForwardCount = group.tunnels.reduce(
-              (total, tunnel) => total + tunnel.items.length,
-              0,
-            );
-
-            return (
-              <section
-                key={`group-${group.userId}-${group.userName}`}
-                className="space-y-4"
-              >
-                {groupedForwards.length > 1 && (
-                  <div className="flex items-center gap-2 px-1">
-                    <span className="text-sm font-semibold">
-                      {group.userName}
-                    </span>
-                    {isSelfGroup && (
-                      <Chip size="sm" variant="flat">
-                        {tr("我的")}
-                      </Chip>
-                    )}
-                    <span className="text-xs text-default-400">
-                      {tr("{count} 条规则", { count: groupForwardCount })}
-                    </span>
-                  </div>
-                )}
-                <DndContext
-                  collisionDetection={pointerWithin}
-                  sensors={sensors}
-                  onDragEnd={handleDragEnd}
-                >
-                  <SortableContext
-                    items={group.tunnels.map((tunnel) =>
-                      buildTunnelGroupSortableId(
-                        group.userId,
-                        tunnel.tunnelKey,
-                      ),
-                    )}
-                    strategy={verticalListSortingStrategy}
-                  >
-                    <div className="space-y-4">
-                      {group.tunnels.map((tunnel) => (
-                        <SortableTunnelGroup
-                          key={`group-${group.userId}-${tunnel.tunnelKey}`}
-                          collapsed={
-                            sanitizedCollapsedTunnelGroups[
-                              buildTunnelGroupCollapseKey(
-                                group.userId,
-                                tunnel.tunnelKey,
-                              )
-                            ] === true
-                          }
-                          groupUserId={group.userId}
-                          sensors={sensors}
-                          tunnel={tunnel}
-                          onDragEnd={handleDragEnd}
-                          onToggleCollapsed={() =>
-                            toggleTunnelGroupCollapsed(
-                              group.userId,
-                              tunnel.tunnelKey,
-                            )
-                          }
-                        >
-                          {tunnel.items.map((forward) =>
-                            renderForwardRow(forward, false),
-                          )}
-                        </SortableTunnelGroup>
-                      ))}
-                    </div>
-                  </SortableContext>
-                </DndContext>
-              </section>
-            );
-          })}
-        </div>
+        <ForwardGroupedView
+          groupedForwards={groupedForwards}
+          isAdmin={isAdmin}
+          tokenUserId={tokenUserId}
+          sensors={sensors}
+          sanitizedCollapsedTunnelGroups={sanitizedCollapsedTunnelGroups}
+          onDragEnd={handleDragEnd}
+          onToggleCollapsed={toggleTunnelGroupCollapsed}
+          renderRow={renderForwardRow}
+        />
       )}
 
-      {(() => {
-        const forward = forwards.find((f) => f.id === sheetForwardId) ?? null;
-        const close = () => setSheetForwardId(null);
-        const directFlow = forward
-          ? (forward.inFlow || 0) + (forward.outFlow || 0)
-          : 0;
-        const rows: Array<[string, React.ReactNode]> = forward
-          ? ([
-              [
-                "入口",
-                forward.inIp
-                  .split(",")
-                  .map((ip) => ip.trim())
-                  .filter(Boolean)
-                  .map((ip) => formatInAddress(ip, forward.inPort))
-                  .join("\n") || "-",
-              ],
-              [
-                "目标",
-                forward.remoteAddr
-                  .split(",")
-                  .map((addr) => addr.trim())
-                  .filter(Boolean)
-                  .join("\n") || "-",
-              ],
-              ["隧道", forward.tunnelName || UNCATEGORIZED_FORWARD_TUNNEL_NAME],
-              hasMultipleAddresses(forward.remoteAddr)
-                ? ["策略", getStrategyDisplay(forward.strategy).text]
-                : null,
-              ["流量", getForwardFlowText(forward)],
-              formatDate(forward.createdTime, true)
-                ? ["创建时间", formatDate(forward.createdTime, true)]
-                : null,
-            ].filter(Boolean) as Array<[string, React.ReactNode]>)
-          : [];
-
-        return (
-          <ActionSheet
-            actions={
-              !forward
-                ? []
-                : [
-                    {
-                      key: "edit",
-                      label: "编辑",
-                      color: "primary" as const,
-                      onPress: () => handleEdit(forward),
-                    },
-                    {
-                      key: "toggle",
-                      label: forward.serviceRunning ? "暂停" : "启用",
-                      disabled: forward.status !== 1 && forward.status !== 0,
-                      onPress: () => handleServiceToggle(forward),
-                    },
-                    {
-                      key: "diagnose",
-                      label: "诊断",
-                      onPress: () => handleDiagnose(forward),
-                    },
-                    {
-                      key: "copy-in",
-                      label: "复制入口",
-                      disabled: !formatInAddress(forward.inIp, forward.inPort),
-                      onPress: () =>
-                        showAddressModal(
-                          forward.inIp,
-                          forward.inPort,
-                          "入口端口",
-                        ),
-                    },
-                    {
-                      key: "copy-target",
-                      label: "复制目标",
-                      disabled: !forward.remoteAddr,
-                      onPress: () =>
-                        showAddressModal(forward.remoteAddr, null, "目标地址"),
-                    },
-                    {
-                      key: "copy-name",
-                      label: "复制名称",
-                      onPress: () => copyToClipboard(forward.name, "规则名"),
-                    },
-                    {
-                      key: "reset-flow",
-                      label: "流量清零",
-                      disabled: directFlow <= 0,
-                      onPress: () => handleResetFlow(forward),
-                    },
-                    {
-                      key: "delete",
-                      label: "删除",
-                      color: "danger" as const,
-                      onPress: () => handleDelete(forward),
-                    },
-                  ]
-            }
-            isOpen={Boolean(forward)}
-            subtitle={forward && getStatusDisplay(forward.status).text}
-            title={forward?.name ?? ""}
-            onClose={close}
-          >
-            {forward && (
-              <div className="space-y-2 text-sm">
-                {rows.map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-3">
-                    <span className="shrink-0 text-default-500">{k}</span>
-                    <span className="min-w-0 whitespace-pre-line break-all text-right tabular-nums text-xs leading-5">
-                      {v}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </ActionSheet>
-        );
-      })()}
+      <ForwardDetailSheet
+        forward={forwards.find((f) => f.id === sheetForwardId) ?? null}
+        onClose={() => setSheetForwardId(null)}
+        onEdit={handleEdit}
+        onServiceToggle={handleServiceToggle}
+        onDiagnose={handleDiagnose}
+        onShowAddressModal={showAddressModal}
+        onResetFlow={handleResetFlow}
+        onDelete={handleDelete}
+      />
 
       {/* 新增/编辑模态框 */}
       <ForwardFormModal
