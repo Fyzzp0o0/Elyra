@@ -47,6 +47,18 @@ func deriveKeyHKDF(secret, info string) []byte {
 	return okm[:32]
 }
 
+// NewAESWireCrypto 修复(CROSS-025 兼容回退):线上信道(命令/探测)加密
+// 必须兼容存量 agent(5.17.x 仅 SHA256 解密)——加密用 legacy 密钥,
+// 解密双试(legacy 优先,再 HKDF),两端任意版本互解。
+// 离线数据(备份/Gist)仍用 NewAESCrypto(HKDF 加密)。
+func NewAESWireCrypto(secret string) (*AESCrypto, error) {
+	if secret == "" {
+		return nil, fmt.Errorf("secret is empty")
+	}
+	legacy := sha256.Sum256([]byte(secret))
+	return &AESCrypto{key: legacy[:], legacyKey: deriveKeyHKDF(secret, "elyra-aes-v2")}, nil
+}
+
 func (a *AESCrypto) Encrypt(plain []byte) (string, error) {
 	if len(plain) == 0 {
 		return "", fmt.Errorf("empty plaintext")
