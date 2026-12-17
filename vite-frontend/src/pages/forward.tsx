@@ -37,11 +37,9 @@ import {
 import { formatTraffic } from "@/utils/traffic";
 import { BatchActionResultModal } from "@/components/batch-action-result-modal";
 import { Button } from "@/shadcn-bridge/heroui/button";
-import { Checkbox } from "@/shadcn-bridge/heroui/checkbox";
 import { Chip } from "@/shadcn-bridge/heroui/chip";
 import { Alert } from "@/shadcn-bridge/heroui/alert";
 import { Progress } from "@/shadcn-bridge/heroui/progress";
-import { Switch } from "@/shadcn-bridge/heroui/switch";
 import {
   createForward,
   getForwardList,
@@ -66,8 +64,6 @@ import {
 } from "@/api";
 import {
   type ForwardAddressItem,
-  formatInAddress,
-  formatRemoteAddress,
   resolveForwardAddressAction,
 } from "@/pages/forward/address";
 import {
@@ -156,15 +152,11 @@ import {
   normalizeForwardItems,
   mapForwardApiItems,
 } from "@/pages/forward/grouping";
-import {
-  SortableTunnelGroup,
-  getForwardRowStatus,
-  ForwardPageShell,
-  getForwardDisplayFlow,
-} from "@/pages/forward/sortable";
-import { ForwardRowView, getStatusDisplay } from "@/pages/forward/forward-row-view";
+import { SortableTunnelGroup, ForwardPageShell } from "@/pages/forward/sortable";
+import { ForwardRowView } from "@/pages/forward/forward-row-view";
 import { ForwardDetailSheet } from "@/pages/forward/forward-detail-sheet";
 import { computeOrderedForwards } from "@/pages/forward/ordering";
+import { ForwardTableView } from "@/pages/forward/forward-table-view";
 
 // A revisit shows the last data at once and reloads in the background.
 const PAGE = "forward";
@@ -1640,10 +1632,7 @@ export default function ForwardPage({
     }
   };
 
-  // 格式化流量
-  const formatFlow = (value: number): string => {
-    return formatTraffic(value);
-  };
+
 
   // 显示地址列表弹窗
   const showAddressModal = (
@@ -2836,120 +2825,16 @@ export default function ForwardPage({
           text={tr("没有匹配的规则")}
         />
       ) : viewMode === "table" ? (
-        <div className="phone-card phone-card-fill overflow-x-auto rounded-xl border border-divider bg-content1">
-          <table className="w-full min-w-[740px] text-left text-xs">
-            <thead className="border-b border-divider bg-default-50/70 text-default-500">
-              <tr>
-                {selectMode && <th className="w-9 px-3 py-2.5" />}
-                <th className="px-3 py-2.5 font-medium">{tr("规则名称")}</th>
-                <th className="px-3 py-2.5 font-medium">{tr("所属隧道")}</th>
-                <th className="px-3 py-2.5 font-medium">{tr("入口 → 目标")}</th>
-                <th className="px-3 py-2.5 text-right font-medium">
-                  {tr("流量")}
-                </th>
-                {!selectMode && (
-                  <th className="px-3 py-2.5 text-right font-medium">
-                    {tr("状态")}
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-divider">
-              {sortedForwards.map((forward) => {
-                const statusDisplay = getStatusDisplay(forward.status);
-                const isManaged = isAdmin && managedForwardIds.has(forward.id);
-                const canToggle = forward.status === 1 || forward.status === 0;
-                const selected = selectMode && selectedIds.has(forward.id);
-                const rowStatus = getForwardRowStatus(forward.status);
-
-                return (
-                  <tr
-                    key={forward.id}
-                    className={`cursor-pointer transition-colors ${
-                      selected ? "bg-default-100" : "hover:bg-default-50"
-                    }`}
-                    onClick={() =>
-                      selectMode
-                        ? toggleSelect(forward.id)
-                        : setSheetForwardId(forward.id)
-                    }
-                  >
-                    {selectMode && (
-                      <td
-                        className="px-3 py-2.5"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Checkbox
-                          isSelected={selected}
-                          onValueChange={() => toggleSelect(forward.id)}
-                        />
-                      </td>
-                    )}
-                    <td className="max-w-[14rem] px-3 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`h-2 w-2 shrink-0 rounded-full ${
-                            rowStatus === "ok"
-                              ? "bg-success"
-                              : rowStatus === "bad"
-                                ? "bg-danger"
-                                : rowStatus === "warn"
-                                  ? "bg-warning"
-                                  : "bg-default-300"
-                          }`}
-                          title={statusDisplay.text}
-                        />
-                        <span className="truncate font-medium text-foreground">
-                          {forward.name}
-                        </span>
-                        {isManaged && (
-                          <Chip
-                            className="shrink-0"
-                            color="secondary"
-                            size="sm"
-                            variant="flat"
-                          >
-                            {tr("节点托管")}
-                          </Chip>
-                        )}
-                      </div>
-                    </td>
-                    <td className="max-w-[10rem] truncate px-3 py-2.5 text-default-500">
-                      {forward.tunnelName || UNCATEGORIZED_FORWARD_TUNNEL_NAME}
-                    </td>
-                    <td className="max-w-[18rem] truncate px-3 py-2.5 font-mono text-default-500">
-                      {formatInAddress(forward.inIp, forward.inPort) || "-"} →{" "}
-                      {formatRemoteAddress(forward.remoteAddr) || "-"}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-foreground">
-                      {formatFlow(getForwardDisplayFlow(forward))}
-                    </td>
-                    {!selectMode && (
-                      <td
-                        className="whitespace-nowrap px-3 py-2.5 text-right"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {canToggle ? (
-                          <Switch
-                            isSelected={Boolean(forward.serviceRunning)}
-                            size="sm"
-                            onValueChange={() =>
-                              void handleServiceToggle(forward)
-                            }
-                          />
-                        ) : (
-                          <span className="text-default-400">
-                            {statusDisplay.text}
-                          </span>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <ForwardTableView
+          sortedForwards={sortedForwards}
+          selectMode={selectMode}
+          selectedIds={selectedIds}
+          isAdmin={isAdmin}
+          managedForwardIds={managedForwardIds}
+          onToggleSelect={toggleSelect}
+          onOpenSheet={setSheetForwardId}
+          onServiceToggle={handleServiceToggle}
+        />
       ) : compactMode ? (
         <DndContext
           collisionDetection={pointerWithin}
