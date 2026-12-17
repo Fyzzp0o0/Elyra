@@ -354,6 +354,13 @@ func (h *Handler) nodeUpgrade(w http.ResponseWriter, r *http.Request) {
 		releaseTag = "agent-v" + releaseTag
 	}
 
+	// 修复(CROSS-007):版本线门禁——目标 Agent 版本超出当前面板兼容线
+	// 时直接拒绝,避免装出面板无法管理的 Agent。
+	if err := ensureAgentVersionSupportedByPanel(version); err != nil {
+		response.WriteJSON(w, response.Err(-2, err.Error()))
+		return
+	}
+
 	downloadURL := h.buildAgentDownloadURL(releaseTag, "gost-{ARCH}")
 	checksumURL := h.buildAgentDownloadURL(releaseTag, "gost-{ARCH}.sha256")
 	signatureURL := h.buildAgentDownloadURL(releaseTag, "gost-{ARCH}.sha256.sig")
@@ -414,6 +421,12 @@ func (h *Handler) nodeBatchUpgrade(w http.ResponseWriter, r *http.Request) {
 	} else if !strings.HasPrefix(releaseTag, "agent-v") {
 		// 用户填了显示版本 X.Y.Z,组装 tag
 		releaseTag = "agent-v" + releaseTag
+	}
+
+	// 修复(CROSS-007):版本线门禁(批量同单台)。
+	if err := ensureAgentVersionSupportedByPanel(version); err != nil {
+		response.WriteJSON(w, response.Err(-2, err.Error()))
+		return
 	}
 
 	// 批量与单台一致:Agent 线资产从 Agent 仓库下载,并带发布物验签。
