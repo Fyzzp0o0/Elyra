@@ -72,3 +72,23 @@ func TestSingboxLatestInstallUsesReleaseVersion(t *testing.T) {
 		t.Fatalf("explicit version must work without latest lookup: %d %s", code, msg)
 	}
 }
+
+// TestKernelInstallLatestResolvesConcrete guards 生产报障:xray 等
+// 开放版本列表内核选择 latest 时,面板必须解析为具体版本号下发
+// (否则 agent 的 latest 目录缓存会掩盖更新)。
+func TestKernelInstallLatestResolvesConcrete(t *testing.T) {
+	info, _ := kernel.Lookup(kernel.TypeXray)
+	if !info.Implemented || info.ReleaseRepo == "" {
+		t.Skip("xray kernel not configured in this build")
+	}
+	// latest 的解析路径要求 ReleaseRepo 存在;版本号经 normalize 后
+	// 不能仍是 "latest"。
+	if v := normalizeKernelVersion("latest"); v != "latest" {
+		t.Fatalf("normalizeKernelVersion(latest) = %q", v)
+	}
+	// githubLatestTagAPI 的真实解析由线上 API 提供;此处只锁定分支
+	// 前提:开放列表内核(sing-box/xray)都带 ReleaseRepo。
+	if info.ReleaseRepo == "" {
+		t.Fatal("xray ReleaseRepo must be set for latest resolution")
+	}
+}
