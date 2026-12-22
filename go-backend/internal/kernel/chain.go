@@ -395,7 +395,15 @@ func xrayChainOutbound(e Endpoint, tag string) (obj, error) {
 		settings = obj{"servers": []interface{}{obj{"address": t.Host, "port": t.Port, "password": t.Password}}}
 	case "shadowsocks":
 		settings = obj{"servers": []interface{}{obj{"address": t.Host, "port": t.Port, "method": t.Cipher, "password": t.Password}}}
-	case "socks", "http":
+	case "socks":
+		// 修复(生产报障):xray 25 移除了 SOCKS outbound 的
+		// settings.servers 嵌套,要求平铺 address/port/users;
+		// 平铺格式旧版 xray 同样接受(servers 本就是遗留包装)。
+		settings = obj{"address": t.Host, "port": t.Port}
+		if t.Username != "" {
+			settings["users"] = []interface{}{obj{"user": t.Username, "pass": t.Password}}
+		}
+	case "http":
 		server := obj{"address": t.Host, "port": t.Port}
 		if t.Username != "" {
 			server["users"] = []interface{}{obj{"user": t.Username, "pass": t.Password}}

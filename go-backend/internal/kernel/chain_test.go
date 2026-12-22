@@ -167,3 +167,37 @@ func renderJSONString(t *testing.T, content string) map[string]interface{} {
 	}
 	return cfg
 }
+
+// TestXraySocksOutboundFlatSettings guards 生产报障:xray 25 移除
+// SOCKS outbound 的 settings.servers——渲染必须平铺 address/port,
+// 有认证时 users 平铺在 settings 下。
+func TestXraySocksOutboundFlatSettings(t *testing.T) {
+	o, err := xrayChainOutbound(Endpoint{Name: "s", Host: "1.2.3.4", Port: 1080, Proxy: Proxy{"type": "socks5", "server": "1.2.3.4", "port": 1080}}, "via-9")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o["protocol"] != "socks" {
+		t.Fatalf("protocol = %v", o["protocol"])
+	}
+	s, _ := o["settings"].(obj)
+	if s == nil {
+		t.Fatal("settings missing")
+	}
+	if s["address"] != "1.2.3.4" || s["port"] != 1080 {
+		t.Fatalf("flat settings missing address/port: %v", s)
+	}
+	if _, has := s["servers"]; has {
+		t.Fatalf("socks outbound must not use settings.servers (xray 25 removed): %v", s)
+	}
+
+	// 带认证:users 平铺(经 socks5 proxy 解析注入用户名密码)。
+	o2, err := xrayChainOutbound(Endpoint{Name: "s", Host: "1.2.3.4", Port: 1080, Proxy: Proxy{"type": "socks5", "server": "1.2.3.4", "port": 1080, "username": "u", "password": "p"}}, "via-10")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s2, _ := o2["settings"].(obj)
+	users, _ := s2["users"].([]interface{})
+	if len(users) != 1 {
+		t.Fatalf("socks auth users missing: %v", s2)
+	}
+}
