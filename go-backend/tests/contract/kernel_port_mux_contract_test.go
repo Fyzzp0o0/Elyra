@@ -21,7 +21,7 @@ func TestNodePortMuxAndSharePortContract(t *testing.T) {
 
 	// Install Xray and sing-box (node is offline; DB records are created).
 	_ = kernelContractPost(t, router, admin, "/api/v1/kernel/install",
-		`{"nodeId":`+jsonInt64(nodeID)+`,"kernelType":"xray","version":"latest"}`)
+		`{"nodeId":`+jsonInt64(nodeID)+`,"kernelType":"xray","version":"26.0.0"}`)
 	_ = kernelContractPost(t, router, admin, "/api/v1/kernel/install",
 		`{"nodeId":`+jsonInt64(nodeID)+`,"kernelType":"singbox","version":"1.14.3"}`)
 

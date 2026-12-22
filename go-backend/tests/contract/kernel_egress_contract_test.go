@@ -15,7 +15,7 @@ func TestInboundOutboundIPStrategyContract(t *testing.T) {
 			router, r := setupContractRouter(t, secret)
 			admin, _ := auth.GenerateTokenAt(1, "admin_user", 0, secret, time.Now())
 			nodeID := seedKernelNode(t, r, "ipv6-entry")
-			kernelContractPost(t, router, admin, "/api/v1/kernel/install", `{"nodeId":`+jsonInt64(nodeID)+`,"kernelType":"xray","version":"latest"}`)
+			kernelContractPost(t, router, admin, "/api/v1/kernel/install", `{"nodeId":`+jsonInt64(nodeID)+`,"kernelType":"xray","version":"26.0.0"}`)
 			base := `"name":"ipv6-entry","protocol":"shadowsocks","listen":"::","port":8388`
 			out := kernelContractPost(t, router, admin, "/api/v1/inbound/create", `{"nodeId":`+jsonInt64(nodeID)+`,"kernelType":"xray",`+base+`,"outboundIpStrategy":"`+policy+`"}`)
 			if out.Code != 0 {

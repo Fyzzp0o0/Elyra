@@ -86,7 +86,7 @@ func TestKernelInboundLifecycleContract(t *testing.T) {
 
 	// Node is offline: the kernel is registered and stays pending.
 	install := kernelContractPost(t, router, admin, "/api/v1/kernel/install",
-		`{"nodeId":`+jsonInt64(nodeID)+`,"kernelType":"xray","version":"latest"}`)
+		`{"nodeId":`+jsonInt64(nodeID)+`,"kernelType":"xray","version":"26.0.0"}`)
 	if install.Code == 0 || !strings.Contains(install.Msg, "不在线") {
 		t.Fatalf("offline install should report dispatch failure, got %+v", install)
 	}
