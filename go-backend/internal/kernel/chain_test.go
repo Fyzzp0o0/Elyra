@@ -190,14 +190,16 @@ func TestXraySocksOutboundFlatSettings(t *testing.T) {
 		t.Fatalf("socks outbound must not use settings.servers (xray 25 removed): %v", s)
 	}
 
-	// 带认证:users 平铺(经 socks5 proxy 解析注入用户名密码)。
+	// 带认证:settings.user/pass 平铺(官方格式,经 socks5 proxy 注入)。
 	o2, err := xrayChainOutbound(Endpoint{Name: "s", Host: "1.2.3.4", Port: 1080, Proxy: Proxy{"type": "socks5", "server": "1.2.3.4", "port": 1080, "username": "u", "password": "p"}}, "via-10")
 	if err != nil {
 		t.Fatal(err)
 	}
 	s2, _ := o2["settings"].(obj)
-	users, _ := s2["users"].([]interface{})
-	if len(users) != 1 {
-		t.Fatalf("socks auth users missing: %v", s2)
+	if s2["user"] != "u" || s2["pass"] != "p" {
+		t.Fatalf("socks flat user/pass missing: %v", s2)
+	}
+	if _, has := s2["users"]; has {
+		t.Fatalf("socks outbound must not use users array (xray 26 auth method not supported): %v", s2)
 	}
 }
